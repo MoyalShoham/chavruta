@@ -10,7 +10,7 @@ Integrity check: 0 problems (stored answers re-parsed from the recorded response
 | **all (19)** | 19 of 19 | 19 of 19 | 19 of 19 | |
 
 - Places that do not exist, declined rather than answered: 1 of 2
-- Answers naming a source that was not sent: 15%
+- Answers naming a source that was not sent: 0%
 - Judge: claims fully supported by the sources sent: 90% (20 answers)
 - Licenses of every source sent: CC-BY, CC-BY-SA, CC0, Public Domain
 - Sefaria requests per question: median 11

@@ -77,6 +77,30 @@ The other two are left as known false alarms, because fixing them would need mea
 This changed no prompt and no request: dev was replayed from the same recordings (0 API calls), and
 only the flags changed. With it, dev went from 11% to 3%.
 
+**Changed in the second round, after holdout:** reading every flag on both splits (14 recorded
+answers flagged) showed 10 false alarms of four kinds, and an answer outside the evaluation (why
+only Esau's head was buried in Machpelah) showed one more of the first kind:
+- **Any commentary named on its place.** "Kli Yakar (on Leviticus 19:18)", "מראית העין על עבודה זרה
+  ד:", "Rashi ... in his commentary on Rosh Hashanah 29a", and a list of dafs under "Tosafot on
+  Berakhot". A place is covered when a commentary on it was sent and the answer writes "on" / "על"
+  right before the place, or names that commentator within the few lines before it. The cost: a
+  Gemara named within those lines of its sent Tosafot is not flagged.
+- **The Rambam's books by any of their names.** "Hilchot De'ot" and "Hilchot Evel" are Sefaria's
+  "Human Dispositions" and "Mourning". `build_names.py` takes every book's alternate titles from
+  Sefaria (88 books, 325 names, committed as `mishneh_torah.json`), Hebrew ones ("רמב"ם הלכות דעות ו,
+  ח") are parsed too, and a book named without a chapter is covered by any sent chapter of it.
+- **Saying a source is missing.** "The sources don't include the Rambam", "המקורות אינם כוללים את
+  תהלים פרק כג", "if you share the Rambam's text": the sentence says, before the name, that it was
+  not sent or asks for it.
+- **"התוספות האלה"**, the plural noun, followed by a demonstrative.
+
+The dev note above had left the last two as needing meaning; a narrow pattern covers the forms
+seen. `eval_answers recheck` / `eval_lookup recheck` re-run the detector on the recorded answers,
+against the sources each recorded request sent, with no model call. The four that stay flagged are
+real: verses and a tractate named from memory ("Deut. 26:11", "Devarim 16:3", "תהלים קמה", "מסכת
+יבמות"). Main holdout went from 7 flagged to 2, lookup holdout from 3 to 0. This was tuned on what
+holdout showed, so it is reported as the detector's errors removed, not as a blind result.
+
 ## 4. Only openly licensed texts, decided per version from the API
 
 **Chosen:**

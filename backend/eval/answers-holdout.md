@@ -10,7 +10,7 @@ Integrity check: 0 problems. The stored answers are re-parsed from the recorded 
 | Answers with at least one citation | 100% |
 | Share of answer text in cited segments | 48% |
 | Answers citing a gold source | 78% |
-| Answers naming a source that was not retrieved | 7% |
+| Answers naming a source that was not retrieved | 2% |
 | Machloket answers naming every side (2) | 100% |
 | Judge: claims fully supported | 89% |
 

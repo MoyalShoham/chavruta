@@ -213,6 +213,62 @@ def test_a_commentary_named_with_its_daf_is_covered_by_that_commentary() -> None
     assert len(unretrieved("Berakhot 18a says", works, [], refs)) == 1
 
 
+def test_any_commentary_named_on_its_place_is_covered_when_it_was_sent() -> None:
+    """Review of the recorded answers: "Kli Yakar (on Leviticus 19:18)", "מראית העין על עבודה זרה
+    ד:", "Rashi ... in his commentary on Rosh Hashanah 29a" and a list of dafs under "Tosafot on
+    Berakhot" all name a commentary that was sent, not the base text."""
+    refs = [
+        "Kli Yakar on Leviticus 19:18:4",
+        "Marit HaAyin on Avodah Zarah 4b:1",
+        "Rashi on Rosh Hashanah 29a:17:1",
+        "Tosafot on Berakhot 2b:1:1",
+        "Tosafot on Berakhot 30a:11:1",
+    ]
+    works = {r.rsplit(" ", 1)[0] for r in refs}
+    for text in (
+        "**Kli Yakar** (on Leviticus 19:18) ties Hillel's rule to it.",
+        "הסבר קבלי (מראית העין על עבודה זרה ד:): ניצוצות הקדושה בראשו של רשע.",
+        "Rashi applies the same principle in his commentary on **Rosh Hashanah 29a**.",
+        "We have Tosafot on Berakhot, several on Rashi.\n\n- **Berakhot 2b**: Rashi says...\n"
+        "- **Berakhot 30a**: Tosafot objects.",
+    ):
+        assert unretrieved(text, works, [], refs) == [], text
+    # No commentary on the place was sent, or the base text is named on its own: still flagged.
+    assert len(unretrieved("Kli Yakar (on Leviticus 19:20) says", works, [], refs)) == 1
+    assert len(unretrieved("The Gemara in Avodah Zarah 4b says", works, [], refs)) == 1
+
+
+def test_a_rambam_book_by_any_of_its_names_is_the_book_sent() -> None:
+    """Lookup holdout review: "Hilchot De'ot" and "Hilchot Evel" are Sefaria's "Human Dispositions"
+    and "Mourning", and "Hilkhot Tefillah" names the book, with no chapter."""
+    refs = ["Mishneh Torah, Human Dispositions 6:8", "Mishneh Torah, Mourning 14:2",
+            "Mishneh Torah, Prayer and the Priestly Blessing 4:15"]  # fmt: skip
+    works = {r.rsplit(" ", 1)[0] for r in refs}
+    for text in (
+        "Rambam, Hilchot De'ot 6:8: he derives it.",
+        "not escorting guests (Rambam, Hilchot Evel 14:2).",
+        "The Rambam says this in Mishneh Torah, Hilkhot Tefillah u-Birkat Kohanim.",
+        'כך כותב הרמב"ם הלכות דעות ו, ח',
+        "ראה רמב\"ם (הל' אבל יד:ב)",
+    ):
+        assert unretrieved(text, works, [], refs) == [], text
+    assert [m.ref for m in find_mentions('רמב"ם הלכות דעות ו, ח')] == [
+        "Mishneh Torah, Human Dispositions 6:8"
+    ]
+    # Another chapter of a book that was sent, or a book that was not: flagged.
+    assert len(unretrieved("Rambam, Hilchot De'ot 2:3", works, [], refs)) == 1
+    assert len(unretrieved('רמב"ם הלכות שבת ל, א', works, [], refs)) == 1
+
+
+def test_saying_a_source_is_missing_is_not_naming_it() -> None:
+    assert unretrieved("The sources provided don't include anything from the Rambam.", set(), [], []) == []
+    assert unretrieved("If you share the Rambam's text, we can study it.", set(), [], []) == []
+    assert unretrieved("המקורות שלפניי אינם כוללים את תהלים פרק כג, ולכן", set(), [], []) == []
+    assert find_mentions("מה משמעות התוספות האלה?") == []
+    # The same name, said as a source, is flagged.
+    assert len(unretrieved("The Rambam rules that one may.", set(), [], [])) == 1
+
+
 def test_a_rambam_chapter_and_halakha_is_not_a_daf() -> None:
     """Dev review: "ברכות ח:יד" is Hilchot Berakhot 8:14, not Berakhot daf 8b. A daf reference ends
     at the colon or period; a Hebrew numeral right after it makes it chapter:halakha."""

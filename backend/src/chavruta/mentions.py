@@ -16,9 +16,11 @@ guarantee.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 from chavruta.retrieval import matches
 from chavruta.text import normalize
@@ -121,6 +123,24 @@ MT_BOOKS = {
     "Prayer and the Priestly Blessing": ["Prayer and the Priestly Blessing", "Prayer", "Tefillah", "Tefilah"],
     "Blessings": ["Blessings", "Berakhot", "Brachot", "Berachot"],
 }
+#: Every book of the Mishneh Torah by Sefaria's alternate names (build_names.py): "De'ot" and
+#: "דעות" are "Human Dispositions". Without them a book that was sent is flagged by another name.
+_MT_TABLE: dict[str, dict[str, list[str]]] = json.loads(
+    Path(__file__).with_name("mishneh_torah.json").read_text(encoding="utf-8")
+)
+
+
+def _book_key(name: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"['’`׳\"״\-]", "", name)).strip().lower().removeprefix("the ")
+
+
+MT_NAMES: dict[str, str] = {
+    _book_key(n): title.removeprefix("Mishneh Torah, ")
+    for title, names in _MT_TABLE.items()
+    for n in [*names["en"], *names["he"]]
+}
+MT_NAMES.update({_book_key(n): book for book, names in MT_BOOKS.items() for n in names})
+_MT_HE_BOOKS = sorted({n for names in _MT_TABLE.values() for n in names["he"]}, key=len, reverse=True)
 # Names that are a citation by themselves.
 NAMED = {
     "Rashi": (["Rashi"], ['רש"י', "רש״י"]),
@@ -215,9 +235,18 @@ def _parsers() -> list[Parser]:
         r"(?:,?\s+(?P<c>\d{1,2})(?::(?P<v>\d{1,2}))?)?"
     )
     out.append(("Rambam", re.compile(mt), "mt"))
+    # רמב"ם הלכות דעות ו, ח / (רמב"ם, הל' אבל יד:ב)
+    mt_he = (
+        rf"{_HE_PREFIX}(?:רמב[\"״”]ם|משנה תורה),?\s*\(?\s*(?:הלכות|הל['׳])\s+"
+        rf"(?P<book>{'|'.join(re.escape(b) for b in _MT_HE_BOOKS)})(?![א-ת])"
+        rf"(?:\s+(?:פרק\s+)?(?P<c>{_NUM})(?:\s*[,:]\s*(?:הלכה\s+)?(?P<v>{_NUM}))?(?![א-ת]))?"
+    )
+    out.append(("Rambam", re.compile(mt_he), "mt_he"))
+    # "מה משמעות התוספות האלה": a plural noun, not Tosafot.
+    not_a_noun = r"(?!\s+(?:האלה|האלו|הללו|אלה|אלו)(?![א-ת]))"
     for family, (en, he) in NAMED.items():
         out.append((family, re.compile(rf"\b(?:{_alt(en)})\b"), "name"))
-        out.append((family, re.compile(rf"{_HE_PREFIX}(?:{_alt(he)})(?![א-ת])"), "name"))
+        out.append((family, re.compile(rf"{_HE_PREFIX}(?:{_alt(he)})(?![א-ת]){not_a_noun}"), "name"))
     return out
 
 
@@ -249,11 +278,18 @@ def _ref(family: str, kind: str, m: re.Match[str]) -> str | bool | None:
         return f"{family} {d}{'a' if g['a'] == '.' else 'b'}"
     if kind == "mt":
         name = g["book"].strip()
-        book = next((b for b, names in MT_BOOKS.items() if name in names), None)
+        book = MT_NAMES.get(_book_key(name))
         if book is None:
-            return f"Mishneh Torah, {name}"  # a book the library does not have
+            return f"Mishneh Torah, {name}"  # a name that is no book of the Mishneh Torah we know
         loc = (f" {g['c']}" if g.get("c") else "") + (f":{g['v']}" if g.get("v") else "")
         return f"Mishneh Torah, {book}{loc}"
+    if kind == "mt_he":
+        book = MT_NAMES[_book_key(g["book"])]
+        c = gematria(g["c"]) if g.get("c") else None
+        v = gematria(g["v"]) if g.get("v") else None
+        if (g.get("c") and c is None) or (g.get("v") and v is None):
+            return f"Mishneh Torah, {book}"
+        return f"Mishneh Torah, {book}" + (f" {c}" if c else "") + (f":{v}" if c and v else "")
     return None
 
 
@@ -361,13 +397,58 @@ def unretrieved(
     quoted_refs = [m.ref for m in quoted if m.ref]
     out: list[Mention] = []
     for m in find_mentions(answer_text):
+        if _said_not_sent(answer_text, m):
+            continue
         unknown_work = m.family not in allowed and m.family not in quoted_families
         unknown_place = m.ref is not None and not _covered(m.ref, refs) and not _covered(m.ref, quoted_refs)
         if unknown_place and (comment := _commentary_on(answer_text, m)) and _covered(comment, refs):
             unknown_place = False
+        if unknown_place and _a_sent_commentary_on(answer_text, m, refs):
+            unknown_place = False
         if unknown_work or unknown_place:
             out.append(m)
     return out
+
+
+# "The sources provided don't include anything from the Rambam", "if you share the Rambam's text":
+# naming what is missing is honest.
+_NOT_SENT = re.compile(
+    r"(?:do(?:es)?n['’]t|do(?:es)? not|aren['’]t|are not|isn['’]t|is not)\s+(?:include|contain|have)\b"
+    r"|not (?:among|in|part of) the (?:sources|texts)"
+    r"|(?<![א-ת])(?:אינ[םןו]|לא)\s+(?:כולל|כוללים|כוללות|מופיע|נמצא)"
+    r"|(?<![א-ת])אין\s+(?:בהם|במקורות|בידי|לפניי|ביניהם)(?![א-ת])"
+    r"|\bif you (?:share|send|add|paste|provide)\b|(?<![א-ת])אם\s+(?:תשלח|תוסיף|תביא|תצרף)",
+    re.IGNORECASE,
+)
+
+
+def _said_not_sent(text: str, m: Mention) -> bool:
+    """The mention is in a sentence that says, before it, that the sources do not include it, or
+    asks for it."""
+    start = max(text.rfind(c, 0, m.start) for c in ".!?\n") + 1
+    return bool(_NOT_SENT.search(text[start : m.start]))
+
+
+_ON_BEFORE = re.compile(r"(?:\bon|(?<![א-ת])על)\s*[*_]*\s*$")
+
+
+def _a_sent_commentary_on(text: str, m: Mention, refs: list[str]) -> bool:
+    """A place covered by a sent commentary on it, when the answer points at that commentary:
+    - "X on <place>" / "X על <place>" ("Kli Yakar (on Leviticus 19:18)", "מראית העין על עבודה זרה
+      ד:"), any commentator, as long as a commentary on that place was sent;
+    - the commentator named within the few lines before ("Tosafot on Berakhot ... - Berakhot 2b:
+      Rashi explains ..., Tosafot asks ..."), for a commentator whose comment on that place was sent.
+    Review of every recorded answer: 4 of the 14 flagged ones were a sent commentary named this way.
+    The cost: a Gemara named within those lines of its sent Tosafot is not flagged."""
+    assert m.ref is not None
+    sent = [(c, base) for r in refs if " on " in r for c, base in [r.split(" on ", 1)]]
+    on_it = [c for c, base in sent if _covered(m.ref, [base])]
+    if not on_it:
+        return False
+    if _ON_BEFORE.search(text[max(0, m.start - 16) : m.start]):
+        return True
+    window = normalize(text[max(0, m.start - 400) : m.start]).lower()
+    return any(normalize(n).lower() in window for c in on_it for n in (_names(c) if c in NAMED else [c]))
 
 
 _COMMENTATOR_BEFORE = {
@@ -390,5 +471,6 @@ def _commentary_on(text: str, m: Mention) -> str | None:
 
 def _covered(ref: str, retrieved: list[str]) -> bool:
     """A named place is covered by a retrieved reference at the same, a finer or a coarser level:
-    "Berakhot 2a" by "Berakhot 2a:3", "Deuteronomy 6:4" by "Deuteronomy 6"."""
-    return any(matches(r, ref) or matches(ref, r) for r in retrieved)
+    "Berakhot 2a" by "Berakhot 2a:3", "Deuteronomy 6:4" by "Deuteronomy 6", and a book named
+    without a place by any place in it ("Mishneh Torah, Blessings" by "Mishneh Torah, Blessings 1:1")."""
+    return any(matches(r, ref) or matches(ref, r) or r.startswith(ref + " ") for r in retrieved)

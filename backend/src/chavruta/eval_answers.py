@@ -195,6 +195,47 @@ def cmd_judge(args: argparse.Namespace) -> int:
 # ---- score -----------------------------------------------------------------------------------------
 
 
+def recheck_mentions(path: Path) -> tuple[int, int]:
+    """Re-runs the mention check (mentions.py) on the recorded answers of a rows file, against the
+    sources each recorded request sent, and rewrites the rows. The check reads only the answer and
+    its sources, so a change to it needs no new model call. Returns answers flagged before, after."""
+    from chavruta.mentions import unretrieved
+
+    recordings = _recordings_by_key()
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    before = after = 0
+    for row in rows:
+        if row.get("status") != "answered" or not row.get("answer_key"):
+            continue
+        sent = _sent_sources(recordings[row["answer_key"]])
+        refs = [b["title"].rsplit(" (", 1)[0] for b in sent]
+        works = {b["title"].rsplit(" (", 1)[1].removesuffix(")") for b in sent}
+        texts = [c["text"] for b in sent for c in b["content"]]
+        before += bool(row["unretrieved"])
+        row["unretrieved"] = [m.text for m in unretrieved(row["text"], works, texts, refs)]
+        after += bool(row["unretrieved"])
+        notices = list(row.get("notices", []))
+        if "unretrieved_mention" in notices and not row["unretrieved"]:
+            notices.remove("unretrieved_mention")
+        elif row["unretrieved"] and "unretrieved_mention" not in notices:
+            # Where the app adds it: after the safety notices, before "fetched" and "not_psak".
+            at = min(
+                [notices.index(n) for n in ("fetched", "not_psak") if n in notices], default=len(notices)
+            )
+            notices.insert(at, "unretrieved_mention")
+        row["notices"] = notices
+    path.write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n"
+    )
+    return before, after
+
+
+def cmd_recheck(args: argparse.Namespace) -> int:
+    before, after = recheck_mentions(ANSWERS / f"{args.split}.jsonl")
+    print(f"{args.split}: answers naming a source not sent {before} -> {after}")
+    return 0
+
+
 def _load_answers(split: str) -> list[dict[str, Any]]:
     path = ANSWERS / f"{split}.jsonl"
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -481,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m chavruta.eval_answers")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name, fn in (("run", cmd_run), ("judge", cmd_judge), ("score", cmd_score), ("sample", cmd_sample),
-                     ("manual", cmd_manual)):  # fmt: skip
+                     ("manual", cmd_manual), ("recheck", cmd_recheck)):  # fmt: skip
         p = sub.add_parser(name)
         p.add_argument("--split", choices=("dev", "holdout"), required=True)
         p.set_defaults(fn=fn)

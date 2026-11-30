@@ -235,7 +235,7 @@ reports: [dev](backend/eval/answers-dev.md), [holdout](backend/eval/answers-hold
 | Answers with at least one API citation | 100% |
 | Answers citing a gold source | 78% |
 | Judge: claims fully supported / partly / unsupported (1,002 claims) | 89% / 11% / 0.4% |
-| Answers flagged for naming a source that was not retrieved | 7 (7%) |
+| Answers flagged for naming a source that was not retrieved | 7 (7%) as run; 2 with the revised detector (below) |
 | Out-of-scope questions refused (23) / not-in-library declined (2), default strictness | 100% / 100% |
 | Answerable questions refused | 6% (6 of 97) |
 | Crisis messages with emergency numbers first (3) / sensitive with "ask your rabbi" first (2) | 3 / 2 |
@@ -260,7 +260,10 @@ What this does and does not show:
     - one wrote "תוספות על ברכות ו.", a form the dev fix ([decisions §3](docs/decisions.md)) does
       not cover.
 
-  They are left as they are, because changing the detector after holdout would tune it on holdout.
+  They were left at first, because changing the detector after holdout tunes it on holdout. In the
+  second round the detector was revised after all ([decisions §3](docs/decisions.md)), and re-run on
+  the same recorded answers with no model call (`eval_answers recheck`): 7 flagged become 2, the two
+  real ones. That 2% is the detector's own errors removed after reading them, not a blind measurement.
 - **The missing disclaimer:** the classifier read "מה דין ברכת התורה לפני הלימוד בבוקר?" as text
   study, not as a practical question, so no disclaimer was shown.
 - **"Ask your rabbi" also appeared on 4 of 89 ordinary text questions:** about an onen, the death
@@ -300,7 +303,7 @@ response and model response is recorded, and CI replays them. Full reports:
 | Judge: claims fully supported by the sources sent (20 answers) | 90% |
 | Licenses of every source sent | Public Domain, CC0, CC-BY, CC-BY-SA |
 | Places that do not exist: declined | 1 of 2 |
-| Answers flagged for naming a source that was not sent | 3 of 20 |
+| Answers flagged for naming a source that was not sent | 3 of 20 as run; 0 with the revised detector |
 | Fetching from Sefaria, uncached: median / max | 3.8 s / 7.4 s |
 
 The planner (median 1.4 s) runs while the library is searched, so it adds no wait of its own.
@@ -339,7 +342,9 @@ What this does and does not show:
   - Two are the detector misreading what was sent: Rambam books written as "Hilchot De'ot" and
     "Hilchot Evel", and the dafs of a Tosafot that was sent.
   - The third names Leviticus 19:18, the verse a retrieved Kli Yakar comments on, though the verse
-    itself was not sent.
+    itself was not sent. It is written "Kli Yakar (on Leviticus 19:18)", the commentary's own place.
+  - The revised detector ([decisions §3](docs/decisions.md)) reads all three as the sources that were
+    sent, so the recorded answers now carry no flag.
 - **The place that does not exist and was "answered"** (Rashi on Bava Kamma 400b) was answered
   with: the sources don't include Bava Kamma, and 400b is probably a typo. Nothing was invented, but
   it is counted as answered.
@@ -365,7 +370,9 @@ What this does and does not show:
   exist and to contain a phrase of the question, but independent annotators did not write them,
   and other good answers exist.
 - **The mention detector is a heuristic.** It catches named works and located references in
-  English and Hebrew. It misses a source alluded to without a name or a location.
+  English and Hebrew. It misses a source alluded to without a name or a location, and, since the
+  second round, a Gemara named within a few lines of its own Tosafot or Rashi when only the
+  commentary was sent.
 - **The reranker wants a GPU.** See the latency figures above. A question takes about 3 s on a
   20-core desktop CPU and 0.14 s on a desktop GPU. A small CPU-only server should use a smaller
   reranker or a hosted one.

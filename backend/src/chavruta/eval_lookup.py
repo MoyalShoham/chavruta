@@ -413,12 +413,21 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 1 if r["integrity_problems"] else 0
 
 
+def cmd_recheck(args: argparse.Namespace) -> int:
+    """Re-runs the mention check on the recorded lookup answers (see eval_answers.recheck_mentions)."""
+    from chavruta.eval_answers import recheck_mentions
+
+    before, after = recheck_mentions(ROWS / f"lookup-{args.split}.jsonl")
+    print(f"lookup {args.split}: answers naming a source not sent {before} -> {after}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="chavruta.eval_lookup")
     sub = parser.add_subparsers(dest="cmd", required=True)
     v = sub.add_parser("verify")
     v.add_argument("--sefaria", choices=("record", "replay"), default="replay")
-    for name in ("run", "judge", "score", "library"):
+    for name in ("run", "judge", "score", "library", "recheck"):
         p = sub.add_parser(name)
         p.add_argument("--split", choices=("dev", "holdout"), required=True)
         if name in ("run", "judge", "library"):
@@ -436,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         "judge": cmd_judge,
         "score": cmd_score,
         "library": cmd_library,
+        "recheck": cmd_recheck,
     }
     return commands[args.cmd](args)
 
