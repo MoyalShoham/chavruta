@@ -1,3 +1,14 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  MessagesSquare,
+  Network,
+  Pencil,
+  Plus,
+  StickyNote,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
@@ -21,8 +32,9 @@ function NoteEditor({ refName, onSaved }: { refName: string; onSaved: () => void
   const [open, setOpen] = useState(false)
   if (!open)
     return (
-      <button type="button" className="link small" onClick={() => setOpen(true)}>
-        + {t('addNote')}
+      <button type="button" className="ghost" onClick={() => setOpen(true)}>
+        <StickyNote size={15} aria-hidden="true" />
+        {t('addNote')}
       </button>
     )
   return (
@@ -47,7 +59,7 @@ function NoteEditor({ refName, onSaved }: { refName: string; onSaved: () => void
       <button type="submit" disabled={!body.trim()}>
         {t('save')}
       </button>
-      <button type="button" className="secondary" onClick={() => setOpen(false)}>
+      <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
         {t('cancel')}
       </button>
     </form>
@@ -63,8 +75,9 @@ function CardMaker({ refName }: { refName: string }) {
   const [message, setMessage] = useState<string | null>(null)
   if (!open)
     return (
-      <button type="button" className="link small" onClick={() => setOpen(true)}>
-        + {t('makeCards')}
+      <button type="button" className="ghost" onClick={() => setOpen(true)}>
+        <Layers size={15} aria-hidden="true" />
+        {t('makeCards')}
       </button>
     )
   const add = (f: string, b: string, origin: string) =>
@@ -87,6 +100,7 @@ function CardMaker({ refName }: { refName: string }) {
       />
       <button
         type="button"
+        className="btn"
         disabled={!front.trim() || !back.trim()}
         onClick={() => void add(front, back, 'manual')}
       >
@@ -94,7 +108,7 @@ function CardMaker({ refName }: { refName: string }) {
       </button>
       <button
         type="button"
-        className="secondary"
+        className="btn secondary"
         onClick={() =>
           void post<{ front: string; back: string }[]>('/api/cards/suggest', { unit: refName })
             .then(setSuggested)
@@ -108,10 +122,11 @@ function CardMaker({ refName }: { refName: string }) {
           <strong>{s.front}</strong> — {s.back}{' '}
           <button
             type="button"
-            className="link small"
+            className="icon-btn"
+            aria-label={t('addCard')}
             onClick={() => void add(s.front, s.back, 'suggested')}
           >
-            +
+            <Plus size={15} />
           </button>
         </div>
       ))}
@@ -177,54 +192,69 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="secondary"
-          disabled={!sugya?.previous}
-          onClick={() => sugya?.previous && setRef(sugya.previous)}
-        >
-          {t('previous')}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={!sugya?.next}
-          onClick={() => sugya?.next && setRef(sugya.next)}
-        >
-          {t('next')}
-        </button>
-        <label>
-          <input
-            type="checkbox"
-            checked={show.translation}
-            onChange={(e) => setShow({ ...show, translation: e.target.checked })}
-          />
-          {t('translation')}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={show.Rashi}
-            onChange={(e) => setShow({ ...show, Rashi: e.target.checked })}
-          />
-          רש״י
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={show.Tosafot}
-            onChange={(e) => setShow({ ...show, Tosafot: e.target.checked })}
-          />
-          תוספות
-        </label>
+        <span className="stepper">
+          <button
+            type="button"
+            className="icon-btn bordered"
+            disabled={!sugya?.previous}
+            aria-label={t('previous')}
+            title={t('previous')}
+            onClick={() => sugya?.previous && setRef(sugya.previous)}
+          >
+            <ChevronLeft size={18} className="flip-rtl" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn bordered"
+            disabled={!sugya?.next}
+            aria-label={t('next')}
+            title={t('next')}
+            onClick={() => sugya?.next && setRef(sugya.next)}
+          >
+            <ChevronRight size={18} className="flip-rtl" />
+          </button>
+        </span>
+        <span className="toggles">
+          <label className="chip">
+            <input
+              type="checkbox"
+              checked={show.translation}
+              onChange={(e) => setShow({ ...show, translation: e.target.checked })}
+            />
+            {t('translation')}
+          </label>
+          <label className="chip">
+            <input
+              type="checkbox"
+              checked={show.Rashi}
+              onChange={(e) => setShow({ ...show, Rashi: e.target.checked })}
+            />
+            <span className="swatch" style={{ background: 'var(--rashi)' }} />
+            רש״י
+          </label>
+          <label className="chip">
+            <input
+              type="checkbox"
+              checked={show.Tosafot}
+              onChange={(e) => setShow({ ...show, Tosafot: e.target.checked })}
+            />
+            <span className="swatch" style={{ background: 'var(--tosafot)' }} />
+            תוספות
+          </label>
+        </span>
       </div>
       {error && <div className="notice notice-error">{error}</div>}
       {sugya && (
         <div className="sugya-body">
           <div className="segments">
-            <h2>
-              <bdi>{sugya.ref}</bdi>
-            </h2>
+            <div className="sugya-title">
+              <h2>
+                <bdi>{sugya.ref}</bdi>
+              </h2>
+              {work && (
+                <span className="eyebrow">{lang === 'he' ? work.he_title : work.title}</span>
+              )}
+            </div>
             {sugya.segments.map((seg) => {
               const he = seg.texts.find((x) => x.language === 'he')
               const en = seg.texts.find((x) => x.language === 'en')
@@ -247,7 +277,13 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                     )}
                     {en && show.translation && <p dir="ltr">{en.text}</p>}
                     {commentary.map((c) => (
-                      <p key={c.ref + c.language} className="commentary" dir={dirOf(c.language)}>
+                      <p
+                        key={c.ref + c.language}
+                        className={
+                          c.work.startsWith('Tosafot') ? 'commentary tosafot' : 'commentary'
+                        }
+                        dir={dirOf(c.language)}
+                      >
                         <span className="commentary-tag">
                           {c.work.startsWith('Rashi') ? 'רש״י' : 'תוס׳'}
                         </span>
@@ -256,17 +292,22 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                     ))}
                     {notes.map((n) => (
                       <div key={n.id} className="note" dir="auto">
-                        {n.body}
+                        <StickyNote size={16} aria-hidden="true" />
+                        <span className="note-body">{n.body}</span>
                         <button
                           type="button"
-                          className="link small"
+                          className="icon-btn"
+                          aria-label={t('delete')}
+                          title={t('delete')}
                           onClick={() => void del(`/api/notes/${n.id}`).then(() => load(ref))}
                         >
-                          {t('delete')}
+                          <Trash2 size={15} />
                         </button>
                         <button
                           type="button"
-                          className="link small"
+                          className="icon-btn"
+                          aria-label={t('edit')}
+                          title={t('edit')}
                           onClick={() => {
                             const body = window.prompt(t('edit'), n.body)
                             if (body)
@@ -275,19 +316,16 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                               )
                           }}
                         >
-                          {t('edit')}
+                          <Pencil size={15} />
                         </button>
                       </div>
                     ))}
                     <div className="segment-actions">
                       <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
                       <CardMaker refName={seg.ref} />
-                      <button
-                        type="button"
-                        className="link small"
-                        onClick={() => onChavruta(seg.ref)}
-                      >
-                        📖 {t('learnThis')}
+                      <button type="button" className="ghost" onClick={() => onChavruta(seg.ref)}>
+                        <MessagesSquare size={15} aria-hidden="true" />
+                        {t('learnThis')}
                       </button>
                     </div>
                   </div>
@@ -295,11 +333,18 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
               )
             })}
             <p className="attribution">
-              {sugya.attribution.map((a) => `${a.version} (${a.license})`).join(' · ')}
+              {sugya.attribution.map((a) => (
+                <span key={a.language + a.version}>
+                  <bdi>{a.version}</bdi> <span className="license">{a.license}</span>
+                </span>
+              ))}
             </p>
           </div>
-          <aside className="side">
-            <h3>{t('connections')}</h3>
+          <aside className="side card">
+            <h3>
+              <Network size={18} aria-hidden="true" />
+              {t('connections')}
+            </h3>
             {links ? (
               <ConnectionsMap links={links} onOpen={(r) => setRef(sectionOf(r))} />
             ) : (

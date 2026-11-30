@@ -1,7 +1,18 @@
+import {
+  BookOpenText,
+  CalendarDays,
+  Check,
+  ExternalLink,
+  Layers,
+  ListChecks,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, del, post } from '../api'
 import { useI18n } from '../i18n'
 import type { Card, DafYomi, PlanSummary, PlanToday, WorkInfo } from '../types'
+import { EmptyState } from '../ui'
 
 function Review() {
   const { t } = useI18n()
@@ -19,39 +30,43 @@ function Review() {
     await load()
   }
   return (
-    <section className="panel">
-      <h3>
-        {t('dueCards')} ({due.length})
+    <section className="card review-card">
+      <h3 className="card-title">
+        <Layers size={19} aria-hidden="true" />
+        {t('dueCards')}
+        <span className="count">{due.length}</span>
       </h3>
-      {!card && <p className="muted">{t('noDue')}</p>}
+      {!card && <EmptyState icon={<Check size={24} />} title={t('noDue')} />}
       {card && (
         <div className="flashcard">
-          <p className="muted">
-            <bdi>{card.ref}</bdi>
-          </p>
-          <p className="front" dir="auto">
-            {card.front}
-          </p>
-          {revealed ? (
-            <>
+          <div className="face">
+            <p className="muted small">
+              <bdi>{card.ref}</bdi>
+            </p>
+            <p className="front" dir="auto">
+              {card.front}
+            </p>
+            {revealed && (
               <p className="back" dir="auto">
                 {card.back}
               </p>
-              <div className="grades">
-                <button type="button" className="again" onClick={() => void grade(1)}>
-                  {t('again')}
-                </button>
-                <button type="button" className="secondary" onClick={() => void grade(3)}>
-                  {t('hard')}
-                </button>
-                <button type="button" onClick={() => void grade(4)}>
-                  {t('good')}
-                </button>
-                <button type="button" className="secondary" onClick={() => void grade(5)}>
-                  {t('easy')}
-                </button>
-              </div>
-            </>
+            )}
+          </div>
+          {revealed ? (
+            <div className="grades">
+              <button type="button" className="again" onClick={() => void grade(1)}>
+                {t('again')}
+              </button>
+              <button type="button" className="hard" onClick={() => void grade(3)}>
+                {t('hard')}
+              </button>
+              <button type="button" className="good" onClick={() => void grade(4)}>
+                {t('good')}
+              </button>
+              <button type="button" className="easy" onClick={() => void grade(5)}>
+                {t('easy')}
+              </button>
+            </div>
           ) : (
             <button type="button" onClick={() => setRevealed(true)}>
               {t('show')}
@@ -83,18 +98,31 @@ function PlanCard({
       <div className="plan-head">
         <strong>{plan.title}</strong>
         {today?.total ? (
-          <span className="muted">
+          <span className="muted small">
             {t('progress')}: {today.done}/{today.total}
           </span>
         ) : null}
         <button
           type="button"
-          className="link small"
+          className="icon-btn"
+          aria-label={t('delete')}
+          title={t('delete')}
           onClick={() => void del(`/api/plans/${plan.id}`).then(onDeleted)}
         >
-          {t('delete')}
+          <Trash2 size={16} />
         </button>
       </div>
+      {today?.total ? (
+        <div
+          className="progress"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={today.total}
+          aria-valuenow={today.done}
+        >
+          <i style={{ width: `${Math.round((100 * today.done) / today.total)}%` }} />
+        </div>
+      ) : null}
       <ul>
         {today?.units.map((u) => (
           <li key={u.ref} className={u.done ? 'done' : ''}>
@@ -104,12 +132,13 @@ function PlanCard({
             {!u.done && (
               <button
                 type="button"
-                className="secondary small"
+                className="btn secondary small"
                 onClick={() =>
                   void post(`/api/plans/${plan.id}/progress`, { unit: u.ref }).then(load)
                 }
               >
-                ✓ {t('done')}
+                <Check size={15} aria-hidden="true" />
+                {t('done')}
               </button>
             )}
           </li>
@@ -139,41 +168,47 @@ export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
   }, [])
   return (
     <div className="study">
-      <section className="panel">
-        <h3>{t('dafYomi')}</h3>
-        {daf?.ref ? (
-          <p>
-            <bdi className="big">{daf.ref}</bdi>{' '}
-            {daf.in_library ? (
-              <button type="button" className="link" onClick={() => daf.ref && onOpen(daf.ref)}>
-                {t('learn')} →
-              </button>
-            ) : (
-              <>
-                <span className="muted">{t('notInLibrary')}</span>{' '}
-                {daf.url && (
-                  <a href={daf.url} target="_blank" rel="noreferrer noopener">
-                    {t('openInSefaria')} ↗
-                  </a>
-                )}
-              </>
-            )}
-          </p>
-        ) : (
-          <p className="muted">…</p>
-        )}
-        {!plans.some((p) => p.kind === 'daf_yomi') && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => void post('/api/plans', { kind: 'daf_yomi' }).then(loadPlans)}
-          >
-            + {t('dafYomi')}
-          </button>
-        )}
+      <section className="daf-card">
+        <div>
+          <span className="eyebrow">
+            <CalendarDays size={16} aria-hidden="true" />
+            {t('dafYomi')}
+          </span>
+          <div className="daf-name">{daf?.ref ? <bdi>{daf.ref}</bdi> : '…'}</div>
+          {daf?.ref && !daf.in_library && <p className="daf-note">{t('notInLibrary')}</p>}
+        </div>
+        <div className="daf-actions">
+          {daf?.ref && daf.in_library && (
+            <button type="button" className="btn" onClick={() => daf.ref && onOpen(daf.ref)}>
+              <BookOpenText size={16} aria-hidden="true" />
+              {t('learnDaf')}
+            </button>
+          )}
+          {daf?.ref && !daf.in_library && daf.url && (
+            <a className="btn" href={daf.url} target="_blank" rel="noreferrer noopener">
+              {t('openInSefaria')}
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          )}
+          {!plans.some((p) => p.kind === 'daf_yomi') && (
+            <button
+              type="button"
+              className="btn outline"
+              onClick={() => void post('/api/plans', { kind: 'daf_yomi' }).then(loadPlans)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {t('dafYomi')}
+            </button>
+          )}
+        </div>
       </section>
-      <section className="panel">
-        <h3>{t('plans')}</h3>
+      <section className="card plans-card">
+        <h3 className="card-title">
+          <ListChecks size={19} aria-hidden="true" />
+          {t('plans')}
+          <span className="count">{plans.length}</span>
+        </h3>
+        {plans.length === 0 && <p className="muted small">{t('noPlans')}</p>}
         {plans.map((p) => (
           <PlanCard key={p.id} plan={p} onOpen={onOpen} onDeleted={() => void loadPlans()} />
         ))}
@@ -202,8 +237,10 @@ export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
             onChange={(e) => setPerDay(Number(e.target.value))}
             aria-label={t('perDay')}
           />
-          <span>{t('perDay')}</span>
-          <button type="submit">+</button>
+          <span className="muted small">{t('perDay')}</span>
+          <button type="submit" aria-label={t('newPlan')}>
+            <Plus size={16} aria-hidden="true" />
+          </button>
         </form>
       </section>
       <Review />

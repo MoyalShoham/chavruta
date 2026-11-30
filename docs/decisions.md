@@ -409,3 +409,29 @@ library sources, and 3 lookups would have answered borderline questions:
 
 **Privacy:** Sefaria receives the planned references and phrases, which are derived from the
 question, but not the question itself.
+
+## 16. The interface: one set of design tokens, nothing loaded from elsewhere
+
+**Chosen:**
+- **Tokens first.** Every color, size, radius and shadow is a CSS variable on `:root` (`index.css`),
+  redefined once for dark mode. Screens use the tokens and a few shared pieces (buttons, chips,
+  tags, callouts, empty states, `ui.tsx`), never a raw value, so a change of palette or spacing is
+  one edit, and dark mode cannot drift from light.
+- **Two typefaces with two jobs:** Heebo for the interface, Frank Ruhl Libre for the texts and the
+  English translation beside them. Both are bundled from npm (SIL OFL), and so are the icons
+  (Lucide, ISC). The page requests nothing from another host, which the CSP (`default-src 'self'`)
+  requires anyway, and which matches the backend's allowlist (§11).
+- **Reading first.** The sugya is a column of large Hebrew with the translation in a quieter tone,
+  Rashi and Tosafot as side rules in their own colors, and the actions on a passage shown on hover
+  (always on a phone). An answer reads as a document with small numbered citations; text with no
+  citation keeps its dotted underline (§1), in a softer tone.
+- **Phone layout:** the tabs move to a bottom bar within reach of the thumb, the question box sits
+  above it, and the conversation list folds behind a button.
+- **Dark mode** follows the system until the learner picks one; the choice is kept in this browser.
+
+**How it was checked:** a script signs in to a local stack and photographs every screen in light,
+dark, phone and English, before and after. That run found a real bug: in current Chrome
+`scrollIntoView` returns a Promise, the question screen's effect returned it, React called it as a
+clean-up, and the page went blank right after signing in. The effect is a block now, and a test
+fails with the old code ("destroy is not a function").
+

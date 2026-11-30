@@ -1,32 +1,7 @@
 import { useMemo } from 'react'
 import { useI18n } from '../i18n'
 import type { Links } from '../types'
-
-const COLORS: Record<string, string> = {
-  Commentary: '#b5651d',
-  Tanakh: '#2e6f9e',
-  Talmud: '#6b4c9a',
-  Halakhah: '#2f855a',
-  Mishnah: '#9b2c2c',
-  Midrash: '#b7791f',
-  Liturgy: '#4a5568',
-}
-
-const HE: Record<string, string> = {
-  Commentary: 'מפרשים',
-  Tanakh: 'תנ״ך',
-  Talmud: 'תלמוד',
-  Halakhah: 'הלכה',
-  Mishnah: 'משנה',
-  Midrash: 'מדרש',
-  Liturgy: 'תפילה',
-  Kabbalah: 'קבלה',
-  Responsa: 'שו״ת',
-  'Jewish Thought': 'מחשבה',
-  Musar: 'מוסר',
-  Chasidut: 'חסידות',
-  Other: 'אחר',
-}
+import { CATEGORY_HE as HE, categoryColor } from '../ui'
 
 /** A radial map: the passage in the middle, one spoke per category, sized by link count. */
 export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: string) => void }) {
@@ -36,19 +11,28 @@ export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: 
     [links],
   )
   if (!groups.length) return <p className="muted">—</p>
-  const size = 320
+  // The ten largest groups get a spoke; every group is listed below the map.
+  const spokes = groups.slice(0, 10)
+  const size = 360
   const c = size / 2
-  const max = Math.max(...groups.map(([, v]) => v.length))
+  const r = 104
+  const max = Math.max(...spokes.map(([, v]) => v.length))
+  const label = (cat: string) => (lang === 'he' ? (HE[cat] ?? cat) : cat)
   return (
     <div className="connections">
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={t('connections')}>
-        {groups.map(([cat, items], i) => {
-          const angle = (2 * Math.PI * i) / groups.length - Math.PI / 2
-          const r = 110
-          const x = c + r * Math.cos(angle)
-          const y = c + r * Math.sin(angle)
-          const radius = 12 + 18 * Math.sqrt(items.length / max)
-          const color = COLORS[cat] ?? '#718096'
+        {spokes.map(([cat, items], i) => {
+          const angle = (2 * Math.PI * i) / spokes.length - Math.PI / 2
+          const cos = Math.cos(angle)
+          const sin = Math.sin(angle)
+          const radius = 11 + 17 * Math.sqrt(items.length / max)
+          const x = c + r * cos
+          const y = c + r * sin
+          // The label sits beyond the bubble, along its spoke, anchored away from the center.
+          const lx = c + (r + radius + 8) * cos
+          const ly = c + (r + radius + 8) * sin + 4
+          const anchor = Math.abs(cos) < 0.3 ? 'middle' : cos > 0 ? 'start' : 'end'
+          const color = categoryColor(cat)
           return (
             <g key={cat}>
               <line
@@ -57,21 +41,35 @@ export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: 
                 x2={x}
                 y2={y}
                 stroke={color}
-                strokeWidth={1 + (items.length / max) * 4}
-                opacity={0.5}
+                strokeWidth={1 + (items.length / max) * 3}
+                opacity={0.45}
               />
-              <circle cx={x} cy={y} r={radius} fill={color} opacity={0.85} />
-              <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fill="#fff" fontWeight="600">
+              <circle cx={x} cy={y} r={radius} fill={color} opacity={0.9} />
+              <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fill="#fff" fontWeight="700">
                 {items.length}
               </text>
-              <text x={x} y={y + radius + 13} textAnchor="middle" fontSize="11" fill="currentColor">
-                {lang === 'he' ? (HE[cat] ?? cat) : cat}
+              <text
+                x={lx}
+                y={ly + (Math.abs(cos) < 0.3 ? (sin > 0 ? 6 : -2) : 0)}
+                textAnchor={anchor}
+                direction="ltr"
+                fontSize="11.5"
+                fill="currentColor"
+              >
+                {label(cat)}
               </text>
             </g>
           )
         })}
-        <circle cx={c} cy={c} r={30} fill="#1f3a5f" />
-        <text x={c} y={c + 4} textAnchor="middle" fontSize="10" fill="#f4e9d0">
+        <circle cx={c} cy={c} r={32} fill="var(--accent)" />
+        <text
+          x={c}
+          y={c + 4}
+          textAnchor="middle"
+          fontSize="11"
+          fontWeight="700"
+          fill="var(--accent-ink)"
+        >
           {links.ref.split(' ').slice(-1)[0]}
         </text>
       </svg>
@@ -79,8 +77,8 @@ export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: 
         {groups.map(([cat, items]) => (
           <details key={cat}>
             <summary>
-              <span className="dot" style={{ background: COLORS[cat] ?? '#718096' }} />
-              {lang === 'he' ? (HE[cat] ?? cat) : cat} ({items.length})
+              <span className="dot" style={{ background: categoryColor(cat) }} />
+              {label(cat)} ({items.length})
             </summary>
             <ul>
               {items.slice(0, 60).map((item) => (

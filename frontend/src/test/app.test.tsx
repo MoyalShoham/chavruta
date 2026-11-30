@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { AnswerView, emphasis } from '../components/AnswerView'
+import { Ask } from '../components/Ask'
 import { Corpus } from '../components/Corpus'
 import { sectionOf } from '../components/SugyaView'
 import { I18nProvider } from '../i18n'
@@ -260,6 +261,30 @@ describe('App', () => {
     await waitFor(() => expect(document.documentElement.dir).toBe('ltr'))
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'עברית' }))
+  })
+})
+
+describe('Ask', () => {
+  it('survives a scrollIntoView that returns a Promise, as newer Chrome does', async () => {
+    // Regression: the scroll effect returned that Promise, React called it as a clean-up, and
+    // the page went blank right after signing in.
+    const scroll = vi.fn(() => Promise.resolve())
+    Element.prototype.scrollIntoView = scroll as unknown as Element['scrollIntoView']
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/ask' ? json({ ...answer, conversation_id: 7 }) : json([]),
+      ),
+    )
+    const { unmount } = render(
+      <I18nProvider>
+        <Ask anchorRef={null} onLeaveChavruta={() => undefined} />
+      </I18nProvider>,
+    )
+    await userEvent.click(screen.getByText('מאימתי קורין את שמע בערבית?'))
+    expect(await screen.findByText(/One whose dead lies/)).toBeInTheDocument()
+    expect(scroll).toHaveBeenCalled()
+    expect(() => unmount()).not.toThrow()
   })
 })
 

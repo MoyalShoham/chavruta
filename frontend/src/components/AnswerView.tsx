@@ -1,6 +1,18 @@
+import {
+  BookMarked,
+  ChevronDown,
+  CircleAlert,
+  ExternalLink,
+  Globe,
+  HeartHandshake,
+  Info,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 import { dirOf, useI18n } from '../i18n'
 import type { Answer, Notice, Source } from '../types'
+import { CATEGORY_HE, categoryColor } from '../ui'
 
 const BEFORE = new Set<Notice['kind']>(['safety', 'ask_rabbi_first'])
 
@@ -37,13 +49,23 @@ export function emphasis(segments: string[]): Run[][] {
   })
 }
 
+const NOTICE_ICONS: Partial<Record<Notice['kind'], LucideIcon>> = {
+  safety: TriangleAlert,
+  ask_rabbi_first: HeartHandshake,
+  fetched: Globe,
+  lookup_failed: CircleAlert,
+  unretrieved_mention: CircleAlert,
+}
+
 function NoticeBox({ notice }: { notice: Notice }) {
   const { lang } = useI18n()
+  const Icon = NOTICE_ICONS[notice.kind] ?? Info
   return (
     <div
       className={`notice notice-${notice.kind}`}
       role={notice.kind === 'safety' ? 'alert' : 'note'}
     >
+      <Icon size={17} aria-hidden="true" />
       {lang === 'he' ? notice.he : notice.en}
     </div>
   )
@@ -51,25 +73,36 @@ function NoticeBox({ notice }: { notice: Notice }) {
 
 function SourceCard({
   source,
+  cited,
   open,
   onToggle,
 }: {
   source: Source
+  cited: boolean
   open: boolean
   onToggle: () => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const classes = ['source', open ? 'open' : '', cited ? '' : 'uncited-source'].filter(Boolean)
   return (
-    <li className={`source ${open ? 'open' : ''}`} id={`source-${source.index}`}>
+    <li className={classes.join(' ')} id={`source-${source.index}`}>
       <button type="button" className="source-head" onClick={onToggle} aria-expanded={open}>
         <span className="source-num">{source.index + 1}</span>
         <bdi className="source-ref">{source.ref}</bdi>
         {source.fetched && (
           <span className="source-fetched" title={t('fetchedTitle')}>
+            <Globe size={12} aria-hidden="true" />
             {t('fetched')}
           </span>
         )}
-        <span className="source-work">{source.category}</span>
+        <span className="source-meta">
+          {!cited && <span className="tag">{t('notCited')}</span>}
+          <span className="tag source-work">
+            <span className="swatch" style={{ background: categoryColor(source.category) }} />
+            {lang === 'he' ? (CATEGORY_HE[source.category] ?? source.category) : source.category}
+          </span>
+          <ChevronDown size={16} className="chev" aria-hidden="true" />
+        </span>
       </button>
       {open && (
         <div className="source-body">
@@ -79,12 +112,18 @@ function SourceCard({
                 {text.text}
               </p>
               <p className="attribution">
-                {t('version')}: <bdi>{text.version}</bdi> · {t('license')}: {text.license}
+                <span>
+                  {t('version')}: <bdi>{text.version}</bdi>
+                </span>
+                <span className="license" title={t('license')}>
+                  {text.license}
+                </span>
               </p>
             </div>
           ))}
-          <a href={source.url} target="_blank" rel="noreferrer noopener">
-            {t('openInSefaria')} ↗
+          <a className="source-link" href={source.url} target="_blank" rel="noreferrer noopener">
+            {t('openInSefaria')}
+            <ExternalLink size={14} aria-hidden="true" />
           </a>
         </div>
       )}
@@ -155,7 +194,11 @@ export function AnswerView({ answer }: { answer: Answer }) {
       {answer.sources.length > 0 && (
         <details className="sources" open={cited.size > 0} dir={textDir}>
           <summary>
-            {t('sources')} ({cited.size}/{answer.sources.length})
+            <BookMarked size={17} aria-hidden="true" />
+            <span>
+              {t('sources')} ({cited.size}/{answer.sources.length})
+            </span>
+            <ChevronDown size={18} className="chev" aria-hidden="true" />
           </summary>
           <ol>
             {answer.sources
@@ -165,6 +208,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
                 <SourceCard
                   key={s.index}
                   source={s}
+                  cited={cited.has(s.index)}
                   open={open.has(s.index)}
                   onToggle={() => toggle(s.index)}
                 />

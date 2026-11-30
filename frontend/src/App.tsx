@@ -1,3 +1,16 @@
+import {
+  BookOpenText,
+  CalendarCheck,
+  Languages,
+  Library,
+  LogOut,
+  MessageCircleQuestionMark,
+  Moon,
+  NotebookPen,
+  ShieldCheck,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, del, onClosed } from './api'
 import { Ask } from './components/Ask'
@@ -7,11 +20,21 @@ import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
 import { useI18n } from './i18n'
 import type { ClosedStatus, User } from './types'
+import { BrandMark, useTheme } from './ui'
 
 type Tab = 'ask' | 'learn' | 'study' | 'notes' | 'corpus'
 
+const ICONS: Record<Tab, LucideIcon> = {
+  ask: MessageCircleQuestionMark,
+  learn: BookOpenText,
+  study: CalendarCheck,
+  notes: NotebookPen,
+  corpus: Library,
+}
+
 export function App() {
   const { t, lang, setLang } = useI18n()
+  const [theme, toggleTheme] = useTheme()
   const [status, setStatus] = useState<ClosedStatus | null>(null)
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [tab, setTab] = useState<Tab>('ask')
@@ -61,49 +84,78 @@ export function App() {
       ? ['ask', 'learn', 'study', 'notes', 'corpus']
       : ['ask', 'learn', 'study', 'notes']
 
+  const navButtons = (where: string) =>
+    tabs.map((k) => {
+      const Icon = ICONS[k]
+      return (
+        <button
+          key={`${where}-${k}`}
+          type="button"
+          className={tab === k ? 'tab active' : 'tab'}
+          aria-current={tab === k ? 'page' : undefined}
+          onClick={() => setTab(k)}
+        >
+          <Icon size={17} aria-hidden="true" />
+          {t(k)}
+        </button>
+      )
+    })
+
   return (
     <div className="app">
-      <header>
+      <a className="skip-link" href="#content">
+        {t('skipToContent')}
+      </a>
+      <header className="topbar">
         <div className="brand">
-          <span className="logo">{t('appName')}</span>
-          <span className="tagline">{t('tagline')}</span>
+          <BrandMark />
+          <div className="brand-text">
+            <span className="logo">{t('appName')}</span>
+            <span className="tagline">{t('tagline')}</span>
+          </div>
         </div>
         {user && (
-          <nav aria-label="main">
-            {tabs.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={tab === k ? 'tab active' : 'tab'}
-                aria-current={tab === k ? 'page' : undefined}
-                onClick={() => setTab(k)}
-              >
-                {t(k)}
-              </button>
-            ))}
+          <nav className="mainnav" aria-label="main">
+            {navButtons('top')}
           </nav>
         )}
         <div className="header-actions">
           <button
             type="button"
-            className="link"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}
+            title={theme === 'dark' ? t('themeLight') : t('themeDark')}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button
+            type="button"
+            className="lang-btn"
             onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
           >
+            <Languages size={16} aria-hidden="true" />
             {t('language')}
           </button>
           {user && (
             <button
               type="button"
-              className="link"
+              className="icon-btn"
+              aria-label={t('signOut')}
+              title={t('signOut')}
               onClick={() => void del('/api/session').then(() => setUser(null))}
             >
-              {t('signOut')}
+              <LogOut size={18} className="flip-rtl" />
             </button>
           )}
         </div>
       </header>
-      <main>
-        {user === null && <Login onSignedIn={setUser} />}
+      <main id="content" key={tab}>
+        {user === null && (
+          <div className="auth">
+            <Login onSignedIn={setUser} />
+          </div>
+        )}
         {user && tab === 'ask' && (
           <Ask anchorRef={anchor} onLeaveChavruta={() => setAnchor(null)} />
         )}
@@ -121,10 +173,16 @@ export function App() {
         {user && tab === 'corpus' && <Corpus />}
       </main>
       <footer>
+        <ShieldCheck size={14} aria-hidden="true" />
         {lang === 'he'
           ? 'חברותא היא שותפה ללימוד ואינה פוסקת הלכה. לשאלות למעשה יש לפנות לרב. הטקסטים מספריא, ברישיון פתוח.'
           : 'Chavruta is a study partner, not a posek. For practical questions, ask a rabbi. Texts from Sefaria, openly licensed.'}
       </footer>
+      {user && (
+        <nav className="bottomnav" aria-label="main (mobile)">
+          {navButtons('bottom')}
+        </nav>
+      )}
     </div>
   )
 }

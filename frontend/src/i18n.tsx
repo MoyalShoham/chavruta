@@ -17,8 +17,8 @@ const strings = {
   username: { he: 'שם משתמש', en: 'Username' },
   password: { he: 'סיסמה', en: 'Password' },
   questionPlaceholder: {
-    he: 'שאלו על התורה, הגמרא, רש״י ותוספות, הרמב״ם או השולחן ערוך; ציון ספר ומקום עוזר…',
-    en: 'Ask about the Torah, the Gemara, Rashi and Tosafot, the Rambam or the Shulchan Arukh; naming the book and place helps…',
+    he: 'שאלו על התורה, הגמרא, הרמב״ם או השולחן ערוך…',
+    en: 'Ask about the Torah, the Gemara, the Rambam or the Shulchan Arukh…',
   },
   send: { he: 'שליחה', en: 'Send' },
   thinking: { he: 'מעיינת במקורות…', en: 'Looking in the sources…' },
@@ -114,6 +114,37 @@ const strings = {
   },
   error: { he: 'שגיאה', en: 'Error' },
   language: { he: 'English', en: 'עברית' },
+  greeting: { he: 'על מה לומדים היום?', en: 'What are we learning today?' },
+  greetingSub: {
+    he: 'שאלו על כל מקור בספרייה. כל משפט בתשובה מקושר למקור שלו, כדי שתוכלו לבדוק בעצמכם.',
+    en: 'Ask about any text in the library. Every sentence of the answer links to its source, so you can check it yourself.',
+  },
+  trustCited: { he: 'מקור לכל טענה', en: 'A source for every claim' },
+  trustOpen: { he: 'טקסטים ברישיון פתוח מספריא', en: 'Openly licensed texts from Sefaria' },
+  trustNotPosek: { he: 'שותפה ללימוד, לא פוסקת', en: 'A study partner, not a posek' },
+  enterHint: {
+    he: 'ציון ספר ומקום עוזר · Enter לשליחה · Shift+Enter לשורה חדשה',
+    en: 'Naming the book and place helps · Enter to send · Shift+Enter for a new line',
+  },
+  themeDark: { he: 'מצב כהה', en: 'Dark mode' },
+  themeLight: { he: 'מצב בהיר', en: 'Light mode' },
+  conversations: { he: 'שיחות', en: 'Conversations' },
+  noHistory: { he: 'עוד אין שיחות.', en: 'No conversations yet.' },
+  notCited: { he: 'לא צוטט', en: 'Not cited' },
+  loginLead: {
+    he: 'שותפה ללימוד שעונה מתוך המקורות, עם מראה מקום לכל משפט.',
+    en: 'A study partner that answers from the sources, with a citation for every sentence.',
+  },
+  notesHint: {
+    he: 'אפשר להוסיף הערה לכל קטע מתוך מסך הסוגיה.',
+    en: 'Add a note to any passage from the Text screen.',
+  },
+  learnDaf: { he: 'ללמוד את הדף', en: 'Learn this daf' },
+  noPlans: {
+    he: 'עוד אין תוכניות. בחרו חיבור וקצב, והתוכנית תציע מה ללמוד בכל יום.',
+    en: 'No plans yet. Pick a work and a pace, and the plan suggests what to learn each day.',
+  },
+  skipToContent: { he: 'דילוג לתוכן', en: 'Skip to content' },
 } satisfies Record<string, Record<Lang, string>>
 
 export type Key = keyof typeof strings

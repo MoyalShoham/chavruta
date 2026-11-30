@@ -1,7 +1,9 @@
+import { NotebookPen } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, post } from '../api'
 import { useI18n } from '../i18n'
 import type { ClosedStatus, Note, User } from '../types'
+import { BrandMark, EmptyState } from '../ui'
 
 export function Closed({ status }: { status: ClosedStatus }) {
   const { lang, t } = useI18n()
@@ -17,7 +19,12 @@ export function Closed({ status }: { status: ClosedStatus }) {
   return (
     <main className="closed" role="main">
       <div className="candles" aria-hidden="true">
-        🕯️🕯️
+        {[0, 1].map((i) => (
+          <span key={i} className="candle">
+            <span className="flame" />
+            <span className="wax" />
+          </span>
+        ))}
       </div>
       <h1>{isShabbat ? t('closedTitle') : t('closedYomTov')}</h1>
       <p>
@@ -38,8 +45,10 @@ export function Starting() {
   const { t } = useI18n()
   return (
     <main className="closed starting" role="main">
+      <BrandMark size={44} />
       <h1>{t('appName')}</h1>
       <p>{t('starting')}</p>
+      <span className="spinner" aria-hidden="true" />
     </main>
   )
 }
@@ -57,7 +66,13 @@ export function Login({ onSignedIn }: { onSignedIn: (u: User) => void }) {
   }
   return (
     <form className="login panel" onSubmit={submit}>
-      <h2>{t('signIn')}</h2>
+      <div className="login-head">
+        <span className="hero-mark">
+          <BrandMark size={32} />
+        </span>
+        <h2>{t('signIn')}</h2>
+        <p className="lead">{t('loginLead')}</p>
+      </div>
       <label>
         {t('username')}
         <input
@@ -91,18 +106,29 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   useEffect(() => {
     void api<Note[]>('/api/notes').then(setNotes)
   }, [])
-  if (!notes.length) return <p className="muted">{t('noNotes')}</p>
+  if (!notes.length)
+    return (
+      <EmptyState icon={<NotebookPen size={24} />} title={t('noNotes')}>
+        {t('notesHint')}
+      </EmptyState>
+    )
   return (
-    <ul className="notes-list">
-      {notes.map((n) => (
-        <li key={n.id} className="panel">
-          <button type="button" className="link" onClick={() => onOpen(n.ref)}>
-            <bdi>{n.ref}</bdi>
-          </button>
-          <p dir="auto">{n.body}</p>
-          <span className="muted small">{new Date(n.updated_at).toLocaleDateString()}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="page-head">
+        <h1>{t('notes')}</h1>
+        <span className="count">{notes.length}</span>
+      </div>
+      <ul className="notes-list">
+        {notes.map((n) => (
+          <li key={n.id} className="card">
+            <button type="button" className="note-ref" onClick={() => onOpen(n.ref)}>
+              <bdi>{n.ref}</bdi>
+            </button>
+            <p dir="auto">{n.body}</p>
+            <span className="muted small">{new Date(n.updated_at).toLocaleDateString()}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
