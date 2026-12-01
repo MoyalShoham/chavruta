@@ -178,14 +178,14 @@ export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
           {daf?.ref && !daf.in_library && <p className="daf-note">{t('notInLibrary')}</p>}
         </div>
         <div className="daf-actions">
-          {daf?.ref && daf.in_library && (
-            <button type="button" className="btn" onClick={() => daf.ref && onOpen(daf.ref)}>
+          {daf?.open && (
+            <button type="button" className="btn" onClick={() => daf.open && onOpen(daf.open)}>
               <BookOpenText size={16} aria-hidden="true" />
               {t('learnDaf')}
             </button>
           )}
           {daf?.ref && !daf.in_library && daf.url && (
-            <a className="btn" href={daf.url} target="_blank" rel="noreferrer noopener">
+            <a className="btn outline" href={daf.url} target="_blank" rel="noreferrer noopener">
               {t('openInSefaria')}
               <ExternalLink size={15} aria-hidden="true" />
             </a>

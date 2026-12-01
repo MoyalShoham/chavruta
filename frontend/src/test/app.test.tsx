@@ -5,9 +5,11 @@ import { App } from '../App'
 import { AnswerView, emphasis } from '../components/AnswerView'
 import { Ask } from '../components/Ask'
 import { Corpus } from '../components/Corpus'
-import { sectionOf } from '../components/SugyaView'
+import { Study } from '../components/Study'
+import { sectionOf, SugyaView } from '../components/SugyaView'
 import { I18nProvider } from '../i18n'
-import type { Answer, CorpusOverview } from '../types'
+import type { Answer, CorpusOverview, Shas, Sugya } from '../types'
+import { amudLabel, hebrewNumeral } from '../ui'
 
 const answer: Answer = {
   status: 'answered',
@@ -343,5 +345,115 @@ describe('sectionOf', () => {
     expect(sectionOf('Berakhot 2a:3')).toBe('Berakhot 2a')
     expect(sectionOf('Rashi on Berakhot 2a:1:1')).toBe('Rashi on Berakhot 2a')
     expect(sectionOf('Deuteronomy 6')).toBe('Deuteronomy 6')
+  })
+})
+
+describe('any daf of the Shas', () => {
+  const shas: Shas = {
+    tractates: [
+      { title: 'Berakhot', he_title: 'ברכות', seder: 'Seder Zeraim', amudim: ['2a', '2b'] },
+      { title: 'Arakhin', he_title: 'ערכין', seder: 'Seder Kodashim', amudim: ['14a', '14b'] },
+    ],
+    library: ['Berakhot'],
+  }
+  const daf: Sugya = {
+    ref: 'Arakhin 14a',
+    work: 'Arakhin',
+    source: 'sefaria',
+    segments: [
+      {
+        ref: 'Arakhin 14a:1',
+        texts: [
+          {
+            language: 'he',
+            text: 'מלתא אגב אורחיה',
+            version: 'Wikisource Talmud Bavli',
+            license: 'CC-BY-SA',
+          },
+        ],
+        commentary: [
+          {
+            ref: 'Rashi on Arakhin 14a:1:1',
+            work: 'Rashi on Arakhin',
+            language: 'he',
+            text: 'רש״י על הדף',
+            license: 'Public Domain',
+          },
+        ],
+      },
+    ],
+    notes: [],
+    previous: 'Berakhot 64a',
+    next: 'Arakhin 14b',
+    attribution: [{ language: 'he', version: 'Wikisource Talmud Bavli', license: 'CC-BY-SA' }],
+    skipped: [
+      { language: 'en', version: 'William Davidson Edition - English', license: 'CC-BY-NC' },
+    ],
+  }
+
+  it('numbers a daf in Hebrew letters', () => {
+    expect([2, 10, 15, 16, 64, 115, 176].map(hebrewNumeral)).toEqual([
+      'ב׳',
+      'י׳',
+      'ט״ו',
+      'ט״ז',
+      'ס״ד',
+      'קט״ו',
+      'קע״ו',
+    ])
+    expect(amudLabel('14b', 'he')).toBe('י״ד ע״ב')
+    expect(amudLabel('14b', 'en')).toBe('14b')
+  })
+
+  it('opens a whole daf on its first amud, marked as read from Sefaria', async () => {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        asked.push(url)
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(daf)
+        if (url.startsWith('/api/links')) return json({ ref: daf.ref, groups: {} })
+        return json([])
+      }),
+    )
+    render(
+      <I18nProvider>
+        <SugyaView initialRef="Arakhin 14" onChavruta={() => undefined} />
+      </I18nProvider>,
+    )
+    expect(await screen.findByText('מלתא אגב אורחיה')).toBeInTheDocument()
+    expect(screen.getByText('מספריא')).toBeInTheDocument()
+    expect(screen.getByText(/אינו חלק מהספרייה שנמדדה/)).toBeInTheDocument()
+    expect(screen.getByText('William Davidson Edition - English')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('סוגיה')).toHaveValue('Arakhin 14a'))
+    expect(screen.getByRole('option', { name: 'י״ד ע״א' })).toBeInTheDocument()
+    expect(asked).toContain('/api/sugya?ref=Arakhin+14a')
+  })
+
+  it('opens the Daf Yomi in the app, also when the library does not hold it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/daf-yomi'
+          ? json({
+              date: '2026-12-01',
+              ref: 'Arakhin 14',
+              in_library: false,
+              open: 'Arakhin 14a',
+              url: 'https://www.sefaria.org/Arakhin_14',
+            })
+          : json([]),
+      ),
+    )
+    const opened: string[] = []
+    render(
+      <I18nProvider>
+        <Study onOpen={(r) => opened.push(r)} />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'ללמוד את הדף' }))
+    expect(opened).toEqual(['Arakhin 14a'])
+    expect(screen.getByRole('link', { name: /פתיחה בספריא/ })).toBeInTheDocument()
   })
 })

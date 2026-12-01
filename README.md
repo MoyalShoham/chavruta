@@ -9,15 +9,20 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
 - ask about a text outside the curated library ("בבא בתרא דף ה עמוד א"), or how the Sages read a
   Torah story ("why was only Esau's head buried in the cave?"): it is looked up on Sefaria for that
   question, under the same license and grounding rules, and marked as such;
-- open a sugya with Rashi and Tosafot beside each line and a map of its connections;
+- open any daf of the Babylonian Talmud with Rashi and Tosafot beside each line and a map of its
+  connections: Berakhot from the library, the other 36 tractates read from Sefaria when you open
+  them, in openly licensed versions, and marked as such;
 - study in chavruta mode, where the partner asks you questions about a passage;
-- follow Daf Yomi or a plan of your own, with spaced-repetition review cards and personal notes.
+- follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards and
+  personal notes.
 
 It is not a posek. Practical questions get a disclaimer; sensitive ones get "ask your rabbi" first,
 and a crisis gets emergency numbers before anything else. It is prompted to present a machloket as
 a disagreement, and the evaluation checks that. It closes on Shabbat and Yom Tov.
 
 ![The sugya view: Berakhot 2a with Rashi beside each line and the connections map](docs/screenshot.jpg)
+
+![Bava Metzia 59b, the oven of Achnai, read from Sefaria with Rashi and the open English translation](docs/screenshot-daf.jpg)
 
 <p>
   <img src="docs/screenshot-answer.jpg" width="74%" alt="An answer in dark mode, with a cited source opened: its Hebrew and English text, each with its version and license">
@@ -116,8 +121,14 @@ flowchart LR
 - **Study** (`hebcal.py`, `srs.py`, `services.py`):
   - the sugya view with commentaries aligned to each segment, notes, and a connections map from
     Sefaria's links;
-  - chavruta mode anchored on a passage;
-  - Daf Yomi from Sefaria's calendar, and work plans that carry missed days forward;
+  - any daf of the Shas (`shas.py`): the 37 tractates and their 5,349 amudim are listed in
+    `shas.json`, built once from Sefaria's shape of the Bavli. A daf the library does not hold is
+    read from Sefaria when it is opened, with Rashi and Tosafot, in openly licensed versions chosen
+    as for a lookup; the versions passed over are shown with their license. It is cached, and not
+    added to the library: never searched, ranked or measured;
+  - chavruta mode anchored on a passage, of the library or of a daf read from Sefaria;
+  - Daf Yomi from Sefaria's calendar, opened in the app, and work plans that carry missed days
+    forward;
   - SM-2 review cards, hand-written or suggested by Claude from a single passage.
 - **Shabbat and Yom Tov:** closed from candle lighting to havdalah at the configured location, by
   the API (423), not only on screen. The schedule survives Hebcal outages and restarts.
@@ -375,8 +386,12 @@ What this does and does not show:
 
 - **A small library, and a lookup for the rest.** The curated, measured library is Torah, Berakhot,
   and the laws of prayer and blessings. Anything else is looked up on Sefaria per question, which
-  is measured on 85 questions, not on the scale of the library's 224. Daf Yomi in 2026 is outside
-  the library, so the daily daf links to Sefaria.
+  is measured on 85 questions, not on the scale of the library's 224.
+- **The rest of the Shas can be read, not asked about as well as Berakhot.** Any daf opens from
+  Sefaria, and chavruta mode works on it, but a question in the ask screen searches the library
+  first, and a daf outside it reaches the answer only through the lookup. Where Sefaria has no
+  openly licensed English for a daf (Arakhin 14a, for one), it is shown in Hebrew and Aramaic with
+  Rashi and Tosafot only. A daf is read on first opening, in a few seconds.
 - **The lookup is a second, less tested path.** Its ranking differs from the library's (no vowel
   points, the planner's phrases added), it depends on a model planning references, and its cache
   of Sefaria responses grows without bound and is never re-read for license changes. It sends the

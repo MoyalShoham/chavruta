@@ -27,6 +27,7 @@ curl -fsS -c "$jar" -H 'X-Chavruta-Client: smoke' -H 'Content-Type: application/
   -d "{\"username\":\"learner\",\"password\":\"$pw\"}" "$base/api/session" | grep -q LEARNER
 curl -fsS -b "$jar" "$base/api/sugya?ref=Berakhot%202a" | grep -q '"Berakhot 2a:1"'
 curl -fsS -b "$jar" "$base/api/works" | grep -q Deuteronomy
+curl -fsS -b "$jar" "$base/api/shas" | grep -q Niddah  # the list of tractates ships in the image
 # Writes need the CSRF header.
 code=$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -H 'Content-Type: application/json' \
   -d '{"ref":"Berakhot 2a:1","body":"x"}' "$base/api/notes")

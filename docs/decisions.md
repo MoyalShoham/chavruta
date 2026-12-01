@@ -562,3 +562,35 @@ code, and they were not answered again.
 - **Ingesting Rashi on the Torah and the midrash into the library.** That is the measured path in
   the long run (§15). It would also change the library's retrieval for every question and void
   every recorded answer. The links reach the same texts per question.
+
+## 18. Any daf of the Shas, read from Sefaria, outside the measured library
+
+The library holds one tractate, Berakhot, and the daily daf is almost never in it. A learner who
+wants to learn Shabbat or Bava Metzia had a link to Sefaria and nothing else.
+
+**Chosen:**
+- **Every amud of the Bavli is a place the sugya view can open.** `shas.json` lists the 37
+  tractates and their 5,349 amudim with text, from one request to Sefaria's shape of the Bavli
+  (`python -m chavruta.shas` rebuilds it). It also orders them, so "next" after Berakhot 64a is
+  Shabbat 2a, as in the Daf Yomi cycle. A whole daf ("Arakhin 14", as the calendar names it) opens on
+  its first amud.
+- **A daf the library does not hold is read from Sefaria when it is opened** (`DafReader`): the
+  Gemara, Rashi and Tosafot, each in the first openly licensed version in Hebrew and in English,
+  chosen by the lookup's own code (`open_versions`, §4 and §15). The William Davidson edition is
+  CC-BY-NC, so the Hebrew is Wikisource's and the English, where any exists, the Sefaria Community
+  Translation. The versions passed over are listed under the daf with their license. Responses are
+  cached by the client, like every other Sefaria response.
+- **It is not added to the library.** It is not embedded, searched, ranked or measured, and the
+  page says so beside a "From Sefaria" badge. Adding it would change retrieval for every question
+  and void every recorded answer (§17).
+- **Notes, cards and chavruta mode work on it.** Chavruta mode sends the anchored line, read from
+  the same cache, as the first source, marked as fetched. If Sefaria cannot be reached, the request
+  fails with a 502 before anything is stored, rather than answering without the line being studied.
+- **Daf Yomi opens in the app.** It used to link out for any daf outside the library, and it also
+  never matched the library's own dafs, because the calendar names "Berakhot 2" and the library
+  holds "Berakhot 2a". It now matches on the first amud.
+
+**Not measured, and why:** nothing here changes what a question retrieves or how it is answered,
+so the evaluations stand. A chavruta session on a fetched daf is answered from that line and the
+library's sources, and is not evaluated: the evaluations measure questions (§14, §15), not
+sessions.

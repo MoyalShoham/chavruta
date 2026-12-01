@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Globe,
   Layers,
   MessagesSquare,
   Network,
@@ -12,7 +13,8 @@ import {
 import { useEffect, useState } from 'react'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
-import type { Card, Links, Note, Sugya, WorkInfo } from '../types'
+import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
+import { amudLabel } from '../ui'
 import { ConnectionsMap } from './ConnectionsMap'
 
 interface Props {
@@ -138,8 +140,10 @@ function CardMaker({ refName }: { refName: string }) {
 export function SugyaView({ initialRef, onChavruta }: Props) {
   const { t, lang } = useI18n()
   const [works, setWorks] = useState<WorkInfo[]>([])
+  const [shas, setShas] = useState<Shas | null>(null)
   const [ref, setRef] = useState(sectionOf(initialRef))
   const [sugya, setSugya] = useState<Sugya | null>(null)
+  const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
@@ -148,15 +152,22 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
     void api<WorkInfo[]>('/api/works')
       .then(setWorks)
       .catch(() => undefined)
+    void api<Shas>('/api/shas')
+      .then(setShas)
+      .catch(() => undefined)
   }, [])
 
-  const load = (r: string) =>
-    api<Sugya>(`/api/sugya?${query({ ref: r })}`)
+  const load = (r: string) => {
+    setLoading(true)
+    return api<Sugya>(`/api/sugya?${query({ ref: r })}`)
       .then((s) => {
         setSugya(s)
         setError(null)
+        if (s.ref !== r) setRef(s.ref) // a whole daf ("Arakhin 14") opens on its first amud
       })
       .catch((e: unknown) => setError(e instanceof ApiError ? e.message : String(e)))
+      .finally(() => setLoading(false))
+  }
 
   useEffect(() => {
     setLinks(null)
@@ -167,30 +178,63 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   }, [ref])
 
   const work = works.find((w) => w.title === sugya?.work)
+  const tractate = shas?.tractates.find(
+    (x) => ref.startsWith(`${x.title} `) && x.amudim.includes(ref.slice(x.title.length + 1)),
+  )
+  // the daf on the page, which lags behind the menus while the next one is read
+  const shown = shas?.tractates.find((x) => sugya?.ref.startsWith(`${x.title} `))
+  const fromSefaria = sugya?.source === 'sefaria'
+  const english = sugya?.segments.some((s) => s.texts.some((x) => x.language === 'en')) ?? false
 
   return (
     <div className="sugya">
       <div className="sugya-nav">
         <select
-          value={sugya?.work ?? ''}
+          value={tractate ? `t:${tractate.title}` : `w:${sugya?.work ?? ''}`}
           onChange={(e) => {
-            const w = works.find((x) => x.title === e.target.value)
-            if (w?.sections[0]) setRef(w.sections[0])
+            const [kind, title] = [e.target.value.slice(0, 2), e.target.value.slice(2)]
+            if (kind === 't:') {
+              const x = shas?.tractates.find((y) => y.title === title)
+              if (x?.amudim[0]) setRef(`${x.title} ${x.amudim[0]}`)
+            } else {
+              const w = works.find((y) => y.title === title)
+              if (w?.sections[0]) setRef(w.sections[0])
+            }
           }}
           aria-label={t('works')}
         >
-          {works.map((w) => (
-            <option key={w.title} value={w.title}>
-              {lang === 'he' ? w.he_title : w.title}
-            </option>
-          ))}
+          <optgroup label={t('library')}>
+            {works
+              .filter((w) => !shas?.tractates.some((x) => x.title === w.title))
+              .map((w) => (
+                <option key={w.title} value={`w:${w.title}`}>
+                  {lang === 'he' ? w.he_title : w.title}
+                </option>
+              ))}
+          </optgroup>
+          {shas && (
+            <optgroup label={t('talmud')}>
+              {shas.tractates.map((x) => (
+                <option key={x.title} value={`t:${x.title}`}>
+                  {lang === 'he' ? x.he_title : x.title}
+                  {shas.library.includes(x.title) ? ` · ${t('inLibrary')}` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <select value={ref} onChange={(e) => setRef(e.target.value)} aria-label={t('learn')}>
-          {(work?.sections ?? [ref]).map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
+          {tractate
+            ? tractate.amudim.map((a) => (
+                <option key={a} value={`${tractate.title} ${a}`}>
+                  {amudLabel(a, lang)}
+                </option>
+              ))
+            : (work?.sections ?? [ref]).map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
         </select>
         <span className="stepper">
           <button
@@ -244,6 +288,11 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
         </span>
       </div>
       {error && <div className="notice notice-error">{error}</div>}
+      {loading && tractate && !shas?.library.includes(tractate.title) && (
+        <p className="muted small" role="status">
+          {t('readingDaf')}
+        </p>
+      )}
       {sugya && (
         <div className="sugya-body">
           <div className="segments">
@@ -251,18 +300,37 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
               <h2>
                 <bdi>{sugya.ref}</bdi>
               </h2>
-              {work && (
-                <span className="eyebrow">{lang === 'he' ? work.he_title : work.title}</span>
+              {shown ? (
+                <span className="eyebrow">
+                  {lang === 'he'
+                    ? `${shown.he_title} ${amudLabel(sugya.ref.slice(shown.title.length + 1), lang)}`
+                    : shown.title}
+                </span>
+              ) : (
+                work && (
+                  <span className="eyebrow">{lang === 'he' ? work.he_title : work.title}</span>
+                )
+              )}
+              {fromSefaria && (
+                <span className="source-fetched" title={t('fromSefariaDaf')}>
+                  <Globe size={12} aria-hidden="true" />
+                  {t('fetched')}
+                </span>
               )}
             </div>
+            {fromSefaria && <p className="muted small daf-source">{t('fromSefariaDaf')}</p>}
+            {fromSefaria && show.translation && !english && (
+              <p className="muted small daf-source">{t('noTranslation')}</p>
+            )}
             {sugya.segments.map((seg) => {
               const he = seg.texts.find((x) => x.language === 'he')
               const en = seg.texts.find((x) => x.language === 'en')
               const notes = sugya.notes.filter((n) => n.ref === seg.ref)
               const commentary = seg.commentary.filter(
                 (c) =>
-                  (c.work.startsWith('Rashi') && show.Rashi) ||
-                  (c.work.startsWith('Tosafot') && show.Tosafot),
+                  ((c.work.startsWith('Rashi') && show.Rashi) ||
+                    (c.work.startsWith('Tosafot') && show.Tosafot)) &&
+                  (c.language === 'he' || show.translation),
               )
               return (
                 <article key={seg.ref} className="segment" id={seg.ref}>
@@ -338,6 +406,16 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                   <bdi>{a.version}</bdi> <span className="license">{a.license}</span>
                 </span>
               ))}
+              {sugya.skipped && sugya.skipped.length > 0 && (
+                <span className="not-shown">
+                  {t('notShown')}{' '}
+                  {sugya.skipped.map((x) => (
+                    <span key={x.version}>
+                      <bdi>{x.version}</bdi> <span className="license">{x.license}</span>
+                    </span>
+                  ))}
+                </span>
+              )}
             </p>
           </div>
           <aside className="side card">

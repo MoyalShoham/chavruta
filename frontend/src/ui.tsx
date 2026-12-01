@@ -129,3 +129,24 @@ export function useTheme(): [Theme, () => void] {
   }
   return [theme, toggle]
 }
+
+const ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט']
+const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ']
+const HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת']
+
+/** A number in Hebrew letters, as a daf is numbered: 2 -> ב׳, 15 -> ט״ו, 176 -> קע״ו. */
+export function hebrewNumeral(n: number): string {
+  let letters = HUNDREDS[Math.floor(n / 100)] ?? ''
+  const rest = n % 100
+  if (rest === 15) letters += 'טו'
+  else if (rest === 16) letters += 'טז'
+  else letters += (TENS[Math.floor(rest / 10)] ?? '') + (ONES[rest % 10] ?? '')
+  return letters.length === 1 ? `${letters}׳` : `${letters.slice(0, -1)}״${letters.slice(-1)}`
+}
+
+/** An amud as a learner writes it: "2a" -> "ב׳ ע״א" in Hebrew, "2a" otherwise. */
+export function amudLabel(amud: string, lang: 'he' | 'en'): string {
+  const m = /^(\d+)([ab])$/.exec(amud)
+  if (!m || lang !== 'he') return amud
+  return `${hebrewNumeral(Number(m[1]))} ${m[2] === 'a' ? 'ע״א' : 'ע״ב'}`
+}

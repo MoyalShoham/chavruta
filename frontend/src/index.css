@@ -1468,6 +1468,27 @@ footer {
   font-weight: 600;
 }
 
+/* a daf read from Sefaria, outside the library */
+.sugya-title .source-fetched {
+  align-self: center;
+}
+
+.daf-source {
+  margin-block: 0 var(--s-3);
+}
+
+.attribution .not-shown {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+
+.attribution .not-shown .license {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
 .segment {
   position: relative;
   display: grid;

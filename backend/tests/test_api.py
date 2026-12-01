@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.parse
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from chavruta.sefaria import SefariaClient
 from chavruta.services import CallLimit, Throttle, ensure_users
 from tests.test_answer import FixedReranker, ScriptedLLM, cite, classification
 from tests.test_retrieval import HashEmbedder
+from tests.test_shas import GEMARA_HE, daf_texts
 
 pytestmark = pytest.mark.db
 
@@ -55,9 +57,13 @@ def sefaria_handler(request: httpx2.Request) -> httpx2.Response:
                 {"anchorRef": "Berakhot 2a:1", "ref": "Jerusalem Talmud Berakhot 1:1", "category": "Talmud"},
             ],
         )
-    if "calendars" in request.url.path:
+    if "/v3/texts/" in request.url.path:  # Shabbat 2a, which the library does not hold
+        ref = urllib.parse.unquote(request.url.path.split("/v3/texts/", 1)[1])
+        data = daf_texts(ref, request.url.params.get_list("version"))
+        return httpx2.Response(404 if "error" in data else 200, json=data)
+    if "calendars" in request.url.path:  # the calendar names a whole daf
         return httpx2.Response(
-            200, json={"calendar_items": [{"title": {"en": "Daf Yomi"}, "ref": "Berakhot 2a"}]}
+            200, json={"calendar_items": [{"title": {"en": "Daf Yomi"}, "ref": "Berakhot 2"}]}
         )
     return httpx2.Response(404, json={})
 
@@ -288,8 +294,71 @@ def test_sugya_view_aligns_commentaries_to_segments(make: Callable[..., TestClie
         c["ref"].split(":")[1] == s["ref"].split(":")[1] for s in body["segments"] for c in s["commentary"]
     )
     assert {a["license"] for a in body["attribution"]} <= {"Public Domain", "CC-BY", "CC-BY-SA"}
-    assert client.get("/api/sugya", params={"ref": "Shabbat 2a"}).status_code == 404
+    assert client.get("/api/sugya", params={"ref": "Deuteronomy 99"}).status_code == 404
     assert client.get("/api/sugya", params={"ref": "<script>"}).status_code == 422
+
+
+def test_any_daf_of_the_bavli_is_read_from_sefaria_in_open_versions(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    body = client.get("/api/sugya", params={"ref": "Shabbat 2"}).json()  # a whole daf: its first amud
+    assert (body["ref"], body["work"], body["source"]) == ("Shabbat 2a", "Shabbat", "sefaria")
+    assert [s["ref"] for s in body["segments"]] == ["Shabbat 2a:1", "Shabbat 2a:2"]
+    assert [c["work"] for c in body["segments"][1]["commentary"]] == [
+        "Rashi on Shabbat",
+        "Tosafot on Shabbat",
+    ]
+    assert {a["license"] for a in body["attribution"]} == {"CC-BY-SA", "Public Domain"}
+    assert {x["license"] for x in body["skipped"]} == {"CC-BY-NC"}
+    assert (body["previous"], body["next"]) == ("Berakhot 64a", "Shabbat 2b")
+    note = {"ref": "Shabbat 2a:1", "body": "שתים שהן ארבע"}
+    assert client.post("/api/notes", json=note, headers=H).status_code == 201
+    assert client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["notes"][0]["body"] == note["body"]
+    card = {"ref": "Shabbat 2a:1", "front": "כמה יציאות?", "back": "שתים שהן ארבע"}
+    assert client.post("/api/cards", json=card, headers=H).status_code == 201
+    library = client.get("/api/sugya", params={"ref": "Berakhot 2a"}).json()
+    assert library["source"] == "library" and library["skipped"] == []
+    assert client.get("/api/sugya", params={"ref": "Shabbat 3a"}).status_code == 404  # no open text
+    assert client.get("/api/sugya", params={"ref": "Genesis 99"}).status_code == 404
+    shas = client.get("/api/shas").json()
+    assert len(shas["tractates"]) == 37 and shas["library"] == ["Berakhot"]
+
+
+def test_a_daf_sefaria_cannot_serve_is_a_502(loaded: sessionmaker[Session]) -> None:
+    client = build(loaded, answer_llm())
+    state: AppState = client.app.state.chavruta  # type: ignore[attr-defined]
+
+    def down(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
+
+    state.sefaria = SefariaClient(client=httpx2.Client(transport=httpx2.MockTransport(down)), min_interval=0)
+    sign_in(client)
+    assert client.get("/api/sugya", params={"ref": "Shabbat 2a"}).status_code == 502
+    assert client.get("/api/sugya", params={"ref": "Berakhot 2a"}).status_code == 200  # the library's own
+    ask = {"question": "x", "mode": "chavruta", "anchor_ref": "Shabbat 2a:1"}
+    assert client.post("/api/ask", json=ask, headers=H).status_code == 502
+    stored = client.get("/api/conversations").json()
+    assert not any(c["anchor_ref"] == "Shabbat 2a:1" for c in stored)  # nothing stored for a failed read
+
+
+def test_chavruta_mode_on_a_line_of_a_daf_read_from_sefaria(make: Callable[..., TestClient]) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    first = client.post(
+        "/api/ask",
+        json={"question": "Let's learn", "mode": "chavruta", "anchor_ref": "Shabbat 2a:2"},
+        headers=H,
+    ).json()
+    assert first["sources"][0]["ref"] == "Shabbat 2a:2" and first["sources"][0]["fetched"] is True
+    client.post(
+        "/api/ask", json={"question": "And then?", "conversation_id": first["conversation_id"]}, headers=H
+    )
+    sent = llm.answer_requests[-1]["messages"][-1]["content"]
+    anchor = next(b for b in sent if b.get("type") == "search_result")
+    assert anchor["title"].startswith("Shabbat 2a:2") and anchor["content"][0]["text"] == GEMARA_HE[1]
+    missing = {"question": "x", "mode": "chavruta", "anchor_ref": "Shabbat 2a:9"}
+    assert client.post("/api/ask", json=missing, headers=H).status_code == 422
 
 
 def test_links_are_grouped_and_marked_when_in_the_library(make: Callable[..., TestClient]) -> None:
@@ -333,7 +402,7 @@ def test_cards_are_scheduled_by_sm2(make: Callable[..., TestClient]) -> None:
     assert reviewed["due"] == "2027-04-21"
     assert card["id"] not in [c["id"] for c in client.get("/api/cards", params={"due": True}).json()]
     assert client.post(f"/api/cards/{card['id']}/review", json={"grade": 9}, headers=H).status_code == 422
-    nowhere = client.post("/api/cards", json={"ref": "Shabbat 2a:1", "front": "q", "back": "a"}, headers=H)
+    nowhere = client.post("/api/cards", json={"ref": "Genesis 99:1", "front": "q", "back": "a"}, headers=H)
     assert nowhere.status_code == 422
 
 
@@ -371,9 +440,10 @@ def test_work_plan_and_daf_yomi(make: Callable[..., TestClient]) -> None:
     daf = client.get("/api/daf-yomi").json()
     assert daf == {
         "date": "2027-04-20",
-        "ref": "Berakhot 2a",
+        "ref": "Berakhot 2",
         "in_library": True,
-        "url": "https://www.sefaria.org/Berakhot_2a",
+        "open": "Berakhot 2a",
+        "url": "https://www.sefaria.org/Berakhot_2",
     }
     bad = client.post("/api/plans", json={"kind": "work", "work_title": "Nowhere"}, headers=H)
     assert bad.status_code == 422

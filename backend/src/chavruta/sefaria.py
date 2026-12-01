@@ -240,6 +240,13 @@ class SefariaClient:
             raise SefariaError(f"unexpected text response for {ref}")
         return data
 
+    def shape(self, title: str) -> Any:
+        """The shape of a work or a category ("Bavli"): its sections and the number of segments in
+        each, with no text."""
+        return self._lookup(
+            f"shape/{urllib.parse.quote(title, safe='')}", [], None, lambda d: d, cache_errors=False
+        )
+
     def linked(self, ref: str) -> list[dict[str, Any]]:
         """The places Sefaria links to a ref (its commentaries, the Talmud and midrash that quote
         it, its targumim), each as ref, category and work; no text. An unknown ref gives []."""

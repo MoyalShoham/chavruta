@@ -206,10 +206,50 @@ class _Part:
     unreachable: bool = False
 
 
-def _language(version: dict[str, Any]) -> str | None:
+def language_of(version: dict[str, Any]) -> str | None:
     """he or en; a translation into another language (German, French) is not used."""
     lang = version.get("actualLanguage") or version.get("language")
     return lang if lang in ("he", "en") else None
+
+
+class Texts(Protocol):
+    def text(self, ref: str, versions: list[str]) -> dict[str, Any]: ...
+
+
+def open_versions(sefaria: Texts, data: dict[str, Any], skipped: list[Skipped]) -> list[dict[str, Any]]:
+    """The first openly licensed version with text in each of Hebrew and English. The defaults
+    come with the first request (`data`); if one is not open, the first open alternative is asked
+    for. A version passed over for its license is added to `skipped`."""
+    work = data.get("indexTitle") or data.get("ref", "")
+    chosen: dict[str, dict[str, Any]] = {}
+
+    def take(versions: list[dict[str, Any]]) -> None:
+        for v in versions:
+            lang = language_of(v)
+            if lang is None or lang in chosen:
+                continue
+            if is_open(v.get("license")):
+                if has_text(v.get("text")):
+                    chosen[lang] = v
+            elif v.get("hasText") or has_text(v.get("text")):
+                skipped.append(
+                    Skipped(work, data.get("ref", ""), v.get("versionTitle") or "",
+                            f"license {v.get('license')} is not open", lang, v.get("license") or "")
+                )  # fmt: skip
+
+    take(data.get("versions", []))
+    family = {"he": "hebrew", "en": "english"}
+    wanted: dict[str, str] = {}
+    for v in data.get("available_versions", []):
+        lang = language_of(v)
+        title = v.get("versionTitle")
+        if lang and lang not in chosen and lang not in wanted and is_open(v.get("license")) and title:
+            wanted[lang] = f"{family[lang]}|{title}"
+    if wanted:
+        more = sefaria.text(data.get("ref", ""), list(wanted.values()))
+        if "error" not in more:
+            take(more.get("versions", []))
+    return [chosen[lang] for lang in ("he", "en") if lang in chosen]
 
 
 def _category(categories: Sequence[str]) -> str:
@@ -507,7 +547,7 @@ class SefariaLookup:
         here = data.get("ref") or ref
         category = _category(data.get("categories") or [])
         for version in chosen:
-            lang = _language(version) or "he"
+            lang = language_of(version) or "he"
             top = len(version["text"]) if isinstance(version["text"], list) else 1
             lo = 0
             if focus is not None and top > limit:
@@ -545,38 +585,7 @@ class SefariaLookup:
         return data, int(last) - 1
 
     def _open_versions(self, data: dict[str, Any], part: _Part) -> list[dict[str, Any]]:
-        """The first openly licensed version with text in each of Hebrew and English. The defaults
-        come with the first request; if one is not open, the first open alternative is asked for."""
-        work = data.get("indexTitle") or data.get("ref", "")
-        chosen: dict[str, dict[str, Any]] = {}
-
-        def take(versions: list[dict[str, Any]]) -> None:
-            for v in versions:
-                lang = _language(v)
-                if lang is None or lang in chosen:
-                    continue
-                if is_open(v.get("license")):
-                    if has_text(v.get("text")):
-                        chosen[lang] = v
-                elif v.get("hasText") or has_text(v.get("text")):
-                    part.skipped.append(
-                        Skipped(work, data.get("ref", ""), v.get("versionTitle") or "",
-                                f"license {v.get('license')} is not open", lang, v.get("license") or "")
-                    )  # fmt: skip
-
-        take(data.get("versions", []))
-        family = {"he": "hebrew", "en": "english"}
-        wanted: dict[str, str] = {}
-        for v in data.get("available_versions", []):
-            lang = _language(v)
-            title = v.get("versionTitle")
-            if lang and lang not in chosen and lang not in wanted and is_open(v.get("license")) and title:
-                wanted[lang] = f"{family[lang]}|{title}"
-        if wanted:
-            more = self.sefaria.text(data.get("ref", ""), list(wanted.values()))
-            if "error" not in more:
-                take(more.get("versions", []))
-        return [chosen[lang] for lang in ("he", "en") if lang in chosen]
+        return open_versions(self.sefaria, data, part.skipped)
 
     @staticmethod
     def _commentaries(section: dict[str, Any]) -> list[str]:

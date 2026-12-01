@@ -117,11 +117,28 @@ export interface Note {
 export interface Sugya {
   ref: string
   work: string
+  /** "sefaria": a daf the library does not hold, read from Sefaria when opened */
+  source: 'library' | 'sefaria'
   segments: { ref: string; texts: SugyaText[]; commentary: Commentary[] }[]
   notes: Note[]
   previous: string | null
   next: string | null
   attribution: { language: string; version: string; license: string }[]
+  /** versions passed over because their license is not open */
+  skipped?: { language: string; version: string; license: string }[]
+}
+
+export interface Tractate {
+  title: string
+  he_title: string
+  seder: string
+  amudim: string[]
+}
+
+export interface Shas {
+  tractates: Tractate[]
+  /** tractates the library holds */
+  library: string[]
 }
 
 export interface WorkInfo {
@@ -177,6 +194,8 @@ export interface DafYomi {
   date: string
   ref: string | null
   in_library: boolean
+  /** the amud it opens on in the app ("Arakhin 14" -> "Arakhin 14a") */
+  open: string | null
   url: string | null
 }
 

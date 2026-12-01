@@ -65,9 +65,21 @@ const strings = {
   noDue: { he: 'אין כרטיסים לחזרה היום.', en: 'No cards due today.' },
   dafYomi: { he: 'הדף היומי', en: 'Daf Yomi' },
   notInLibrary: {
-    he: 'הדף הזה אינו בספרייה; אפשר לפתוח אותו בספריא.',
-    en: 'This daf is not in the library; open it in Sefaria.',
+    he: 'הדף אינו בספרייה: הוא נקרא מספריא, במהדורות ברישיון פתוח.',
+    en: 'Not in the library: it is read from Sefaria, in openly licensed versions.',
   },
+  fromSefariaDaf: {
+    he: 'הדף נקרא מספריא כשנפתח, במהדורות ברישיון פתוח בלבד. הוא אינו חלק מהספרייה שנמדדה, ואינו נסרק כששואלים שאלה.',
+    en: 'Read from Sefaria when opened, in openly licensed versions only. It is not part of the measured library, and is not searched when you ask a question.',
+  },
+  talmud: { he: 'תלמוד בבלי', en: 'Babylonian Talmud' },
+  library: { he: 'הספרייה', en: 'Library' },
+  readingDaf: { he: 'קורא את הדף מספריא…', en: 'Reading the daf from Sefaria…' },
+  noTranslation: {
+    he: 'לדף הזה אין תרגום אנגלי ברישיון פתוח.',
+    en: 'This daf has no openly licensed English translation.',
+  },
+  notShown: { he: 'לא הוצגו, ברישיון שאינו פתוח:', en: 'Not shown, license not open:' },
   plans: { he: 'תוכניות לימוד', en: 'Study plans' },
   newPlan: { he: 'תוכנית חדשה', en: 'New plan' },
   perDay: { he: 'ביום', en: 'per day' },

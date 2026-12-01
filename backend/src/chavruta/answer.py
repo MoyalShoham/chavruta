@@ -433,15 +433,26 @@ class Chavruta:
             out.append(source)
         return out
 
-    def retrieve(self, question: str, anchor_ref: str | None = None) -> list[Source]:
+    def retrieve(
+        self, question: str, anchor_ref: str | None = None, anchor: Sequence[Chunk] = ()
+    ) -> list[Source]:
+        """The library's sources for the question; the anchored passage, if any, first. `anchor` is
+        that passage when the library does not hold it (a line of a daf read from Sefaria)."""
         hits = self.retriever.search(question, k=self.settings.sources)
         chunks = [(h.chunk, h.score) for h in hits]
         if anchor_ref and anchor_ref in self.index.by_ref:
-            anchor = self.index.by_ref[anchor_ref][0]
+            first = self.index.by_ref[anchor_ref][0]
             best = max((s for _, s in chunks), default=1.0)
-            chunks = [(anchor, best), *[(c, s) for c, s in chunks if c.ref != anchor_ref]][
+            chunks = [(first, best), *[(c, s) for c, s in chunks if c.ref != anchor_ref]][
                 : self.settings.sources
             ]
+        elif anchor_ref and anchor:
+            best = max((s for _, s in chunks), default=1.0)
+            fetched = replace(CorpusIndex(anchor).source(0, anchor[0], best), fetched=True)
+            rest = [
+                self.index.source(i, c, s) for i, (c, s) in enumerate(chunks[: self.settings.sources - 1], 1)
+            ]
+            return [fetched, *rest]
         return [self.index.source(i, c, s) for i, (c, s) in enumerate(chunks)]
 
     def plan(self, question: str, context: str | None, c: Classification) -> Future[Planned] | None:
@@ -548,9 +559,12 @@ class Chavruta:
         mode: str = "ask",
         anchor_ref: str | None = None,
         classification: Classification | None = None,
+        anchor: Sequence[Chunk] = (),
     ) -> Answer:
         question = question.strip()
-        c, decision, sources, found = self.prepare(question, history, mode, anchor_ref, classification)
+        c, decision, sources, found = self.prepare(
+            question, history, mode, anchor_ref, classification, anchor
+        )
         return self._answer(question, history, mode, c, decision, sources, found)
 
     def prepare(
@@ -560,16 +574,18 @@ class Chavruta:
         mode: str = "ask",
         anchor_ref: str | None = None,
         classification: Classification | None = None,
+        anchor: Sequence[Chunk] = (),
     ) -> tuple[Classification, Decision, list[Source], Found | None]:
         """Everything before the answering model: the classification, the sources (the library's,
-        and any looked up on Sefaria) and the decision whether to answer."""
+        and any looked up on Sefaria) and the decision whether to answer. `anchor`: the anchored
+        passage when the library does not hold it (see retrieve)."""
         question = question.strip()
         # A follow-up is classified and searched together with the question it follows.
         context = next((t.text for t in reversed(history) if t.role == "user" and t.text.strip()), None)
         c = classification or classify(self.llm, question, context)
         query = f"{context} {question}" if context else question
         planning = None if anchor_ref else self.plan(question, context, c)
-        sources = self.retrieve(query, anchor_ref)
+        sources = self.retrieve(query, anchor_ref, anchor)
         # In chavruta mode the anchored passage is always relevant: the learner is studying it.
         best = sources[0].score if sources else None
         threshold = -1e9 if anchor_ref and mode == "chavruta" else self.settings.relevance_threshold

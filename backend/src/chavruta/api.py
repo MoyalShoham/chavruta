@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
@@ -31,6 +31,7 @@ from chavruta.library import Library
 from chavruta.llm import LLM, MissingRecordingError
 from chavruta.scope import Strictness
 from chavruta.sefaria import SefariaClient, SefariaError
+from chavruta.shas import DafError, DafReader, Shas
 
 COOKIE = "chavruta_session"
 CLIENT_HEADER = "X-Chavruta-Client"
@@ -99,6 +100,7 @@ class AppState:
     limits: services.CallLimit
     now: Callable[[], datetime]
     lock: threading.Lock
+    shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -238,15 +240,19 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/ask")
     def ask(body: AskIn, user: Me, s: Db, st: State) -> dict[str, Any]:
-        if body.anchor_ref and body.anchor_ref not in st.library.index.by_ref:
+        anchor = body.anchor_ref
+        if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise HTTPException(422, "that passage is not in the library")
         spend(st, user)
+        reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
             result: dict[str, Any] = guarded(
                 lambda: services.ask(
-                    s, st.bot, user, body.question, body.conversation_id, body.mode, body.anchor_ref
+                    s, st.bot, user, body.question, body.conversation_id, body.mode, anchor, reader.passage
                 )
             )
+        except (SefariaError, DafError) as e:
+            raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
             raise HTTPException(
                 503,
@@ -283,43 +289,82 @@ def create_app(state: AppState) -> FastAPI:
                 )
         return out
 
+    @app.get("/api/shas")
+    def shas(user: Me, st: State) -> dict[str, Any]:
+        """The 37 tractates of the Bavli and their amudim, and which of them the library holds."""
+        held = [t.title for t in st.shas.tractates if f"{t.title} {t.amudim[0]}" in st.library.by_section]
+        return {"tractates": st.shas.as_json(), "library": held}
+
     @app.get("/api/sugya")
     def sugya(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State) -> dict[str, Any]:
-        """A section with its translation, the commentaries on each segment, and the user's notes."""
+        """A section with its translation, the commentaries on each segment, and the user's notes. A
+        daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
+        versions only, the ones passed over listed in "skipped"."""
+        ref = st.shas.normalize(ref) or ref
         chunks = st.library.section(ref)
-        if not chunks:
+        skipped: list[dict[str, str]] = []
+        if chunks:
+            source, work = "library", chunks[0].work
+            chunks = sorted(chunks, key=lambda c: c.position)
+            commentary = [
+                c for name in ("Rashi on", "Tosafot on") for c in st.library.section(f"{name} {ref}")
+            ]
+        elif ref in st.shas:
+            try:
+                daf = DafReader(st.sefaria, st.shas).read(ref)
+            except DafError as e:
+                raise HTTPException(404, str(e)) from e
+            except SefariaError as e:
+                raise HTTPException(
+                    502, "Sefaria could not be reached to read this daf; try again later"
+                ) from e
+            source, work = "sefaria", daf.tractate.title
+            chunks = sorted(daf.chunks, key=lambda c: (_place(c.ref, ref), c.language != "he"))
+            commentary = sorted(
+                daf.commentary,
+                key=lambda c: (not c.work.startswith("Rashi"), _place(c.ref, ref), c.language != "he"),
+            )
+            passed_over = {(x.version, x.license): x for x in daf.skipped}.values()
+            skipped = [
+                {"version": x.version, "license": x.license, "language": x.language} for x in passed_over
+            ]
+        else:
             raise HTTPException(404, "that section is not in the library")
         segments: dict[str, dict[str, Any]] = {}
-        for c in sorted(chunks, key=lambda c: c.position):
+        for c in chunks:
             seg = segments.setdefault(c.ref, {"ref": c.ref, "texts": [], "commentary": []})
             seg["texts"].append(
                 {"language": c.language, "text": c.text, "version": c.version, "license": c.license}
             )
-        work = chunks[0].work
-        for commentary in ("Rashi on", "Tosafot on"):
-            for c in st.library.section(f"{commentary} {ref}"):
-                base = f"{ref}:{c.ref.removeprefix(f'{commentary} {ref}:').split(':')[0]}"
-                if base in segments:
-                    segments[base]["commentary"].append(
-                        {
-                            "ref": c.ref,
-                            "work": c.work,
-                            "language": c.language,
-                            "text": c.text,
-                            "license": c.license,
-                        }
-                    )
-        notes = services.notes(s, user, ref)
-        units = services.work_units(s, work)
-        i = units.index(ref) if ref in units else -1
+        for c in commentary:
+            base = f"{ref}:{c.ref.split(f' {ref}:', 1)[-1].split(':')[0]}"
+            if base in segments:
+                segments[base]["commentary"].append(
+                    {
+                        "ref": c.ref,
+                        "work": c.work,
+                        "language": c.language,
+                        "text": c.text,
+                        "license": c.license,
+                    }
+                )
+        if ref in st.shas:
+            previous, following = st.shas.neighbours(ref)
+        else:
+            units = services.work_units(s, work)
+            i = units.index(ref) if ref in units else -1
+            previous = units[i - 1] if i > 0 else None
+            following = units[i + 1] if 0 <= i < len(units) - 1 else None
         return {
             "ref": ref,
             "work": work,
+            "source": source,
             "segments": list(segments.values()),
-            "notes": notes,
-            "previous": units[i - 1] if i > 0 else None,
-            "next": units[i + 1] if 0 <= i < len(units) - 1 else None,
-            "attribution": _attribution(chunks),
+            "notes": services.notes(s, user, ref),
+            "previous": previous,
+            "next": following,
+            "attribution": _attribution([*chunks, *commentary]),
+            "skipped": skipped,
         }
 
     @app.get("/api/links")
@@ -380,7 +425,8 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/cards", status_code=201)
     def add_card(body: CardIn, user: Me, s: Db, st: State) -> dict[str, Any]:
-        if body.ref not in st.library.index.by_ref and body.ref not in st.library.by_section:
+        held = body.ref in st.library.index.by_ref or body.ref in st.library.by_section
+        if not held and body.ref.partition(":")[0] not in st.shas:  # a daf read from Sefaria
             raise HTTPException(422, "that passage is not in the library")
         result: dict[str, Any] = guarded(
             lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin)
@@ -390,10 +436,13 @@ def create_app(state: AppState) -> FastAPI:
     @app.post("/api/cards/suggest")
     def suggest(body: ProgressIn, user: Me, st: State) -> list[dict[str, str]]:
         spend(st, user)
+        reader = DafReader(st.sefaria, st.shas)
         try:
             result: list[dict[str, str]] = guarded(
-                lambda: services.suggest_cards(st.llm, st.library, body.unit)
+                lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
             )
+        except (SefariaError, DafError) as e:
+            raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
             raise HTTPException(503, "No API key is configured, so cards cannot be suggested.") from e
         return result
@@ -431,10 +480,13 @@ def create_app(state: AppState) -> FastAPI:
         if abs((d - today).days) > 400:  # each date is a cached Sefaria request: keep it bounded
             raise HTTPException(422, "choose a date within about a year of today")
         ref = daf_of(d)
+        # The calendar names a whole daf ("Arakhin 14"): it opens on its first amud, in the app.
+        opens = st.shas.normalize(ref) if ref else None
         return {
             "date": d.isoformat(),
             "ref": ref,
-            "in_library": bool(ref and ref in st.library.by_section),
+            "in_library": bool(opens and opens in st.library.by_section),
+            "open": opens,
             "url": "https://www.sefaria.org/" + ref.replace(" ", "_") if ref else None,
         }
 
@@ -516,6 +568,13 @@ def _id(value: int) -> int:
 
 def _user(u: User) -> dict[str, Any]:
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "role": Role(u.role).value}
+
+
+def _place(ref: str, daf: str) -> tuple[int, ...]:
+    """Where a line or a comment falls on a daf: "Shabbat 21b:5" -> (5,), "Rashi on Shabbat 21b:5:2"
+    -> (5, 2), so they sort as on the page."""
+    tail = ref.rsplit(f"{daf}:", 1)[-1]
+    return tuple(int(n) for n in tail.split(":") if n.isdigit())
 
 
 def _attribution(chunks: list[Any]) -> list[dict[str, str]]:
