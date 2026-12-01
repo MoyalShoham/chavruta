@@ -1,0 +1,93 @@
+{
+ "key": "e54a4acbf1ea5476db106efb32ad53fe",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: What does Psalms 23:1 say?\n\nSources:\n[0] Psalms 23:1 (Psalms)\nמִזְמ֥וֹר לְדָוִ֑ד יְהֹוָ֥ה רֹ֝עִ֗י לֹ֣א אֶחְסָֽר׃\nA Psalm of David. The LORD is my shepherd; I shall not want.\n\n[1] Siddur Ashkenaz, Shabbat, Third Meal, Mizmor LeDavid 1 (Siddur Ashkenaz)\nא מִזְמוֹר לְדָוִד יְהוָה רֹעִי לֹא אֶחְסָר:\n\n[2] Pesach Haggadah Edot Hamizrah, Kadesh 8 (Pesach Haggadah Edot Hamizrah)\nA psalm of David [i.e., a psalm for reposing the Shechinah upon David (He would play and the Shechinah would come to rest upon him)]. The L rd is my shepherd [(in this desert in which I walk; therefore,)] I shall not want.In green pastures He couches me; He leads me beside the still waters.He restores my [beleaguered] soul. He leads me in straight paths [(protecting me from my foes)], for His name's sake.Though I walk in the vale of darkness [(the desert of Ziph [viz. I Samuel 23:15])], I will fear no evil, for You are with me. Your rod [of afflictions] and your staff [of succor] — they comfort me [(both tending to forgiveness of sin)]. [Thus, I trust that] You shall set before me a table [(of kingdom)] in the face of my enemies. You have [already] anointed my head with the oil [of kingship]; my cup runs over [with good]. Only good and lovingkindness shall follow me all the days of my life, and I shall dwell in the house of the L rd forever.\n\n[3] Siddur Edot HaMizrach, Shabbat Evening, Kiddush 8 (Siddur Edot HaMizrach)\nיש נוהגים לומר מִזְמ֥וֹר לְדָוִ֑ד יְהֹוָ֥ה רֹ֝עִ֗י לֹ֣א אֶחְסָֽר׃ בִּנְא֣וֹת דֶּ֭שֶׁא יַרְבִּיצֵ֑נִי עַל מֵ֖י מְנֻח֣וֹת יְנַהֲלֵֽנִי׃ נַפְשִׁ֥י יְשׁוֹבֵ֑ב יַֽנְחֵ֥נִי בְמַעְגְּלֵי־צֶ֝֗דֶק לְמַ֣עַן שְׁמֽוֹ׃ גַּ֤ם כִּֽי־אֵלֵ֨ךְ בְּגֵ֪יא צַלְמָ֡וֶת לֹא־אִ֘ירָ֤א רָ֗ע כִּי־אַתָּ֥ה עִמָּדִ֑י שִׁבְטְךָ֥ וּ֝מִשְׁעַנְתֶּ֗ךָ הֵ֣מָּה יְנַֽחֲמֻֽנִי׃ תַּעֲרֹ֬ךְ לְפָנַ֨י ׀ שֻׁלְחָ֗ן נֶ֥גֶד צֹרְרָ֑י דִּשַּׁ֥נְתָּ בַשֶּׁ֥מֶן רֹ֝אשִׁ֗י כּוֹסִ֥י רְוָיָֽה׃ אַ֤ךְ ׀ ט֤וֹב וָחֶ֣סֶד יִ֭רְדְּפוּנִי כׇּל־יְמֵ֣י חַיָּ֑י וְשַׁבְתִּ֥י בְּבֵית־יְ֝הֹוָ֗ה לְאֹ֣רֶךְ יָמִֽים׃\n\n[4] Shabbat Siddur Sefard Linear, Kiddush for Shabbos day 15 (Shabbat Siddur Sefard Linear)\nיְהֹוָה רוֹעִי לֹא אֶחְסָר. עַל מֵי מְנוּחוֹת יְנַהֲלֵֽנִי.\n\n[5] Mishnah Berakhot 9:5 (Mishnah Berakhot)\nחַיָּב אָדָם לְבָרֵךְ עַל הָרָעָה כְּשֵׁם שֶׁהוּא מְבָרֵךְ עַל הַטּוֹבָה, שֶׁנֶּאֱמַר (דברים ו) וְאָהַבְתָּ אֵת יְיָ אֱלֹהֶיךָ בְּכָל לְבָבְךָ וּבְכָל נַפְשְׁךָ וּבְכָל מְאֹדֶךָ. בְּכָל לְבָבְךָ, בִּשְׁנֵי יְצָרֶיךָ, בְּיֵצֶר טוֹב וּבְיֵצֶר רָע. וּבְכָל נַפְשְׁךָ, אֲפִלּוּ הוּא נוֹטֵל אֶת נַפְשֶׁךָ. וּבְכָל מְאֹדֶךָ, בְּכָל מָמוֹנֶךָ. דָּבָר אַחֵר בְּכָל מְאֹדֶךָ, בְּכָל מִדָּה וּמִדָּה שֶׁהוּא מוֹדֵד לְךָ הֱוֵי מוֹדֶה לוֹ בִּמְאֹד מְאֹד. לֹא יָקֵל אָדָם אֶת רֹאשׁוֹ כְּנֶגֶד שַׁעַר הַמִּזְרָח, שֶׁהוּא מְכֻוָּן כְּנֶגֶד בֵּית קָדְשֵׁי הַקָּדָשִׁים. לֹא יִכָּנֵס לְהַר הַבַּיִת בְּמַקְלוֹ, וּבְמִנְעָלוֹ, וּבְפֻנְדָּתוֹ, וּבְאָבָק שֶׁעַל רַגְלָיו, וְלֹא יַעֲשֶׂנּוּ קַפַּנְדַּרְיָא, וּרְקִיקָה מִקַּל וָחֹמֶר. כָּל חוֹתְמֵי בְרָכוֹת שֶׁהָיוּ בַמִּקְדָּשׁ, הָיוּ אוֹמְרִים מִן הָעוֹלָם. מִשֶּׁקִּלְקְלוּ הַמִּינִין, וְאָמְרוּ, אֵין עוֹלָם אֶלָּא אֶחָד, הִתְקִינוּ שֶׁיְּהוּ אוֹמְרִים, מִן הָעוֹלָם וְעַד הָעוֹלָם. וְהִתְקִינוּ, שֶׁיְּהֵא אָדָם שׁוֹאֵל אֶת שְׁלוֹם חֲבֵרוֹ בַּשֵּׁם, שֶׁנֶּאֱמַר (רות ב) וְהִנֵּה בֹעַז בָּא מִבֵּית לֶחֶם, וַיֹּאמֶר לַקּוֹצְרִים יְיָ עִמָּכֶם, וַיֹּאמְרוּ לוֹ, יְבָרֶכְךָ יְיָ. וְאוֹמֵר (שופטים ו) יְיָ עִמְּךָ גִּבּוֹר הֶחָיִל. וְאוֹמֵר (משלי כג) אַל תָּבוּז כִּי זָקְנָה אִמֶּךָ. וְאוֹמֵר (תהלים קיט) עֵת לַעֲשׂוֹת לַייָ הֵפֵרוּ תוֹרָתֶךָ. רַבִּי נָתָן אוֹמֵר, הֵפֵרוּ תוֹרָתֶךָ עֵת לַעֲשׂוֹת לַייָ:\nOne must bless [God] for the evil in the same way as one blesses for the good, as it says, “And you shall love the Lord your God with all your heart, with all your soul and with all your might” (Deuteronomy 6:5). “With all your heart,” with your two impulses, the evil impulse as well as the good impulse. “With all your soul” even though he takes your soul [life] away from you. “With all your might” with all your money. Another explanation, “With all your might” whatever treatment he metes out to you. One should not show disrespect to the Eastern Gate, because it is in a direct line with the Holy of Holies. One should not enter the Temple Mount with a staff, or with shoes on, or with a wallet, or with dusty feet; nor should one make it a short cut, all the more spitting [is forbidden]. All the conclusions of blessings that were in the Temple they would say, “forever [lit. as long as the world is].” When the sectarians perverted their ways and said that there was only one world, they decreed that they should say, “for ever and ever [lit. from the end of the world to the end of the world]. They also decreed that a person should greet his fellow in God’s name, as it says, “And behold Boaz came from Bethlehem and said to the reapers, ‘May the Lord be with you.’ And they answered him, “May the Lord bless you’” (Ruth 2:. And it also says, “The Lord is with you, you valiant warrior” (Judges 6:12). And it also says, “And do not despise your mother when she grows old” (Proverbs 23:22). And it also says, “It is time to act on behalf of the Lord, for they have violated Your teaching” (Psalms 119:126). Rabbi Natan says: [this means] “They have violated your teaching It is time to act on behalf of the Lord.”\n\n[6] Berakhot 59a:13 (Berakhot)\nעל ההרים ועל הגבעות: אטו כל הני דאמרן עד השתא לאו מעשה בראשית נינהו והכתיב (תהלים קלה, ז) ברקים למטר עשה אמר אביי כרוך ותני רבא אמר התם מברך תרתי ברוך שכחו מלא עולם ועושה מעשה בראשית הכא עושה מעשה בראשית איכא שכחו מלא עולם ליכא\nFor mountains and hills... he says, \"Blessed...Who hast made the Creation.\" Is it then to be supposed that all the other things hitherto mentioned do not belong to the work of Creation? For lo, it is written, \"He maketh lightnings for the rain\" (Ps. cxxxv. 7)! Abbai said : Connect them all and learn them together. Raba said : In the former instances he pronounces two benedictions : \"Blessed...Whose strength fills the world and Who hast made the Creation\" ; but here \"...Who hast made the Creation\" is applicable, but \"Whose strength fills the world\" is not applicable.\n\n[7] Berakhot 9b:29 (Berakhot)\nדאמר ר' יהודה בריה דרבי שמעון בן פזי ק\"ג פרשיות אמר דוד ולא אמר הללויה עד שראה במפלתן של רשעים שנאמר (תהלים קד, לה) יתמו חטאים מן הארץ ורשעים עוד אינם ברכי נפשי את ה' הללויה.\nFor R. Judah, the son of R. Simeon b. Pazzi, has said : David composed one hundred and three Psalms, and did not say Hallelujah until he had seen the overthrow of the wicked ; as it is said, \"Let sinners cease out of the earth, and let the wicked be no more. Bless the Lord, O my soul. Hallelujah\" (ibid, civ, 35).\n\nAnswer segments:\n(0) sources=[]: **Psalms 23:1** reads: \n(1) sources=[0]: מִזְמ֥וֹר לְדָוִ֑ד יְהֹוָ֥ה רֹ֝עִ֗י לֹ֣א אֶחְסָֽר׃\n(2) sources=[]: , or in English, \n(3) sources=[0]: \"A Psalm of David. The LORD is my shepherd; I shall not want.\"\n(4) sources=[]: \n\n**An interpretive translation**\n\nThe Edot Hamizrah Haggadah gives a bracketed explanatory rendering of the verse. It reads \"A psalm of David\" as \n(5) sources=[2]: a psalm for reposing the Shechinah upon David (He would play and the Shechinah would come to rest upon him)\n(6) sources=[]: . It also places \"my shepherd\" in a setting: \n(7) sources=[2]: The L rd is my shepherd [(in this desert in which I walk; therefore,)] I shall not want.\n(8) sources=[]:  In this reading, David's confidence that he \"shall not want\" comes from God shepherding him through the wilderness. The same source later identifies the \"vale of darkness\" as \n(9) sources=[2]: the desert of Ziph\n(10) sources=[]: .\n\n**In the liturgy**\n\nAmong the provided sources, the verse appears in several prayer settings:\n- **Siddur Ashkenaz**, at the Shabbat third meal: \n(11) sources=[1]: מִזְמוֹר לְדָוִד יְהוָה רֹעִי לֹא אֶחְסָר\n(12) sources=[]: \n- **Siddur Edot HaMizrach**, at Friday-night Kiddush, introduced with \n(13) sources=[3]: יש נוהגים לומר\n(14) sources=[]:  (\"some have the custom to say\"), followed by the whole psalm.\n- **Siddur Sefard**, at Shabbat-day Kiddush: \n(15) sources=[4]: יְהֹוָה רוֹעִי לֹא אֶחְסָר. עַל מֵי מְנוּחוֹת יְנַהֲלֵֽנִי.\n(16) sources=[]: \n\nWould you like to look at the next verses of the psalm together?"
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbR1Tcdz7eNkAGjZqScd",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"no_claim\",\"note\":\"Introductory phrase only.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Hebrew matches source 0 exactly.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Matches English of source 0.\"},{\"i\":4,\"verdict\":\"supported\",\"note\":\"Source 2 gives bracketed explanatory rendering of the verse; the heading and framing are accurate.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Quoted from source 2's bracketed gloss.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Quoted accurately from source 2.\"},{\"i\":8,\"verdict\":\"partial\",\"note\":\"Desert gloss and Ziph identification are in source 2; claim that confidence comes from God shepherding through wilderness is mild inference.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Source 2 glosses vale of darkness as the desert of Ziph.\"},{\"i\":10,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Matches source 1; Shabbat third meal in title.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Empty/transition.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Source 3 begins with this phrase.\"},{\"i\":14,\"verdict\":\"supported\",\"note\":\"Translation correct; source 3 is Shabbat evening Kiddush and includes the whole psalm.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Matches source 4, Kiddush for Shabbos day.\"},{\"i\":16,\"verdict\":\"no_claim\",\"note\":\"Offer to continue; no claim.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 5492,
+   "output_tokens": 626,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

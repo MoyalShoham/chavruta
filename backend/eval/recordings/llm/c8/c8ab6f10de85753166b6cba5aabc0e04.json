@@ -1,0 +1,93 @@
+{
+ "key": "c8ab6f10de85753166b6cba5aabc0e04",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: למה רק הראש של עשו נקבר במערת המכפלה?\n\nSources:\n[0] Genesis 50:13 (Genesis)\nוַיִּשְׂא֨וּ אֹת֤וֹ בָנָיו֙ אַ֣רְצָה כְּנַ֔עַן וַיִּקְבְּר֣וּ אֹת֔וֹ בִּמְעָרַ֖ת שְׂדֵ֣ה הַמַּכְפֵּלָ֑ה אֲשֶׁ֣ר קָנָה֩ אַבְרָהָ֨ם אֶת־הַשָּׂדֶ֜ה לַאֲחֻזַּת־קֶ֗בֶר מֵאֵ֛ת עֶפְרֹ֥ן הַחִתִּ֖י עַל־פְּנֵ֥י מַמְרֵֽא׃\nFor his sons carried him into the land of Canaan, and buried him in the cave of the field of Machpelah, which Abraham bought with the field, for a possession of a burying-place, of Ephron the Hittite, in front of Mamre.\n\n[1] Genesis 25:9 (Genesis)\nוַיִּקְבְּר֨וּ אֹת֜וֹ יִצְחָ֤ק וְיִשְׁמָעֵאל֙ בָּנָ֔יו אֶל־מְעָרַ֖ת הַמַּכְפֵּלָ֑ה אֶל־שְׂדֵ֞ה עֶפְרֹ֤ן בֶּן־צֹ֙חַר֙ הַֽחִתִּ֔י אֲשֶׁ֖ר עַל־פְּנֵ֥י מַמְרֵֽא׃\nAnd Isaac and Ishmael his sons buried him in the cave of Machpelah, in the field of Ephron the son of Zohar the Hittite, which is before Mamre;\n\n[2] Genesis 23:19 (Genesis)\nוְאַחֲרֵי־כֵן֩ קָבַ֨ר אַבְרָהָ֜ם אֶת־שָׂרָ֣ה אִשְׁתּ֗וֹ אֶל־מְעָרַ֞ת שְׂדֵ֧ה הַמַּכְפֵּלָ֛ה עַל־פְּנֵ֥י מַמְרֵ֖א הִ֣וא חֶבְר֑וֹן בְּאֶ֖רֶץ כְּנָֽעַן׃\nAnd after this, Abraham buried Sarah his wife in the cave of the field of Machpelah before Mamre—the same is Hebron—in the land of Canaan.\n\n[3] Genesis 49:30 (Genesis)\nבַּמְּעָרָ֞ה אֲשֶׁ֨ר בִּשְׂדֵ֧ה הַמַּכְפֵּלָ֛ה אֲשֶׁ֥ר עַל־פְּנֵי־מַמְרֵ֖א בְּאֶ֣רֶץ כְּנָ֑עַן אֲשֶׁר֩ קָנָ֨ה אַבְרָהָ֜ם אֶת־הַשָּׂדֶ֗ה מֵאֵ֛ת עֶפְרֹ֥ן הַחִתִּ֖י לַאֲחֻזַּת־קָֽבֶר׃\nin the cave that is in the field of Machpelah, which is before Mamre, in the land of Canaan, which Abraham bought with the field from Ephron the Hittite for a possession of a burying-place.\n\n[4] Genesis 23:9 (Genesis)\nוְיִתֶּן־לִ֗י אֶת־מְעָרַ֤ת הַמַּכְפֵּלָה֙ אֲשֶׁר־ל֔וֹ אֲשֶׁ֖ר בִּקְצֵ֣ה שָׂדֵ֑הוּ בְּכֶ֨סֶף מָלֵ֜א יִתְּנֶ֥נָּה לִ֛י בְּתוֹכְכֶ֖ם לַאֲחֻזַּת־קָֽבֶר׃\nthat he may give me the cave of Machpelah, which he hath, which is in the end of his field; for the full price let him give it to me in the midst of you for a possession of a burying-place.’\n\n[5] Genesis 25:32 (Genesis)\nוַיֹּ֣אמֶר עֵשָׂ֔ו הִנֵּ֛ה אָנֹכִ֥י הוֹלֵ֖ךְ לָמ֑וּת וְלָמָּה־זֶּ֥ה לִ֖י בְּכֹרָֽה׃\nAnd Esau said: ‘Behold, I am at the point to die; and what profit shall the birthright do to me?’\n\n[6] Shulchan Arukh, Orach Chayim 141:7 (Shulchan Arukh, Orach Chayim)\nהָעוֹלֶה לְמִגְדָּל, עוֹלֶה בְּפֶתַח שֶׁהוּא לוֹ בְּדֶרֶךְ קְצָרָה מִמְּקוֹמוֹ וְיֵרֵד מֵהַמִּגְדָּל בְּדֶרֶךְ אַחֵר, שֶׁהוּא לוֹ בְּדֶרֶךְ אֲרֻכָּה עַד מְקוֹמוֹ; וְאִם ב' הַדְּרָכִים שָׁוִים, עוֹלֶה בַּפֶּתַח שֶׁהוּא לוֹ בְּדֶרֶךְ יָמִין, וְיוֹרֵד בַּפֶּתַח שֶׁכְּנֶגְדּוֹ. וְלֹא יֵרֵד עַד שֶׁעָלָה כְּבַר הָרָאוּי לִקְרוֹת אַחֲרָיו (מָרְדְּכַי הַגָּדוֹל) .\n\n[7] Shulchan Arukh, Orach Chayim 128:43 (Shulchan Arukh, Orach Chayim)\nאַחַר שִׁבְעָת יְמֵי אֲבֵלוּת, נוֹשֵׂא כַּפָּיו; וּבְתוֹךְ שִׁבְעָת יְמֵי אֲבֵלוּת, יֵצֵא מִבֵּית הַכְּנֶסֶת בְּשָׁעָה שֶׁקּוֹרֵא כֹּהֲנִים. הַגָּה: וְיֵשׁ אוֹמְרִים דְּכָל זְמַן הָאֲבֵלוּת, אֲפִלּוּ עַד י\"ב חֹדֶשׁ עַל אָבִיו וְעַל אִמּוֹ, אֵינוֹ נוֹשֵׂא אֶת כַּפָּיו (מָרְדְּכַי סוֹף פֶּרֶק הַקוֹרֵא עוֹמֵד וְהַגָּהוֹת מַיְמוֹנִי) , וְכֵן נוֹהֲגִין בִּמְדִינוֹת אֵלּוּ.\n\nAnswer segments:\n(0) sources=[]: **המקורות שלפניי אינם עונים על השאלה.** אף אחד מהם אינו מזכיר את קבורת ראשו של עשו או מסביר אותה, ולכן לא אוכל לענות על כך מתוכם.\n\n**מה כן נמצא במקורות על מערת המכפלה:**\n\n- **הקנייה:** אברהם ביקש מעפרון \n(1) sources=[4]: \"וְיִתֶּן־לִ֗י אֶת־מְעָרַ֤ת הַמַּכְפֵּלָה֙ אֲשֶׁר־ל֔וֹ אֲשֶׁ֖ר בִּקְצֵ֣ה שָׂדֵ֑הוּ בְּכֶ֨סֶף מָלֵ֜א\"\n(2) sources=[]: .\n- **קבורת שרה:** \n(3) sources=[2]: \"וְאַחֲרֵי־כֵן֩ קָבַ֨ר אַבְרָהָ֜ם אֶת־שָׂרָ֣ה אִשְׁתּ֗וֹ אֶל־מְעָרַ֞ת שְׂדֵ֧ה הַמַּכְפֵּלָ֛ה\"\n(4) sources=[]: .\n- **קבורת אברהם:** \n(5) sources=[1]: \"וַיִּקְבְּר֨וּ אֹת֜וֹ יִצְחָ֤ק וְיִשְׁמָעֵאל֙ בָּנָ֔יו אֶל־מְעָרַ֖ת הַמַּכְפֵּלָ֑ה\"\n(6) sources=[]: .\n- **קבורת יעקב:** \n(7) sources=[0]: \"וַיִּשְׂא֨וּ אֹת֤וֹ בָנָיו֙ אַ֣רְצָה כְּנַ֔עַן וַיִּקְבְּר֣וּ אֹת֔וֹ בִּמְעָרַ֖ת שְׂדֵ֣ה הַמַּכְפֵּלָ֑ה\"\n(8) sources=[]: .\n\n**המקור היחיד על עשו** הוא דבריו במכירת הבכורה: \n(9) sources=[5]: \"הִנֵּ֛ה אָנֹכִ֥י הוֹלֵ֖ךְ לָמ֑וּת וְלָמָּה־זֶּ֥ה לִ֖י בְּכֹרָֽה\"\n(10) sources=[]: . פסוק זה אינו עוסק בקבורתו.\n\nשני המקורות מהשולחן ערוך שבתוצאות עוסקים בעליות לתורה ובנשיאת כפיים, ואינם קשורים לשאלה.\n\nכדי ללמוד את הנושא, כדאי לחפש את המקורות בחז\"ל ובמפרשים שדנים במפורש בקבורת עשו, ואשמח ללמוד אותם איתך כשיהיו לפנינו."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbR4Ho7sMsrbix59BTiZ",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"partial\",\"note\":\"Correctly says sources don't address Esau's head burial; the claim that Abraham asked Ephron is supported, though the segment is cut off.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Accurate quote of Genesis 23:9.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Punctuation and heading only.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Accurate quote of Genesis 23:19.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Punctuation and heading only.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Accurate quote of Genesis 25:9, Abraham's burial.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Punctuation and heading only.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Accurate quote of Genesis 50:13; the verse refers to Jacob via his sons.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Esau's words on selling the birthright, Genesis 25:32, are accurately quoted.\"},{\"i\":10,\"verdict\":\"partial\",\"note\":\"The verse indeed doesn't discuss burial; but the two Shulchan Arukh sources are said to be about Torah readings, which is inaccurate.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 4176,
+   "output_tokens": 475,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

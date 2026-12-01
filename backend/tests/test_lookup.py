@@ -22,8 +22,17 @@ from chavruta.answer import (
     Settings,
     Source,
 )
+from chavruta.corpus import Chunk
 from chavruta.llm import MissingRecordingError
-from chavruta.lookup import PLANNER_SYSTEM, Plan, SefariaLookup, parse_plan, plan_request, start_of
+from chavruta.lookup import (
+    PLANNER_SYSTEM,
+    Plan,
+    SefariaLookup,
+    choose_links,
+    parse_plan,
+    plan_request,
+    start_of,
+)
 from chavruta.mentions import families_of, unretrieved
 from chavruta.retrieval import Retriever
 from chavruta.scope import Strictness
@@ -55,6 +64,42 @@ BB_AVAILABLE = [
     version("en", "Talmud Bavli. German trans. [de]", "Public Domain", actual="de"),
 ]
 PSALM_119 = [f"פסוק {i}" for i in range(1, 177)]
+
+# Genesis 50:13 and what Sefaria links to it (trimmed as the client keeps it).
+ESAU_LINKS = [
+    {"ref": "Yalkut Shimoni on Torah 162:1", "category": "Midrash", "work": "Yalkut Shimoni on Torah"},
+    {"ref": "Onkelos Genesis 50:13", "category": "Targum", "work": "Onkelos Genesis"},
+    {"ref": "Sotah 13a:12", "category": "Talmud", "work": "Sotah"},
+    {"ref": "Sotah 13a:11", "category": "Talmud", "work": "Sotah"},
+    {"ref": "Ramban on Genesis 50:13:1", "category": "Commentary", "work": "Ramban on Genesis"},
+    {"ref": "Rashi on Sotah 13a:12:1", "category": "Commentary", "work": "Rashi on Sotah"},
+    {"ref": "Targum Jonathan on Genesis 50:13", "category": "Targum", "work": "Targum Jonathan on Genesis"},
+    {
+        "ref": "Learning to Read Midrash, Chapter 9 7",
+        "category": "Midrash",
+        "work": "Learning to Read Midrash",
+    },
+    {"ref": "Bereshit Rabbah 100:3", "category": "Midrash", "work": "Bereshit Rabbah"},
+    {"ref": "Rashi on Genesis 50:13:1", "category": "Commentary", "work": "Rashi on Genesis"},
+    {"ref": "Berakhot 18b:4", "category": "Talmud", "work": "Berakhot"},
+    {"ref": "Tafsir Rasag, Genesis 50:13", "category": "Targum", "work": "Tafsir Rasag"},
+]
+SOTAH_13A = [f"שורה {i}" for i in range(1, 10)] + ["שקל קולפא מחייה ארישיה", "שורה 11", "וישאו אותו בניו"]
+ESAU: dict[str, tuple[str, str, list[str], Any]] = {
+    "Sotah 13a": ("Sotah 13a", "Sotah", TALMUD, SOTAH_13A),
+    "Targum Jonathan on Genesis 50": (
+        "Targum Jonathan on Genesis 50", "Targum Jonathan on Genesis", ["Tanakh", "Targum"],
+        [*(f"פסוק {i}" for i in range(1, 13)), "וקטע רישיה דעשו רשיעא",
+         *(f"פסוק {i}" for i in range(14, 27))],
+    ),
+    "Rashi on Genesis 50:13": (
+        "Rashi on Genesis 50:13", "Rashi on Genesis", ["Tanakh", "Rishonim on Tanakh", "Commentary"],
+        ["וישאו אותו בניו - ולא בני בניו"],
+    ),
+    "Bereshit Rabbah 100": (
+        "Bereshit Rabbah 100", "Bereshit Rabbah", ["Midrash", "Aggadah"], ["א", "ב", "עשו"]
+    ),
+}  # fmt: skip
 
 
 def text_data(
@@ -109,6 +154,11 @@ class FakeSefaria:
             ])  # fmt: skip
         if ref == "Eruvin 13b:10":
             return open_he(ref, "Eruvin 13b", "Eruvin", ["Talmud", "Bavli"], "אלו ואלו דברי אלהים חיים")
+        if ref in ESAU:
+            section, index, categories, text = ESAU[ref]
+            return open_he(ref, section, index, categories, text)
+        if ref.startswith("Sotah 13a:"):  # one line of the daf, as a search hit asks for it
+            return open_he(ref, "Sotah 13a", "Sotah", TALMUD, SOTAH_13A[int(ref.rpartition(":")[2]) - 1])
         if ref in ("Psalms 119:105", "Psalms 119"):
             text = PSALM_119[104] if ref.endswith("105") else PSALM_119
             return open_he(ref, "Psalms 119", "Psalms", ["Tanakh", "Writings"], text)
@@ -126,17 +176,27 @@ class FakeSefaria:
             return text_data("Berakhot", "Berakhot", "Berakhot", ["Talmud", "Bavli"], [])
         return {"error": f"Could not find {ref}"}
 
+    def linked(self, ref: str) -> list[dict[str, Any]]:
+        self.calls.append(("linked", ref))
+        if self.unreachable:
+            raise SefariaUnreachable("Sefaria unreachable: ConnectError")
+        return ESAU_LINKS if ref == "Genesis 50:13" else []
+
     def search(self, query: str, size: int = 20) -> list[dict[str, Any]]:
         self.calls.append(("search", query))
         if self.unreachable:
             raise SefariaUnreachable("Sefaria unreachable: ConnectError")
         hits = {
+            "בני יעקב ועשו": [  # one line inside the window around a linked line, one outside it
+                {"ref": "Sotah 13a:10", "version": "Wikisource", "lang": "he", "categories": []},
+                {"ref": "Sotah 13a:3", "version": "Wikisource", "lang": "he", "categories": []},
+            ],
             "אלו ואלו": [
                 {"ref": "Jastrow, אלו", "version": "x", "lang": "he", "categories": ["Reference"]},
                 {"ref": "Eruvin 13b:10", "version": "Wikisource", "lang": "he", "categories": []},
                 {"ref": "Eruvin 13b:10", "version": "William Davidson", "lang": "he", "categories": []},
                 {"ref": "Mishnah Berakhot 1:1", "version": "Wikisource", "lang": "he", "categories": []},
-            ]
+            ],
         }
         return hits.get(query, [])
 
@@ -726,3 +786,110 @@ def test_a_named_place_the_library_turns_out_to_hold_leaves_a_strong_answer_unto
     without = PlannerLLM({"refs": [], "queries": []})
     plain_bot(without).ask(question)
     assert with_lookup.answer_requests == without.answer_requests and not any(s.fetched for s in a.sources)
+
+
+# ---- how the tradition reads a verse: following the verse's links ------------------------------------
+
+GEN_50_13 = Chunk(
+    "Genesis 50:13", "Genesis", "Tanakh", "he", "v", "Public Domain",
+    "וישאו אתו בניו ארצה כנען ויקברו אתו במערת שדה המכפלה", "Genesis 50", 12,
+)  # fmt: skip
+ESAU_QUESTION = "למה רק הראש של עשו נקבר במערת המכפלה?"
+
+
+class EsauReranker:
+    """The verse is a strong match; passages about Esau's head are good ones; the rest are not."""
+
+    def scores(self, query: str, passages: list[str]) -> list[float]:
+        return [0.9 if "המכפלה" in p else 0.7 if "רישיה" in p else 0.01 for p in passages]
+
+
+def verse_bot(llm: Any, sefaria: FakeSefaria) -> Chavruta:
+    chunks = [GEN_50_13, *ALL]
+    e = HashEmbedder()
+    r = Retriever(chunks, e, e.passages([c.text for c in chunks]), EsauReranker())
+    return Chavruta(r, CorpusIndex(chunks), llm, Settings(), lookup=SefariaLookup(sefaria, llm))
+
+
+def test_the_planner_says_whether_a_question_asks_how_the_tradition_reads_a_text() -> None:
+    def plan(body: str) -> Plan:
+        return parse_plan(text_response(body))
+
+    assert plan('{"refs": ["Genesis 50:13"], "queries": [], "tradition": true}').tradition
+    assert not plan('{"refs": [], "queries": [], "tradition": "yes"}').tradition
+    assert not plan('{"refs": [], "queries": []}').tradition  # an older recording: no field, no links
+    assert "tradition" in plan_request("q")["output_config"]["format"]["schema"]["required"]
+
+
+def test_a_verse_s_links_are_followed_rashi_and_talmud_first_one_per_section_no_anthologies() -> None:
+    assert choose_links("Genesis 50:13", ESAU_LINKS) == [
+        "Rashi on Genesis 50:13:1",
+        "Sotah 13a:12",  # Sotah 13a:11 is the same daf
+        "Targum Jonathan on Genesis 50:13",
+        "Berakhot 18b:4",
+        "Bereshit Rabbah 100:3",
+        "Ramban on Genesis 50:13:1",
+        "Onkelos Genesis 50:13",
+    ]  # not Yalkut Shimoni, Rashi on Sotah, a modern study guide or Saadia's Arabic translation
+
+
+def test_a_question_on_how_a_verse_is_expounded_follows_its_links_though_the_library_has_the_verse() -> None:
+    """The Esau question: the library held Genesis 50:13 and scored it well, so nothing was looked
+    up and the answer had only the verse. The story of the head is in the Talmud and the targum
+    that Sefaria links to the verse."""
+    s = FakeSefaria()
+    llm = PlannerLLM({"refs": ["Genesis 50:13"], "queries": [], "tradition": True})
+    a = verse_bot(llm, s).ask(ESAU_QUESTION)
+    assert ("linked", "Genesis 50:13") in s.calls
+    assert a.lookup is not None and a.lookup["linked_from"] == ["Genesis 50:13"]
+    asked = s.texts_asked()
+    assert {"Rashi on Genesis 50:13", "Sotah 13a", "Targum Jonathan on Genesis 50"} <= set(asked)
+    assert not any(r.startswith(("Yalkut", "Learning", "Tafsir", "Rashi on Sotah")) for r in asked)
+    sent = {src.ref: src for src in a.sources}
+    assert sent["Genesis 50:13"].fetched is False  # the library's verse still leads
+    assert sent["Sotah 13a:10"].fetched and sent["Targum Jonathan on Genesis 50:13"].fetched
+    assert FETCHED in a.notices
+
+
+def test_a_linked_line_comes_with_the_lines_around_it_in_one_request() -> None:
+    """Sefaria links Genesis 50:13 to Sotah 13a:12, the line quoting the verse; the head falls two
+    lines earlier."""
+    s = FakeSefaria()
+    found = lookup(s).fetch(Plan(), nothing, search=False, verses=["Genesis 50:13"])
+    sotah = [c.ref for c in found.chunks if c.work == "Sotah"]
+    assert sotah == [f"Sotah 13a:{i}" for i in range(8, 13)] and "Sotah 13a" in found.fetched_refs
+    assert s.texts_asked().count("Sotah 13a") == 1 and "Sotah 13a:12" not in s.texts_asked()
+
+
+def test_a_search_hit_outside_the_window_of_a_linked_section_is_still_fetched() -> None:
+    """The window fetches Sotah 13a:8-12 and records "Sotah 13a" as fetched. A search hit on line 10
+    is there already; one on line 3 is not, and is fetched (holdout l074 lost Sanhedrin 109b:16 so)."""
+    s = FakeSefaria()
+    plan = Plan(queries=("בני יעקב ועשו",))
+    found = lookup(s).fetch(plan, nothing, search=True, verses=["Genesis 50:13"])
+    sotah = sorted({c.ref for c in found.chunks if c.work == "Sotah"}, key=lambda r: int(r.split(":")[1]))
+    assert sotah == ["Sotah 13a:3", *(f"Sotah 13a:{i}" for i in range(8, 13))]
+    assert "Sotah 13a:3" in s.texts_asked() and "Sotah 13a:10" not in s.texts_asked()
+
+
+def test_without_the_planner_s_word_a_strong_verse_answer_is_left_alone() -> None:
+    s = FakeSefaria()
+    llm = PlannerLLM({"refs": ["Genesis 50:13"], "queries": ["רישיה דעשו"], "tradition": False})
+    a = verse_bot(llm, s).ask(ESAU_QUESTION)
+    assert s.calls == [] and a.lookup is None
+
+
+def test_a_strong_answer_from_a_talmud_passage_is_not_followed_up_even_if_the_planner_asks() -> None:
+    """The library holds Berakhot with Rashi and Tosafot: the links hop is for the Torah, where it
+    holds the verses alone."""
+    s = FakeSefaria()
+    llm = PlannerLLM({"refs": ["Genesis 50:13"], "queries": [], "tradition": True})
+    a = bot(llm, s).ask("מאימתי קורין את שמע בערבית")
+    assert s.calls == [] and a.lookup is None
+
+
+def test_links_that_cannot_be_read_are_that_verse_s_error_only() -> None:
+    down = lookup(FakeSefaria(unreachable=True))
+    found = down.fetch(Plan(), nothing, search=False, verses=["Genesis 50:13"])
+    assert found.chunks == [] and found.unreachable
+    assert found.errors[0].startswith("links of Genesis 50:13:")

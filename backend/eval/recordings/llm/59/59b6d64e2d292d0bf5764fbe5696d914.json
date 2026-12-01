@@ -1,0 +1,93 @@
+{
+ "key": "59b6d64e2d292d0bf5764fbe5696d914",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: What did Joseph see that stopped him from sinning with Potiphar's wife?\n\nSources:\n[0] Berakhot 63a:16 (Berakhot)\nתניא ר' אומר אל ימנה אדם אפטרופוס בתוך ביתו שאלמלי לא מינה פוטיפר את יוסף אפטרופוס בתוך ביתו לא בא לאותו דבר\nThere is a teaching : Rabbi says : Let not a man appoint a steward over his house ; for if Potiphar had not appointed Joseph steward over his house, he would not have experienced the incident [of his wife's temptation].\n\n[1] Targum Jonathan on Genesis 20:6 (Targum Jonathan on Genesis)\nוַאֲמַר לֵיהּ מֵימְרָא דַיְיָ בְּחֵילְמָא אוּף קֳדָמַי גְלֵי אֲרוּם בְּקַשִׁיטוּת לְבָבֵךְ עָבַדְתְּ דָא וּמְנָעִית אוּף אֲנָא מִלְמֶחֱטֵי קֳדָמַי בְּגִין כֵּן לָא שְׁבַקְתִּיךְ לְמִקְרַב לְגַבָּהּ\nAnd the Word of the Lord said to him in a dream, Before Me also it is manifest that in the truthfulness of thy heart thou didst this, and so restrained I thee from sinning before Me; therefore I would not permit thee to come near her.\n\n[2] Genesis 20:6 (Genesis)\nוַיֹּאמֶר֩ אֵלָ֨יו הָֽאֱלֹהִ֜ים בַּחֲלֹ֗ם גַּ֣ם אָנֹכִ֤י יָדַ֙עְתִּי֙ כִּ֤י בְתָם־לְבָבְךָ֙ עָשִׂ֣יתָ זֹּ֔את וָאֶחְשֹׂ֧ךְ גַּם־אָנֹכִ֛י אֽוֹתְךָ֖ מֵחֲטוֹ־לִ֑י עַל־כֵּ֥ן לֹא־נְתַתִּ֖יךָ לִנְגֹּ֥עַ אֵלֶֽיהָ׃\nAnd God said unto him in the dream: ‘Yea, I know that in the simplicity of thy heart thou hast done this, and I also withheld thee from sinning against Me. Therefore suffered I thee not to touch her.\n\n[3] Targum Jonathan on Genesis 41:45 (Targum Jonathan on Genesis)\nוּקְרָא פַרְעה שְׁמֵיהּ דְיוֹסֵף גַבְרָא דִטְמִירָן מְפַרְסֵם וִיהַב לֵיהּ יַת אָסְנַת דִילֵידַת דִינָה לִשְׁכֶם וּרְבֵיתָה אִיתַּת פּוֹטִיפֶרַע רַבָּא דְטָנִיס לְאִינְתּוּ וּנְפַק יוֹסֵף שַׁלִיט עַל אַרְעָא דְמִצְרַיִם\nAnd Pharoh called the name of Joseph, The man who revealeth mysteries. And he gave him Asenath, whom Dinah had borne to Shekem, and the wife of Potiphera prince (Rabba) of Tanis had brought up, to be his wife. And Joseph went forth ruler over the land of Mizraim.\n\n[4] Bereshit Rabbah 84:7 (Bereshit Rabbah)\nיוסף בן שבע עשרה שנה וגו' - ואת אמר והוא נער?! אלא שהיה עושה מעשה נערות, ממשמש בעיניו, מתלה בעקיבו, מתקן בשערו. היה רועה ויבא יוסף את דבתם רעה מה אמר? ר' מאיר ורבי יהודה ורבי שמעון ר' מאיר אומר: חשודים הן בניך, על אבר מן החי. ר' שמעון אומר: תולין הן עיניהן בבנות הארץ. רבי יהודה אומר: מזלזלין בבני השפחות, וקורין להם עבדים. ר' יהודה בר סימון אמר: על תלתיהון לקה. (משלי יז) פלס ומאזני משפט לה' אמר לו הקדוש ברוך הוא: אתה אמרת, חשודים בניך על אבר מן החי, חייך! אפילו בשעת הקלקלה, אינם אלא שוחטים ואוכלים, וישחטו שעיר עזים. אתה אמרת, מזלזלים הם בבני השפחות וקורין עבדים, (תהלים קה): לעבד נמכר יוסף. אתה אמרת, תולין עיניהם בבנות הארץ, חייך! שאני מגרה בך את הדוב, (בראשית לט): ותשא אשת אדוניו וגו':\n“Joseph, seventeen years old…” – and you say he was a lad? It is because he would perform the actions of a lad – he would groom his eyes, lift his heels, and curl his hair. “Was herding…Joseph brought evil report of them to their father” – what did he say? Rabbi Meir, Rabbi Yehuda, and Rabbi Shimon: Rabbi Meir says: Your sons are suspected of eating the limb of a living animal. Rabbi Shimon says: They are directing their glances at the girls of the land. Rabbi Yehuda says: They are demeaning the sons of the maidservants and calling them slaves. Rabbi Yehuda bar Simon said: He was punished for all three of them. “Balance and scales of justice are the Lord’s” (Proverbs 16:11) – the Holy One blessed be He said to him: ‘You said: Your sons are suspected of eating the limb of a living animal; as you live, even at their time of corruption, they will slaughter and only then will they eat’ – “and slaughtered a goat” (Genesis 37:31). ‘You said: They are demeaning the sons of the maidservants and calling them slaves’ – “Joseph was sold as a slave” (Psalms 105:17). ‘You said: They are directing their glances at the girls of the land; as you live, I will incite the bear against you’ – “His master’s wife cast her eyes [upon Joseph, and she said: Lie with me]” (Genesis 39:7).\n\n[5] Rashi on Genesis 20:6:2 (Rashi on Genesis)\nלא נתתיך. לֹא מִמְּךָ הָיָה שֶׁלֹּא נָגַעְתָּ בָהּ, אֶלָּא חָשַׂכְתִּי אֲנִי אוֹתְךָ מֵחֲטֹא וְלֹא נָתַתִּי לְךָ כֹּחַ, וְכֵן וְלֹא נְתָנוֹ אֱלֹהִים (בראשית ל״א:ז׳), וְכֵן וְלֹא נְתָנוֹ אָבִיהָ לָבוֹא (שופטים ט\"ו):\nbecause לא נתתיך I PERMITTED THEE NOT — It was not of your own will that you did not touch her, but it was “I” who withheld you from sinning, and “I” did not permit you the possibility to touch her (Genesis Rabbah 52:7). Similar examples of נתן in sense of permitting are, (31:7) “God permitted him not (לא נתנו)” and (Judges 15:1) “But her father did not permit him (ולא נתנו) to go in”.\n\n[6] Genesis 41:45 (Genesis)\nוַיִּקְרָ֨א פַרְעֹ֣ה שֵׁם־יוֹסֵף֮ צָֽפְנַ֣ת פַּעְנֵחַ֒ וַיִּתֶּן־ל֣וֹ אֶת־אָֽסְנַ֗ת בַּת־פּ֥וֹטִי פֶ֛רַע כֹּהֵ֥ן אֹ֖ן לְאִשָּׁ֑ה וַיֵּצֵ֥א יוֹסֵ֖ף עַל־אֶ֥רֶץ מִצְרָֽיִם׃\nAnd Pharaoh called Joseph’s name Zaphenath-paneah; and he gave him to wife Asenath the daughter of Poti-phera priest of On. And Joseph went out over the land of Egypt.—\n\n[7] Berakhot 20a:9 (Berakhot)\nואב\"א עין שלא רצתה לזון ממה שאינו שלו אין עין הרע שולטת בו:\nin similar manner the Evil Eye has no power over the seed of Joseph. Or if thou wilt, say that the eye which desired not to partake of what did not belong to it cannot be influenced by the Evil Eye.\n\nAnswer segments:\n(0) sources=[]: **The sources provided don't say what Joseph saw.** None of them describes a vision or sight that held him back, so I can't answer that from these texts. Here is what they do say about the episode:\n\n**Why the temptation arose.** Two sources give different explanations:\n- **Rabbi (Berakhot 63a)** blames the household arrangement: \n(1) sources=[0]: Let not a man appoint a steward over his house; for if Potiphar had not appointed Joseph steward over his house, he would not have experienced the incident [of his wife's temptation].\n(2) sources=[]: \n- **Bereshit Rabbah 84:7** presents it as measure-for-measure. Rabbi Shimon says Joseph reported that his brothers \n(3) sources=[4]: are directing their glances at the girls of the land\n(4) sources=[]: . God responds: \n(5) sources=[4]: 'as you live, I will incite the bear against you' – \"His master's wife cast her eyes [upon Joseph...]\" (Genesis 39:7).\n(6) sources=[]: \n\n**Joseph's restraint.** Berakhot 20a praises it in terms of the eye, though without saying what he saw. It says \n(7) sources=[7]: the Evil Eye has no power over the seed of Joseph\n(8) sources=[]:  because \n(9) sources=[7]: the eye which desired not to partake of what did not belong to it cannot be influenced by the Evil Eye.\n(10) sources=[]:  In the original: \n(11) sources=[7]: עין שלא רצתה לזון ממה שאינו שלו\n(12) sources=[]: .\n\nThe Genesis 20:6 texts (with Rashi and Targum Jonathan) are about Avimelech and Sarah, not Joseph.\n\nTo find the tradition you're asking about, you'd need to search for additional sources on Genesis 39."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbSuPg4vy3mw3KrxRCL1",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"partial\",\"note\":\"Says sources don't say what Joseph saw (fair), but attributes 'two sources give different explanations' framing and Rabbi's blame to household arrangement; mostly fine, yet 'different explanations' is loosely framed.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Accurate quote of Berakhot 63a.\"},{\"i\":2,\"verdict\":\"partial\",\"note\":\"Calls Bereshit Rabbah 'measure-for-measure'; reasonable, but no sources listed and the framing is interpretive.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Matches Rabbi Shimon's statement in Bereshit Rabbah 84:7.\"},{\"i\":4,\"verdict\":\"supported\",\"note\":\"Transition; God responds in the midrash.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Matches the midrash quote.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Empty segment.\"},{\"i\":7,\"verdict\":\"partial\",\"note\":\"Berakhot 20a says Evil Eye has no power over Joseph's seed; claim that it praises his restraint is not stated.\"},{\"i\":8,\"verdict\":\"supported\",\"note\":\"Connective 'because' follows source's 'or if thou wilt' explanation.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Matches source text.\"},{\"i\":10,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Hebrew matches the source.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 4313,
+   "output_tokens": 551,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

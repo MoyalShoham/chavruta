@@ -1,0 +1,93 @@
+{
+ "key": "48e5586746bed0e4854d030239d273b1",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: כותל חצר שנפל, האם מחייבים את השכן לבנות אותו עד ארבע אמות?\n\nSources:\n[0] Bava Batra 5a:5 (Bava Batra)\nמתני׳ כותל חצר שנפל מחייבין אותו לבנותו עד ארבע אמות בחזקת שנתן עד שיביא ראיה שלא נתן\n\n[1] Mishnah Bava Batra 1:4 (Mishnah Bava Batra)\nכֹּתֶל חָצֵר שֶׁנָּפַל, מְחַיְּבִין אוֹתוֹ לִבְנוֹתוֹ עַד אַרְבַּע אַמּוֹת, בְּחֶזְקַת שֶׁנָּתַן, עַד שֶׁיָּבִיא רְאָיָה שֶׁלֹּא נָתָן. מֵאַרְבַּע אַמּוֹת וּלְמַעְלָה, אֵין מְחַיְּבִין אוֹתוֹ. סָמַךְ לוֹ כֹתֶל אַחֵר, אַף עַל פִּי שֶׁלֹּא נָתַן עָלָיו אֶת הַתִּקְרָה, מְגַלְגְּלִין עָלָיו אֶת הַכֹּל, בְּחֶזְקַת שֶׁלֹּא נָתַן, עַד שֶׁיָּבִיא רְאָיָה שֶׁנָּתָן:\nIf the wall of a courtyard fell down they obligate each of the partners to help in building it up to a height of four cubits. He is presumed to have paid [his share] unless the other brings proof that he has not paid. [If the fence was built] four cubits or higher, they do not obligate him [to help in building it.] If [the one who did not contribute] built another wall near it, even if he did not put a roof upon it, they obligate him to share in all of the costs. He is presumed not to have paid [his share] unless he brings proof that he has.\n\n[2] Bava Batra 2b:11 (Bava Batra)\nת\"ש כותל חצר שנפל מחייבין אותו לבנות עד ד' אמות נפל שאני\n\n[3] Berakhot 18a:7 (Berakhot)\nהתם תוך ארבע [אמות] הוא דאסור חוץ לארבע אמות חייב דאמר מר מת תופס ד' אמות לק\"ש הכא חוץ לד' אמות נמי פטור:\nIn this latter case, within four cubits [of the grave] it is forbidden, but beyond that limit, he is under the obligation ; for the teacher has said : A dead body affects four cubits with regard to the reading of the Shema'. But here [in the case of a mourner or watcher], even beyond the limit of four cubits he is exempt.\n\n[4] Kiddushin 31a:3 (Kiddushin)\nאמר רבי יהושע בן לוי אסור לאדם שיהלך ארבע אמות בקומה זקופה שנא' (ישעיהו ו, ג) מלא כל הארץ כבודו רב הונא בריה דרב יהושע לא מסגי ארבע אמות בגילוי הראש אמר שכינה למעלה מראשי\n\n[5] Mishneh Torah, Prayer and the Priestly Blessing 5:7 (Mishneh Torah, Prayer and the Priestly Blessing)\nלא יעמוד במקום גבוה שלשה טפחים או יותר ויתפלל ולא על גבי מטה ולא על גבי ספסל ולא על גבי כסא היה בנין גבוה אם יש בו ארבע אמות על ארבע אמות שהוא שיעור הבית הרי הוא כעליה ומותר להתפלל בו וכן אם היה מוקף מחיצות מכל רוחותיו אף על פי שאין בו ארבע אמות על ארבע אמות מותר להתפלל בו מפני שאין גבהו ניכר שהרי חלק רשות לעצמו.\nOne must not, while praying, stand on a spot three hand-breadths or more above the floor of the room; nor may one stand for prayer upon a bed, stool or chair. A lofty structure, provided that it is four cubits by four cubits in area—the size of a chamber—is regarded as an attic, and it is permitted to pray in it. So, too, if it was enclosed on all sides by partitions, even though its area was less than four cubits by four cubits, prayers may be recited while standing in it, for the height of such a structure is not noticed, it being a compartment by itself.\n\n[6] Mishneh Torah, Prayer and the Priestly Blessing 5:6 (Mishneh Torah, Prayer and the Priestly Blessing)\nתקון המקום כיצד יעמוד במקום נמוך ויחזיר פניו לכותל וצריך לפתוח חלונות או פתחים כנגד ירושלים כדי להתפלל כנגדן שנאמר וכוין פתיחן ליה בעיליתיה וגו' וקובע מקום לתפלתו תמיד ואין מתפלל בחורבה ולא אחורי בית הכנסת אא\"כ החזיר פניו לבית הכנסת ואסור לישב בצד העומד בתפלה או לעבור לפניו עד שירחיק ממנו ארבע אמות.\nPlace where the worshiper prays. He should stand in a low place and turn his face to the wall. Windows or doors towards Jerusalem should be opened, and he should stand facing them when he prays, as it is said, \"Now his windows were open in his upper chamber towards Jerusalem\" (Daniel 6:11). There should be one fixed place set apart for prayer. It should not be recited in a ruin nor at the rear of a synagogue, unless the worshiper turns his face towards the synagogue. It is forbidden to remain seated at the side of one who is standing in prayer, or pass in front of him unless he has moved away from the worshiper to a distance of four cubits.\n\n[7] Mishneh Torah, Prayer and the Priestly Blessing 4:14 (Mishneh Torah, Prayer and the Priestly Blessing)\nוכן המשתין מים שוהה כדי הילוך ד' אמות ואח\"כ יתפלל ומשהתפלל שוהה אחר תפלתו כדי הילוך ארבע אמות ואחר כך משתין כדי שיפסוק דברי התפלה מפיו.\nSo, after urinating, one must pause for as long as it would take to walk four cubits and then one may recite the service. Thus too, after the conclusion of a service, one should wait as long as it would take to walk four cubits before urinating, so that there shall be an interval after the reading of the service.\n\nAnswer segments:\n(0) sources=[]: **כן. לפי המשנה מחייבים אותו לבנות עד ארבע אמות.**\n\n**לשון המשנה (בבא בתרא א:ד):** \n(1) sources=[1]: כֹּתֶל חָצֵר שֶׁנָּפַל, מְחַיְּבִין אוֹתוֹ לִבְנוֹתוֹ עַד אַרְבַּע אַמּוֹת, בְּחֶזְקַת שֶׁנָּתַן, עַד שֶׁיָּבִיא רְאָיָה שֶׁלֹּא נָתָן. מֵאַרְבַּע אַמּוֹת וּלְמַעְלָה, אֵין מְחַיְּבִין אוֹתוֹ.\n(2) sources=[]:  המשנה מובאת גם בגמרא: \n(3) sources=[0]: מתני׳ כותל חצר שנפל מחייבין אותו לבנותו עד ארבע אמות בחזקת שנתן עד שיביא ראיה שלא נתן\n(4) sources=[]: \n\n**שלושה דינים עולים מן המשנה:**\n\n1. **עד ארבע אמות** חייב השותף להשתתף בבנייה. אם נשאל אחר כך אם שילם, הוא \n(5) sources=[1]: בְּחֶזְקַת שֶׁנָּתַן\n(6) sources=[]: , והנטל על חברו להביא ראיה שלא שילם.\n2. **מעל ארבע אמות** \n(7) sources=[1]: אֵין מְחַיְּבִין אוֹתוֹ\n(8) sources=[]: .\n3. **אם סמך כותל אחר**, כלומר הראה שהוא נהנה מהגובה הנוסף, הדין משתנה: \n(9) sources=[1]: אַף עַל פִּי שֶׁלֹּא נָתַן עָלָיו אֶת הַתִּקְרָה, מְגַלְגְּלִין עָלָיו אֶת הַכֹּל, בְּחֶזְקַת שֶׁלֹּא נָתַן, עַד שֶׁיָּבִיא רְאָיָה שֶׁנָּתָן\n(10) sources=[]: . כאן החזקה הפוכה, והנטל להוכיח שילם מוטל עליו.\n\n**בגמרא (ב ע\"ב):** המשנה מובאת כראיה בדיון אחר ונדחית: \n(11) sources=[2]: ת\"ש כותל חצר שנפל מחייבין אותו לבנות עד ד' אמות נפל שאני\n(12) sources=[]: . משמע שכותל שנפל הוא מקרה מיוחד. המקורות שלפניי אינם מביאים את הקשר המלא של הדיון, ולכן אינני יכול לפרט מה בדיוק הוא בא לדחות.\n\nלשאלה מעשית בין שכנים כדאי לפנות לרב או לבית דין."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbR345LyeoaTtD7oVZnH",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Mishnah states they obligate building up to four cubits.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Accurate quote of Mishnah 1:4.\"},{\"i\":2,\"verdict\":\"supported\",\"note\":\"Source 0 shows the same mishnah quoted in the Gemara.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Accurate quote of Bava Batra 5a.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Empty segment.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Quote from the Mishnah.\"},{\"i\":6,\"verdict\":\"supported\",\"note\":\"Mishnah: the other must bring proof that he did not pay.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Quote: above four cubits they do not obligate him.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Accurate quote of the Mishnah on the adjacent wall.\"},{\"i\":10,\"verdict\":\"partial\",\"note\":\"Reversed presumption is supported; the 'enjoys extra height' explanation is not in sources.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Accurate quote of Bava Batra 2b.\"},{\"i\":12,\"verdict\":\"partial\",\"note\":\"Source says 'a fallen wall is different', but 'brought as proof and rejected' and the disclaimer are inference.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 3947,
+   "output_tokens": 505,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

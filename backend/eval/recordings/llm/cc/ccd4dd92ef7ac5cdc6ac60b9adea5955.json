@@ -1,0 +1,93 @@
+{
+ "key": "ccd4dd92ef7ac5cdc6ac60b9adea5955",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: Why did three angels visit Abraham, and not just one?\n\nSources:\n[0] Targum Jonathan on Genesis 18:2 (Targum Jonathan on Genesis)\nוּזְקַף עֵינוֹי וְחָמָא וְהָא תְלָתָא מַלְאָכִין בִּדְמוּת גוּבְרִין קַיְימִין קוֹמוֹי דְאִשְׁתַּלְחוּ לִצְרוֹךְ תְּלַת מִילַיָא אֲרוּם לֵית אַוְשַׁר לְמַלְאָכָא דְשֵׁירוּתָא דְמִשְׁתַּלֵיחָא לְיַתִּיר מִן מִילָא חַד חַד אָתָא לִמְבַשְרָא יָתֵיהּ דְהָא שָרָה יָלְדָה בַּר זָכָר וְחַד אָתָא לְמִישֵׁזְבָא יַת לוֹט וְחַד אָתָא לְמֵיהֲפַךְ יַת סְדוֹם וְיַת עֲמוֹרָה וְכַד חָמִינוּן רָהַט לִקְדָמוּתְהוֹן מִתְּרַע מַשְׁכְּנָא וּסְגִיד עַל אַרְעָא\nAnd he lifted up his eyes and looked, and, behold, three angels in the resemblance of men were standing before him; (angels) who had been sent from the necessity of three things;--because it is not possible for a ministering angel to be sent for more than one purpose at a time;--one, then, had come to make known to him that Sarah should bear a man-child; one had come to deliver Lot; and one to overthrow Sedom and Amorah. And when he saw them, he ran to meet them from the door of the tent, and bowed himself on the earth.\n\n[1] Rashi on Genesis 18:2:1 (Rashi on Genesis)\nוהנה שלשה אנשים. אֶחָד לְבַשֵּׂר אֶת שָׂרָה וְאֶחָד לַהֲפֹךְ אֶת סְדוֹם וְאֶחָד לְרַפְּאוֹת אֶת אַבְרָהָם, שֶׁאֵין מַלְאָךְ אֶחָד עוֹשֶׂה שְׁתֵּי שְׁלִיחֻיּוֹת (בראשית רבה). תֵּדַע לְךָ, שֶׁכֵּן כָּל הַפָּרָשָׁה הוּא מַזְכִּירָן בִּלְשׁוֹן רַבִּים וַיֹּאכֵלוּ, וַיֹּאמְרוּ אֵלָיו, וּבַבְּשׂוֹרָה נֶאֱמַר וַיֹּאמֶר שׁוֹב אָשׁוּב אֵלֶיךָ, וּבַהֲפִיכַת סְדוֹם הוּא אוֹמֵר כִּי לֹא אוּכַל לַעֲשׂוֹת דָּבָר לְבִלְתִּי הָפְכִּי, וּרְפָאֵל שֶׁרִפֵּא אֶת אַבְרָהָם הָלַךְ מִשָּׁם לְהַצִּיל אֶת לוֹט; הוּא שֶׁנֶּאֱמַר וַיְהִי כְהוֹצִיאָם אֹתָם הַחוּצָה וַיֹּאמֶר הִמָּלֵט עַל נַפְשֶׁךָ, לָמַדְתָּ שֶׁהָאֶחָד הָיָה מַצִּיל (בראשית רבה):\nוהנה שלשה אנשים AND BEHOLD THREE MEN — one to announce to Sarah the birth of a son, one to overthrow Sodom, and one to cure Abraham, for one angel does not carry out two commissions (Genesis Rabbah 50:2). You may know that this is so because throughout this section it (Scripture) mentions them in the plural — “and they ate” (Genesis 18:8), “and they said unto him” (Genesis 18:9) — whilst in the case of the announcement it states, (Genesis 18:10) “And he said, I will certainly return unto thee”, and with regard to the overthrow of Sodom it says (Genesis 19:22) “For “I” cannot do anything” and (Genesis 19:21) “that “I” will not overthrow [the city]”. Raphael who healed Abraham went thence to rescue Lot; that explains what is stated (Genesis 19:17) “And it came to pass when they had brought them forth, that he said, Escape for thy life”, for you learn from this that only one of these acted as Deliverer\n\n[2] Genesis 22:1 (Genesis)\nוַיְהִ֗י אַחַר֙ הַדְּבָרִ֣ים הָאֵ֔לֶּה וְהָ֣אֱלֹהִ֔ים נִסָּ֖ה אֶת־אַבְרָהָ֑ם וַיֹּ֣אמֶר אֵלָ֔יו אַבְרָהָ֖ם וַיֹּ֥אמֶר הִנֵּֽנִי׃\nAnd it came to pass after these things, that God did prove Abraham, and said unto him: ‘Abraham’; and he said: ‘Here am I.’\n\n[3] Guide for the Perplexed, Part 2 42:2 (Guide for the Perplexed)\nולזה העיקר הגדול נטה אחד מן ה׳חכמים ז״ל׳ וגדול מגדוליהם והוא – ר׳ חיא הגדול, בלשון ה׳תורה׳: ״וירא אליו יי באלוני ממרא וגו׳״. כי כאשר הקדים כלל – והוא שהאלוה נראה אליו – התחיל לבאר איך היתה צורת ההראות ההוא ואמר שתחילה ראה ׳שלשה אנשים׳ ורץ ואמרו: ונאמר אליהם. ואמר זה אשר פרש זה הפרוש שמאמר אברהם ״ויאמר אדוני אם נא מצאתי חן בעיניך אל נא תעבור מעל עבדך״ – שהוא גם כן סיפור מה שאמר ב׳מראה הנבואה׳ לאחד מהם – ואמר: ״לגדול שבהם אמרו״. והבן הענין הזה עוד כי הוא סוד מן הסודות.\nThis important principle was adopted by one of our Sages, one of the most distinguished among them, R. Ḥiya the Great (Bereshit Rabba, xlviii.), in the exposition of the Scriptural passage commencing, “And the Lord appeared unto him in the plain of Mamre” (Gen. xviii.). The general statement that the Lord appeared to Abraham is followed by the description in what manner that appearance of the Lord took place; namely, Abraham saw first three men; he ran and spoke to them. R. Hiya, the author of the explanation, holds that the words of Abraham, “My Lord, if now I have found grace in thy sight, do not, I pray thee, pass from thy servant,” were spoken by him in a prophetic vision to one of the men; for he says that Abraham addressed these words to the chief of these men. Note this well, for it is one of the great mysteries [of the Law].\n\n[4] Torah Temimah on Torah, Genesis 18:2:2 (Torah Temimah on Torah)\nנצבים עליו. שלשה שהיו מהלכין בדרך, הרב באמצע, גדול בימינו וקטן בשמאלו, וכן מציגו בשלשה מלאכים שבאו לאברהם, מיכאל באמצע, גבריאל לימנו, ורפאל לשמאלו . (יומא ל\"ז א')\n\n[5] Chizkuni, Genesis 18:3:2 (Chizkuni)\n[חן בעיניך כמו לפניך]. אל נא תעבר מעל עבדך פרש״‎י לגדול שבכולן אמר וכו׳‎ ומהיכן הכיר הגדול, ראה אותן מהלכים בדרך הרב ושני תלמידיו הרב באמצע גדול מימינו וקטן משמאלו. וזה ששנינו וכן מצינו בשלשה מלאכים שבאו לאברהם מיכאל באמצע גבריאל מימינו ורפאל משמאלו. ועוד פרש״‎י אעפ״‎י שכתוב אחר וירץ לקראתם האמירה קודם לכן היתה. ואם תאמר הא אמרינן בפסחים דבחד עניינא מאי דמוקדם מוקדם ומאי דמאוחר מאוחר. אלא מאי דפרש״‎י הכא לא דיינינן ליה כדין מוקדם ומאוחר אבל כדין מקרא מסורס.\nאל נא תעבור מעל עבדך, “please do not continue without stopping by at your servant.” Avraham addressed the most important one of them. To the question how he knew which one was the most important one, the answer is that the other two appeared to walk alongside him on either side in the manner that students do when they accompany their Rabbi. We know this from the Talmud, Yuma 37. The text there reads as follows: when the three angels appeared to Avraham, Michael walked in the center and Gavriel and Rafael on either side of him. (Our sages supplied us with the order of the hierarchy of the angels. (Compare an interesting edition called malachey elyon, by Rabbi Reuven Margolit, published by Mossad Harav Kook.) Rashi adds; “even though the Torah reports Avraham as running to meet them after he had already addressed them, the Torah did not report this in the chronological sequence. He had run to meet them before, as otherwise he would have had to shout at them. You might disagree by quoting the Talmud in Pessachim 6, according to which the principle of the Torah not being bound to report in chronological sequence only applies when two or more different occurrences are discussed, and here we are dealing with a single occurrence; but according to Rashi, the system used by the Torah here, is the one known as מקרא מסורס, “a truncated verse.”\n\n[6] Yoma 37a:10 (Yoma)\nועוד תניא שלשה שהיו מהלכין בדרך הרב באמצע גדול בימינו וקטן משמאלו וכן מצינו בשלשה מלאכי השרת שבאו אצל אברהם מיכאל באמצע גבריאל בימינו ורפאל בשמאלו\n\n[7] Tractate Soferim 4:6 (Tractate Soferim)\nכל השמות האמורים באברהם קודש חוץ מאחד שהוא חול שנא׳ (שם יח) ויאמר אדני אם נא מצאתי חן בעיניך וי\"א [קודש] (שם כ) ויהי כאשר התעו אותי אלהים ר׳ חנינא אחיו של ר׳ יהושע אומר קודש שאלולי אלהים כבר התעו אותי:\nAll the names [signifying God] mentioned in connection with Abraham are sacred, except one which is secular, viz. where it is stated, And he said: My Lord, if now I have found favour in thy sight . XVIII, 3. My lord was addressed to the leader of the three angels. Others say that it is sacred. was addressed to God. In And it came to pass, when God caused me to wander XX, 13. the name is secular. R. Ḥanina the brother , I, p. 385.] of R. Joshua maintains that it is sacred [since the verse means] that, had it not been for God, they would long ago have caused me to wander . (the wicked men) caused me to wander, God of my father’s house was with me (to help me). [For various interpretations of the verse, cf. Midrash Rabbah, Genesis, LII, §11 (Sonc. ed., I, p. 457).]\n\nAnswer segments:\n(0) sources=[]: The sources give a single principle: **each angel carries only one mission.** They differ, however, on what the three missions were.\n\n**Targum Jonathan:** The three were \n(1) sources=[0]: angels in the resemblance of men… sent from the necessity of three things;--because it is not possible for a ministering angel to be sent for more than one purpose at a time\n(2) sources=[]: . In its words, \n(3) sources=[0]: לֵית אַוְשַׁר לְמַלְאָכָא דְשֵׁירוּתָא דְמִשְׁתַּלֵיחָא לְיַתִּיר מִן מִילָא חַד\n(4) sources=[]: . The missions were these: \n(5) sources=[0]: one, then, had come to make known to him that Sarah should bear a man-child; one had come to deliver Lot; and one to overthrow Sedom and Amorah.\n(6) sources=[]: \n\n**Rashi (citing Bereishit Rabbah):** The missions were \n(7) sources=[1]: one to announce to Sarah the birth of a son, one to overthrow Sodom, and one to cure Abraham, for one angel does not carry out two commissions\n(8) sources=[]:  (\n(9) sources=[1]: שֶׁאֵין מַלְאָךְ אֶחָד עוֹשֶׂה שְׁתֵּי שְׁלִיחֻיּוֹת\n(10) sources=[]: ). For Rashi, rescuing Lot was a later, separate task: \n(11) sources=[1]: Raphael who healed Abraham went thence to rescue Lot\n(12) sources=[]: . His textual proof is that \n(13) sources=[1]: throughout this section it (Scripture) mentions them in the plural — \"and they ate\"\n(14) sources=[]: , while the specific missions are given in the singular, such as \n(15) sources=[1]: \"And he said, I will certainly return unto thee\"\n(16) sources=[]: .\n\nSo the two lists differ on the third mission. Targum Jonathan has rescuing Lot, and Rashi has healing Abraham.\n\n**The angels' names:** The Gemara identifies them: \n(17) sources=[6]: מיכאל באמצע גבריאל בימינו ורפאל בשמאלו\n(18) sources=[]: . Michael was in the middle, Gavriel on his right, and Raphael on his left.\n\n**A different framing:** The Rambam cites R. Ḥiya as reading the episode as a prophetic vision. In that reading, Abraham's words \"My Lord…\" \n(19) sources=[3]: were spoken by him in a prophetic vision to one of the men\n(20) sources=[]: ."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbSwPuFyTQDEpYZoxQCP",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"partial\",\"note\":\"Shared principle is supported, but 'differ on what missions were' is fine; however Rashi also adds Lot rescue, so framing is slightly off but mostly supported.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Matches Targum quote.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Aramaic text is in Targum.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Matches Targum.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Heading/attribution only.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Matches Rashi.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Hebrew quoted from Rashi.\"},{\"i\":10,\"verdict\":\"supported\",\"note\":\"Rashi says Raphael went from healing to rescue Lot.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Matches Rashi.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Matches Rashi.\"},{\"i\":14,\"verdict\":\"supported\",\"note\":\"Rashi contrasts plural with singular for specific missions.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Rashi cites this verse.\"},{\"i\":16,\"verdict\":\"partial\",\"note\":\"Conclusion on lists differing is roughly right, but Rashi also includes Lot rescue, so it's oversimplified.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Matches Yoma 37a.\"},{\"i\":18,\"verdict\":\"supported\",\"note\":\"Translation of Yoma text.\"},{\"i\":19,\"verdict\":\"partial\",\"note\":\"Source supports R. Hiya's prophetic vision reading, but it's from Guide, and 'The Rambam' framing is fine; 'episode' broad.\"},{\"i\":20,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 5639,
+   "output_tokens": 736,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

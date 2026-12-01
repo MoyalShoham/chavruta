@@ -101,6 +101,20 @@ real: verses and a tractate named from memory ("Deut. 26:11", "Devarim 16:3", "�
 יבמות"). Main holdout went from 7 flagged to 2, lookup holdout from 3 to 0. This was tuned on what
 holdout showed, so it is reported as the detector's errors removed, not as a blind result.
 
+**Changed in the third round, on the new dev answers (before their holdout run):** 2 of the 44 dev
+lookup answers were flagged, and both were the detector misreading:
+- **"מונה דברים שֶׁאָדָם אוֹכֵל"** ("lists things that a person eats") was read as Deuteronomy 300:
+  the vowel point after ש looked like the end of a word. A numeral now also ends only where its
+  word does, vowel points and cantillation included.
+- **A daf with its amud written out.** A sent Maharal cites "(שבת נ"ד, ב')", and the answer named
+  Shabbat 54b. "נ"ד, ב'", "נד ע"ב" and a commentator's parenthetical "(ברכות כח א)" are now places.
+
+Reading those forms raised two new flags on recorded holdout answers, both false: Rashi, sent, points
+to "(ברכות כח א)", which the answer reports; and "the difficulty from Bava Kamma 17a", with the sent
+Tosafot on that daf named in the next sentence. A sent commentator is now looked for a short way
+after the place as well as before it. Re-run over every recorded answer, the committed flags are
+unchanged (main dev 1, main holdout 2, lookup holdout 0), and the new dev answers go from 2 to 0.
+
 ## 4. Only openly licensed texts, decided per version from the API
 
 **Chosen:**
@@ -435,3 +449,116 @@ dark, phone and English, before and after. That run found a real bug: in current
 clean-up, and the page went blank right after signing in. The effect is a block now, and a test
 fails with the old code ("destroy is not a function").
 
+## 17. When the library holds only the verse: follow its links
+
+A learner asked "why was only Esau's head buried in the Cave of Machpelah?" The library holds
+Genesis 50:13 and scored it well, so nothing was looked up, and the honest answer was the verse
+and "the sources do not say". The answer is in Targum Jonathan on that verse and in Pirkei
+DeRabbi Eliezer 39. The library holds the Torah without its commentaries or midrash, so every
+question about how the tradition reads a Torah story hits the same wall.
+
+**Measured first.** 40 new questions of this kind (`aggadah` in `eval/lookup-questions.jsonl`, 20
+dev and 20 holdout), each with gold places outside the library and checked against Sefaria's openly
+licensed Hebrew. Run through the engine as it was, up to the answering model, the gold passage
+reached the model in 9 of the 20 dev questions. Of the 11 misses:
+- 6 had a strong library verse (0.34 to 0.95), so no lookup ran;
+- 2 were looked up, and the planner's phrases did not find the passage;
+- 3 were the classifier's labels, which stop a lookup (below).
+
+**Chosen:**
+- **The planner also says whether the question asks how the tradition reads a text** (`tradition`
+  in its JSON): why something happened, what more is told about it, how a word is read. It says
+  false for "where is the verse" and for law.
+- **Then the verse's links on Sefaria are followed** (`choose_links`), when the library is weak, or
+  when it is strong and a Torah verse is among its three best sources. On a Talmud passage, the
+  library has Rashi and Tosafot already and is left alone. The verses are the ones the planner
+  names that the library holds, then the library's best verses, at most 3. The links are taken in
+  this order: Rashi on that book, the Babylonian Talmud and Targum Jonathan, the classical midrash
+  and the Mishnah, then the Jerusalem Talmud, Ramban and Onkelos, at most 8 in all and one per
+  section. Anthologies that repeat the sources (Yalkut Shimoni, Ein Yaakov), late compilations,
+  modern study guides and Saadia's Arabic translation are not followed.
+- **A linked line comes with two lines on each side,** in one request for its section. Sefaria
+  links Genesis 50:13 to Sotah 13a:12, the line that quotes the verse; Esau's head falls in 13a:10.
+- **Everything else is the lookup as before** (§15): open licenses only, the same ranking and
+  threshold, a "From Sefaria" badge, bounded and safe to fail. The links come from the same host.
+
+**Dev, with the change** (the same 20 questions, then the whole dev run with answers and the judge):
+- The gold passage reached the model in **17 of 20** (from 9), and 17 of the 19 answers cite it.
+  The 3 misses are the 3 classifier labels below.
+- The earlier dev questions held: 20 of 22 gold passages sent, as before. One was lost and one
+  gained, both because the planner, with its new instruction, planned them differently.
+- Judge: 93% of claims fully supported, over 42 answers (92% in the first round).
+- On the library's own 95 dev questions (`eval_lookup library`), the links were followed for none.
+  The 5 that get a fetched source got one before too, for a weak library source or a place named
+  outside it. Of the other 60 the library answered, 59 send a byte-identical request; the 60th
+  re-ranks a library place the planner named, as before. One gold source is lost (q037: the
+  planner's phrases changed) and two questions the library had declined are answered with theirs.
+- Dev cost $3.17 at list price: 41 answers, 41 judge calls and 145 small-model calls.
+
+**Changed after measuring on dev:**
+- **The same window around search hits was tried and dropped.** It changed nothing on the 44 dev
+  lookup questions (37 gold passages sent either way). On the library's own dev questions it
+  pushed one gold source out of the top 8 (q084: a neighbouring Turei Zahav line displaced
+  Berakhot 51b). Search hits are fetched as before.
+
+**Holdout, run once after all of the above** (41 questions: the 21 of §15, run again because the
+planner's instruction changed, and the 20 new story questions):
+- **Story questions: the gold passage reached the model in 13 of 20.** The engine as it was before
+  this round, run afterwards on the same 20 and stopped before the answering model, sent it in 8.
+  13 of the 19 answers cite it. 8 questions were gained and 3 lost.
+- **The 7 misses:**
+  - the classifier called Sarah's death after the binding of Isaac "mourning", so nothing was
+    looked up (l065, as the three on dev);
+  - the library scored 0.35 with Rashi on Berakhot for "what was created at twilight on the eve of
+    the Sabbath", so nothing was looked up (l079): a strong library source stops the lookup (§15);
+  - the planner named Genesis 39:9 for Joseph and Potiphar's wife; the gold is Rashi on 39:11 and
+    Sotah 36b, which the links of the verses it followed did not reach (l066);
+  - the links of Numbers 25:7 did not reach Sanhedrin 82b, on Pinchas's miracles, within the 8
+    (l073; the old engine missed it too);
+  - **lost:** the planner, told to give the verse, named Exodus 32:19 instead of Shabbat 87a, which
+    it had named before, and the Talmud passage was not among that verse's 8 links (l068);
+  - **lost:** the planner's phrases changed and found nothing, where the old ones had found Taanit
+    9a (l067);
+  - **lost, a bug:** below (l074).
+- The 19 with a named place, a passage or a topic: 19 of 19 sent and cited, as in the first run.
+- Judge: 89% of claims fully supported, over 39 answers (90% over 20 in the first run).
+- 3 of 39 answers were flagged for naming a source that was not sent. I read them; the detector
+  was not changed after holdout this time:
+  - "the Ramban", for the sent Sha'ar HaGemul of the Ramban (l024), and "שפתי חכמים (על דברים
+    לד:יב)", the sent Siftei Chakhamim written in Hebrew (l068): both the detector's errors;
+  - Sanhedrin 82b (l073), which a sent Rashi cites. The answer says that daf is not among its
+    sources and does not quote it.
+- On the library's 129 holdout questions, the links were followed for one (q015, Moses' prayer for
+  Miriam, Numbers 12:13; its gold is still sent). 82 of the 94 the library answered send a
+  byte-identical request. q073, declined before, is now answered from a search hit, without its
+  gold either way. The rest is as in §15.
+- **Slower.** Fetching on the story questions takes a median 10.0 s, at most 18.2 s; on the other
+  21 a median 4.0 s (3.8 s in the first run). Requests to Sefaria per question: a median of 14
+  (11 in the first run).
+- Holdout cost $2.91 at list price; the whole round $6.08.
+
+**Found on holdout and fixed afterwards, so not a blind result:** l074 asks how On son of Peleth was
+saved from Korach's rebellion. A link of Numbers 16:1 is a line in Sanhedrin 109b, fetched with two
+lines on each side and recorded as "Sanhedrin 109b". The search then found the answer, 109b:16, and
+skipped it as "already fetched". The windows of this round broke that rule: a fetched section used
+to be the whole daf. A hit is now skipped only when its own line was fetched (`Found.covers`).
+Re-run up to the sources sent, from the recordings (no model call, two new Sefaria requests):
+- dev: all 44 lookup questions send the sources recorded, so nothing measured on dev moves;
+- holdout: 3 of 41 change. l074 now sends Sanhedrin 109b:16, so the story questions reach 14 of 20
+  at the level of sources sent. l073 sends another line of Sanhedrin 82a, still without its gold,
+  and l077 orders two library verses the other way;
+- the library checks of both splits are unchanged.
+
+The recorded holdout answers are those of the run, before the fix. These 3 no longer match the
+code, and they were not answered again.
+
+**Not changed, and why:**
+- **The classifier's labels.** It called the Esau question "borderline" (Jewish, but not about the
+  texts), and two stories with a death in them sensitive ("mourning"): the Tower of Babel ("נפל
+  אדם ומת") and Moses' burial place. Both labels stop the lookup by design: a sensitive question is
+  not answered from texts no one measured (§15). Loosening that for impersonal text study is a
+  safety decision, and it would change every recorded classification of the main evaluation. It is
+  left as it is, and these 3 questions are counted as misses.
+- **Ingesting Rashi on the Torah and the midrash into the library.** That is the measured path in
+  the long run (§15). It would also change the library's retrieval for every question and void
+  every recorded answer. The links reach the same texts per question.

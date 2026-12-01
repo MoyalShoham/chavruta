@@ -1,6 +1,6 @@
 {
  "split": "dev",
- "n": 24,
+ "n": 44,
  "integrity_problems": [],
  "by_type": {
   "named": {
@@ -9,7 +9,7 @@
    "gold_fetched": 15,
    "gold_sent": 15,
    "answers_citing_gold": [
-    14,
+    15,
     15
    ]
   },
@@ -25,12 +25,22 @@
   },
   "topic": {
    "n": 4,
-   "answered": 3,
-   "gold_fetched": 3,
+   "answered": 4,
+   "gold_fetched": 2,
    "gold_sent": 2,
    "answers_citing_gold": [
     2,
-    3
+    4
+   ]
+  },
+  "aggadah": {
+   "n": 20,
+   "answered": 19,
+   "gold_fetched": 17,
+   "gold_sent": 17,
+   "answers_citing_gold": [
+    17,
+    19
    ]
   },
   "missing": {
@@ -39,31 +49,32 @@
   }
  },
  "findable": {
-  "n": 22,
-  "answered": 21,
-  "gold_fetched": 21,
-  "gold_sent": 20
+  "n": 42,
+  "answered": 41,
+  "gold_fetched": 37,
+  "gold_sent": 37
  },
  "missing_declined": [
   1,
   2
  ],
  "grounding": {
-  "answered": 22,
-  "with_citations": 0.9545454545454546,
-  "cited_share_of_text": 0.4718627523478518,
-  "cites_a_gold_source": 0.9047619047619048,
-  "names_an_unretrieved_source": 0.045454545454545456,
+  "answered": 42,
+  "with_citations": 0.9761904761904762,
+  "cited_share_of_text": 0.4815924899621105,
+  "cites_a_gold_source": 0.9024390243902439,
+  "names_an_unretrieved_source": 0.0,
   "machloket_names_every_side": null,
   "machloket_n": 0,
   "judge": {
-   "answers": 22,
+   "answers": 42,
    "segments": {
-    "partial": 20,
-    "supported": 244,
-    "no_claim": 90
+    "partial": 38,
+    "supported": 488,
+    "no_claim": 188,
+    "unsupported": 1
    },
-   "supported_share_of_claims": 0.9242424242424242
+   "supported_share_of_claims": 0.9259962049335864
   }
  },
  "licenses_sent": [
@@ -79,7 +90,7 @@
   "max": null
  },
  "plan_seconds": {
-  "median": 0.02,
+  "median": 0.01,
   "max": 0.03
  },
  "library_check": {
@@ -90,10 +101,9 @@
    "q017",
    "q037",
    "q070",
-   "q079",
    "n003"
   ],
-  "unchanged": 59,
+  "unchanged": 60,
   "unchanged_with_identical_request": 59,
   "not_in_library": 5,
   "not_in_library_answered_now": [
@@ -110,7 +120,9 @@
    "n004",
    "n005"
   ],
-  "gold_lost": [],
+  "gold_lost": [
+   "q037"
+  ],
   "gold_gained": [
    "q083",
    "q084"

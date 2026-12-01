@@ -1,0 +1,93 @@
+{
+ "key": "244ad8b2382f93ca40d218302f540016",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: Where does the Talmud tell of Hillel teaching a convert the whole Torah while standing on one foot?\n\nSources:\n[0] Mekor Mayim Chayim on Baal Shem Tov, Bereshit 60:2 (Mekor Mayim Chayim on Baal Shem Tov)\nובס' ליקוטים יקרים די\"ז ע\"א וז\"ל, בגמרא (שבת רל\"א ע\"א) מעשה בגר אחד שבא לפני שמאי ואמר לו גיירני על מנת שתלמדיני כל התורה כולה כשאני עומד על רגל אחד, דחפו באמת הבנין שבידו וכ', וי\"ל על פי מה שאמרו דז\"ל (פסחים דפ\"ז ע\"ב) לא הגלה הקב\"ה את ישראל אלא להוסיף עליהם גרים, כי הצדיק רוצה להיות במדרגה שלו תמיד, כי הוא רוצה להיות תמיד לפני אדוניו לשרתו, אך מפני מה הוא נופל לפעמים ממדרגתו, כדי לברר ניצוצות שנפלו בקליפות, כמשל המלך ששלח את בנו להביא לו אוצר שנאבד לו, וציוה להביא לו ממדינה אחרת, אם כן מוכרח הבן להחליף מלבושיו בכדי שלא יכירוהו, וכן עשה, והביא את האוצר, ואז הוא עובד יותר למלך בזה, מקודם, במה שהיה עומד לפני המלך, והם נקראים גרים כידוע [עיין לקמן פ' לך אות ו' ושם בהגה], וזהו הפירוש שאמד הגר שילמוד את כל התורה על דגל אחד, על מדרגה ועמידה אחת, ודחפו באמת הבנין, הוא זיי\"ן ימי הבנין כי הכל אחד יש ערב ובוקר טוב ורע [עיין לעיל בפרשתינו אות ל\"ו] אם כן צדיך הצדיק לירד ממדרגתו לפעמים בכדי לברר ניצוצות אלו שנפלו בקליפות, והלל אמר לו מה דעלך סני לחברך לא תעביד, פי' אילו לא נפל הצדיק ממדרגה שלו לא היה לך עליה, ואם כן מה דעלך סני לחברך נמי לא תעביד, עכ\"ל.\n\n[1] Shabbat 31a:6 (Shabbat)\nשוב מעשה בנכרי אחד שבא לפני שמאי א\"ל גיירני ע\"מ שתלמדני כל התורה כולה כשאני עומד על רגל אחת דחפו באמת הבנין שבידו בא לפני הלל גייריה אמר לו דעלך סני לחברך לא תעביד זו היא כל התורה כולה ואידך פירושה הוא זיל גמור.\nAnother time a non-Jew came before Shammai and said, \"I will convert if you can teach me the entire Torah while I stand on one foot.\" Shammai pushed the non-Jews aside with the ruler that was in his hand. The non-Jew came before Hillel and Hillel converted him saying, \"What is hateful to you, do not do to your neighbor, that is the entire Torah, the rest is just commentary, now go and study.\"\n\n[2] Shabbat 31a:8 (Shabbat)\nא\"ל כלום מעמידין מלך אלא מי שיודע טכסיסי מלכות לך למוד טכסיסי מלכות הלך וקרא כיון שהגיע (במדבר א, נא) והזר הקרב יומת אמר ליה מקרא זה על מי נאמר א\"ל אפי' על דוד מלך ישראל נשא אותו גר קל וחומר בעצמו ומה ישראל שנקראו בנים למקום ומתוך אהבה שאהבם קרא להם (שמות ד, כב) בני בכורי ישראל כתיב עליהם והזר הקרב יומת גר הקל שבא במקלו ובתרמילו על אחת כמה וכמה\nHillel said to him, \"We cannot anoint someone unless they learn the ceremonies of kingship, go and learn the ceremonies of kingship.\" The new convert went and learned the ceremonies of kingship. When he arrived at the verse, \"and the common man that draweth nigh shall be put to death\" (Numbers 1:51), he asked, \"Who is this verse speaking about?\" Hillel answered him, \"It's even relevant to David, King of Israel.\" The new convert made himself a \"kal v'chomer\": Israel are called Children of God, and out of God's love for them, they are called the first born children of God. If even in regards to them it is said, \"and the common man that draweth nigh shall be put to death...\" how much more so for me who comes to the Jewish people with his staff and bag.\n\n[3] Shabbat 31a:5 (Shabbat)\nת\"ר מעשה בנכרי אחד שבא לפני שמאי אמר לו כמה תורות יש לכם אמר לו שתים תורה שבכתב ותורה שבעל פה א\"ל שבכתב אני מאמינך ושבעל פה איני מאמינך גיירני ע\"מ שתלמדני תורה שבכתב גער בו והוציאו בנזיפה בא לפני הלל גייריה יומא קמא א\"ל א\"ב ג\"ד למחר אפיך ליה א\"ל והא אתמול לא אמרת לי הכי א\"ל לאו עלי דידי קא סמכת דעל פה נמי סמוך עלי:\nIt was taught in a baraita that a non-Jew came before Shammai and asked him, \"How many Torahs do you have?\" Shammai responded, \"Two, the Written Torah and the Oral Torah.\" The non-Jew said, \"I believe in the Written Torah, but not in the Oral Torah. Convert me and teach me only the Written Torah.\" Shammai berated the non-Jew and chased him out The non-Jew came before Hillel and Hillel converted him. One day Hillel taught him the alef-bet, and the next day he switched the names of the letters. He said to Hillel, \"Didn't you teach me the opposite yesterday?\" Hillel responded, \"Just as you trust me in the instruction of letters, so to you must trust me in the instruction of the oral Torah.\"\n\n[4] Siftei Kohen on Torah, Deuteronomy 33:3:3 (Siftei Kohen on Torah)\nעוד תורה נוה לנו משה כמנין תור\"ה שמענו מפי משה, וזהו פירוש זכרו תורת משה עבדי, יאמר מצות ששמעתם מפי משה אותם זכרו ואמר זכרו כמו שצוה על יציאת מצרים שנאמר זכרו את היום הזה אשר יצאתם ממצרים. והכונה לומר שהמצות שציונו משה שרובם הם בין אדם לחבירו ולא צוה על דברים ששמעו מפי הגבורה, שהוא ענין ע\"ז, אמר הקב\"ה יהיה שלום ביניהם ואני מוותר להם כבודי, וכן הנביא אמר חבור עצבים אפרים הנח לו, וכן תמצא בדור המבול שהיה ביניהם ע\"ז, שנאמר כי השחית ואין השחתה אלא ע\"ז שנאמר פן תשחיתון וגו', ולא נחתם גזר דינה אלא על הגזל, שהקב\"ה חס על ממון ישראל יותר משל הקדש, שבקדש נאמר ואיש כי יאכל קדש וחמישתו יוסיף עליו, ובישראל נאמר קדש ישראל לה' כל אוכליו יאשמו רעה תבא אליהם, וכן ארז\"ל בשלשה מקומות מצינו שחסה תורה על ממון ישראל עוד זכרו תורת משה הוא לומר שיזכרו ויראו משנה תורה שאמר משה מפי עצמו ואמר בלשון יחיד לומר שיהיו כולם כאחד, כמו שארז\"ל על ההוא דאתא לקמיה דהלל ואמר למדני כל התורה על רגל אחת אמר ליה מאן דעלך סנא לחברך לא תעביד שנאמר ואהבת לרעך כמוך, ומצות אלהיות כמו ע\"ז ושלא לעבוד זולתו ושהוא משגיח איך הם כלולים בכלל ואהבת לרעך כמוך, אלא כשידע שהוא וחבירו כולם חשובים כאחד וההיזק שנעשה לחבירו כאלו עשאו בעצמו, יאמין שכולם נתנו מרועה אחד, וכולם נאצלו ממקום אחד, כמו הגוף שיש בו רמ\"ח איברים והם מחוברים בגוף אחד, וכשיהיה כאב באחד מהם יכאב כל הגוף, כן הוא בנפשות של ישראל, וכבר רמזו ז\"ל עד שיכלו הנפשות שבגוף הוא לרמוז לזה שהם כולם נאצלים ממקום אחד, ובזה יאמין אחדותו ב\"ה והשגחתו, הואיל והוא האצילם והוא בראם ודאי הוא משגיח עליהם. ובספרי דורש זה הפסוק של ויהי בישורן על הקב\"ה ע\"ש:\n\n[5] Berakhot 11a:15 (Berakhot)\nת\"ר בה\"א עומדין וקורין יושבין וקורין ומטין וקורין הולכין בדרך וקורין עושין במלאכתן וקורין ומעשה ברבי ישמעאל ור' אלעזר בן עזריה שהיו מסובין במקום אחד והיה ר' ישמעאל מוטה ור' אלעזר בן עזריה זקוף כיון שהגיע זמן קריאת שמע הטה רבי אלעזר וזקף ר' ישמעאל אמר לו רבי אלעזר בן עזריה לר' ישמעאל ישמעאל אחי אמשול לך משל למה הדבר דומה משל לאחד שאומרים לו זקנך מגודל אמר להם יהיה כנגד המשחיתים אף כך אתה כל זמן שאני זקוף אתה מוטה עכשיו כשאני הטתי אתה זקפת\nThe Rabbis have taught : Bet Hillel say : When standing they may read [the Shema'], when sitting they may read, when reclining they may read, when walking by the way they may read, when doing work they may read. It once happened that R. Ishmael and R. Eleazar b. 'Azariah were dining in a certain place, the former reclining and the latter sitting upright. When the time for reading the Shema' arrived, R. Eleazar reclined and R. Ishmael sat up. R. Eleazar b. 'Azariah said to R. Ishmael, \"[Ishmael] My brother, I will narrate a parable for thee. To what is this like? To one who is told 'Thy beard is well grown' and he answers, 'Then it shall be taken in hand by the barbers. ' So art thou ; all the time that I was sitting up thou wert reclining, but now that I have reclined thou hast sat up !\"\n\n[6] Rashi on Shabbat 31a:5:1 (Rashi on Shabbat)\nהוציאו בנזיפה - דתניא הבא לקבל דברי חברות חוץ מדבר אחד וכן גר הבא להתגייר וקבל עליו דברי תורה חוץ מדבר אחד אין מקבלין אותו במסכת בכורות (דף ל:):\nHe cast him out with reprimand: As we learned in a baraita, \"One who comes to accept the matters of scholarly association except for one matter; and likewise, a [gentile] who comes to convert and takes upon himself the words of the Torah except for one matter - we do not accept him.\" This is in Tractate Bekhorot 30b:4.\n\n[7] Rashi on Shabbat 31a:6:2 (Rashi on Shabbat)\nדעלך סני לחברך לא תעביד - ריעך וריע אביך אל תעזוב (משלי כז) זה הקב\"ה אל תעבור על דבריו שהרי עליך שנאוי שיעבור חבירך על דבריך ל\"א חבירך ממש כגון גזלה גנבה ניאוף ורוב המצות:\nThat which is hateful to you, do not do to your fellow: \"Do not forsake your friend or your father's friend\" (Proverbs 27:10) - this [refers to] the Holy One, blessed be He. Do not violate His words, for it is hateful unto you when a friend violates your words. Another [explanation]: Your fellow, literally - such as [with] robbery, theft, kidnapping, adultery, and most of the commandments.\n\nAnswer segments:\n(0) sources=[]: The story is in the Babylonian Talmud, **Shabbat 31a**. It is part of a series of stories about non-Jews who came to Shammai and Hillel seeking conversion.\n\n**The text:** \n(1) sources=[1]: שוב מעשה בנכרי אחד שבא לפני שמאי א\"ל גיירני ע\"מ שתלמדני כל התורה כולה כשאני עומד על רגל אחת דחפו באמת הבנין שבידו\n(2) sources=[]: . In translation: \n(3) sources=[1]: \"Shammai pushed the non-Jews aside with the ruler that was in his hand. The non-Jew came before Hillel and Hillel converted him saying, 'What is hateful to you, do not do to your neighbor, that is the entire Torah, the rest is just commentary, now go and study.'\"\n(4) sources=[]:  Hillel's words in the original Aramaic are \"דעלך סני לחברך לא תעביד... ואידך פירושה הוא זיל גמור.\"\n\n**Neighboring stories on the same page:**\n- One convert would accept only the Written Torah. \n(5) sources=[3]: Hillel taught him the alef-bet, and the next day he switched the names of the letters\n(6) sources=[]: , to show him that he must also rely on the Oral Torah.\n- Another convert learned the verse about the outsider who approaches, \n(7) sources=[2]: \"and the common man that draweth nigh shall be put to death\" (Numbers 1:51)\n(8) sources=[]: .\n\n**How commentators read \"your fellow\" (חברך):**\n- **Rashi** gives two readings. In the first, it refers to God, based on Proverbs 27:10: \n(9) sources=[7]: Do not violate His words, for it is hateful unto you when a friend violates your words.\n(10) sources=[]:  In the second, it means \n(11) sources=[7]: your fellow, literally - such as [with] robbery, theft, kidnapping, adultery, and most of the commandments.\n(12) sources=[]: \n- **Siftei Kohen** ties Hillel's saying to the verse \n(13) sources=[4]: ואהבת לרעך כמוך\n(14) sources=[]: .\n- **Mekor Mayim Chayim**, citing Likkutim Yekarim, reads the story in a Hasidic way. It interprets \"one foot\" as \n(15) sources=[0]: על מדרגה ועמידה אחת\n(16) sources=[]: , \"on one level and one standing.\""
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbSoJxsfzTDVnJSZRvxT",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Shabbat 31a is shown; the series of conversion stories involving Shammai and Hillel is supported by sources 1-3.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Matches the Hebrew of Shabbat 31a:6.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Transitional phrase.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Accurate quote of the translation in source 1.\"},{\"i\":4,\"verdict\":\"supported\",\"note\":\"The quoted Hebrew phrases appear in source 1.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Source 3 says Hillel taught the alef-bet and then switched the letter names.\"},{\"i\":6,\"verdict\":\"supported\",\"note\":\"Source 3 gives this purpose: trusting Hillel on letters implies trusting him on the oral Torah.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Source 2 quotes Numbers 1:51 in the convert's story.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Matches Rashi's first reading in source 7.\"},{\"i\":10,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Matches Rashi's second reading in source 7.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Source 4 ties Hillel's saying to ואהבת לרעך כמוך.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Source 0 has this phrase; it cites Likkutim Yekarim.\"},{\"i\":16,\"verdict\":\"supported\",\"note\":\"Accurate translation of the phrase in source 0.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 5929,
+   "output_tokens": 659,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

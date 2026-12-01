@@ -1,0 +1,93 @@
+{
+ "key": "2ee3805b34de71494346b42e220af029",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: מה למדו חז\"ל מכך שתמר לא אמרה ליהודה במפורש שהוא האב?\n\nSources:\n[0] Bereshit Rabbah 85:11 (Bereshit Rabbah)\nהיא מוצאת וגו' - אמר רבי יודן: מכאן, שנאבדו והמציא הקדוש ברוך הוא אחרים תחתיהן, היך מה דאת אמר: (שם ה): או מצא אבדה וגו'. אמר רבי הונא: הוא מוצאת, היא והוא צריכין לצאת. והיא שלחה אל חמיה לאמר וגו', בקש לכפור. אמרה ליה: הכר נא את בוראך, שלך ושל בוראך הן, הכר נא למי החותמת. אמר רבי יוחנן: אמר לו הקב\"ה ליהודה: אתה אמרת לאביך, הכר נא! חייך! שתמר אומרת לך: הכר נא!\n“She was taken out, and she sent to her father-in-law, saying: By the man to whom these belong I am with child. She said: Identify, please, whose signet, and belt, and staff these are” (Genesis 38:25). “She was taken out [ mutzet ]…” – Rabbi Yudan said: [It may be derived] from here that [Judah’s items] were lost, and the Holy One blessed be He provided [ himtzi ] her with others in their place, just as it says: “Or found [ matza ] a lost item…” (Leviticus 5:22). Rav Huna said: “She was taken out” – he and she should be taken out. “She sent to her father-in-law, saying…[identify, please [ haker na ]…]” – he sought to deny it. She said to him: ‘Acknowledge now [ haker na ] your Creator; they belong to you and your Creator.’ “Identify, please, whose signet” – Rabbi Yoḥanan said: The Holy One blessed be He said to Judah: ‘You said to your father: “Identify, please” (Genesis 37:32); as you live, Tamar will say to you: “Identify, please.”’\n\n[1] Rashi on Genesis 38:25:2 (Rashi on Genesis)\nוהיא שלחה אל חמיה. לֹא רָצְתָה לְהַלְבִּין פָּנָיו וְלוֹמַר מִמְּךָ אֲנִי מְעֻבֶּרֶת, אֶלָּא לְאִישׁ אֲשֶׁר אֵלֶּה לּוֹ, אָמְרָה אִם יוֹדֶה יוֹדֶה מֵעַצְמוֹ, וְאִם לָאו, יִשְׂרְפוּנִי, וְאַל אַלְבִּין פָּנָיו. מִכָּאן אָמְרוּ נוֹחַ לוֹ לָאָדָם שֶׁיַּפִּילוּהוּ לְכִבְשַׁן הָאֵשׁ וְאַל יַלְבִּין פְּנֵי חֲבֵרוֹ בָּרַבִּים:\nוהיא שלחה אל חמיה SHE SENT TO HER FATHER-IN-LAW — she did not wish to put him to shame in public by saying “It is by thee that I am with child”, but she said only “By the man whose these are”. She thought: “if he is to acknowledge it, let him acknowledge it voluntarily, and if not, let them burn me and let me not put him to shame in public”. From this passage our Rabbis derived the teaching: Far better that a man should let himself be cast into a fiery furnace (even as Tamar was ready to be burnt to death) and let him not publicly put his fellow to shame (Sotah 10b).\n\n[2] Sefer HaYashar (midrash), Book of Genesis, Vayigash 3 (Sefer HaYashar (midrash))\nויען יוסף ויאמר, ולמה עזבתם את אחיכם ותמכרו אותו בעשרים כסף עד היום הזה, ולמה לא תעשו כן גם לאחיכם זה. ויאמר יהודה, ה׳ עד ביני ובינך כי לא חפצנו במלחמתך, עתה תנה את אחינו והלכנו מאיתך בלא מלחמה. ויען יוסף ויאמר, האסף תאספו את כל מלכי הארץ לא יוכלו להם לקחת את אחיכם מידי. ויאמר יהודה, מה נאמר לאבינו בראותו כי אין אחינו בא איתנו ודאג עליו. ויען יוסף ויאמר, זה הדבר אשר תדברו אל אביכם לאמור, הלך החבל אחר הדלי. ויאמר יהודה, הלא מלך אתה ולמה תדבר כדברים האלה משפט שקר, אוי למלך אשר יהיה כמוך. ויען יוסף ויאמר, אין משפט שקר בדבר אשר דיברתם בעבור אחיכם יוסף. כי מכרתם אותו כולכם למדינים בעשרים כסף ותכחשו כולכם אל אביכם ותאמרו לו חיה רעה אכלתהו, טרוף טורף יוסף. ויאמר יהודה, המה אש שכם נבערה בלבי עתה אשרוף אתכם ואת כל ארצכם באש. ויען יוסף ויאמר, הלא אש תמר כלתך אשר הרגה את בניך מכבה את אש שכם. ויאמר יהודה, חי ה׳ כי אם הסירותי מבשרי שיער אחד עד מילאתי בדמה את כל מצרים. ויען יוסף ויאמר, כן משפטכם לעשות כאשר עשיתם לאחיכם אשר מכרתם. ותטבלו את כתונתו בדם ותביאו אותה אל אביכם בעבור יאמר חיה רעה אכלתהו והנה דמו בכתונתו.\nAnd Joseph answered and said: And wherefore have you forsaken your brother and you have ‎sold him for twenty pieces of silver even unto this day, and why don’t you do likewise to this ‎your brother? And Judah said: The Lord did witness between me and thee that we have not ‎desired this fight, and now give us our brother that we go away from thee without trouble. ‎And Joseph answered and said: If all the kings of the land were to gather together, they could ‎not deliver your brother from my hand. And Judah said: What shall we say unto our father ‎when he seeth us and behold our brother is not with us, and his soul will grieve over him? And ‎Joseph answered and said: This is what you have to tell unto your father: The rope has ‎followed the bucket. And Judah said: And art thou a king who speaketh such things and give us ‎the wrong judgment? Woe unto the king that is thy like. And Joseph answered and said: There ‎is no wrong judgment in the words I have spoken concerning your brother Joseph, for verily, ‎you all have sold him unto the Midianites for twenty pieces of silver, and you have denied it to ‎your father saying an evil beast hath devoured him, Joseph hath been torn into pieces. And ‎Judah said: Behold the fire of Shechem is burning within my heart. I will burn all thy land with ‎fire. And Joseph answered: Verily, Tamar, thy sister-in-law who killed thy sons, she hath put ‎out the fire of Shechem. And Judah said: If I pluck out one hair from my body, all Egypt will be ‎killed with my blood. And Joseph answered unto him: Verily, such is your manner of doing, the ‎same that you did unto your brother when you sold him, and you dipped his coat into blood ‎and you brought it unto your father, that he should think an evil beast has devoured him, and ‎this is his blood.‎\n\n[3] Targum Jonathan on Genesis 38:25 (Targum Jonathan on Genesis)\nתָּמָר מִתְאַפְקָא לְאִיתּוֹקְדָא וּבְעַת תְּלַת מַשְׁכּוֹנְיָא וְלָא אַשְׁכַּחְתְּנוּן תָּלַת עֵינָהָא לִשְׁמֵי מְרוֹמָא וְכֵן אָמְרַת בְּבָעוּ בְּרַחֲמִין מִן קֳדָמָךְ יְיָ עֲנֵי יָתִי בַּהֲדָא שַׁעְתָּא אַנַנְקִי וְאַנְהָר עַיְינִי וְאַשְׁכַּח תְּלַת סַהֲדֵי וַאֲנָא מְקַיְימָא לָךְ מִן חַרְצְיַי תְּלָתָא קַדִישַׁיָיא דְמִקַדְשִׁין שְׁמָךְ וְנַחְתִין לְאַתּוּן נוּרָא בְּבִקְעַת דוּרָא בֵּיהּ שַׁעְתָּא רָמַז קוּדְשָׁא בְּרִיךְ הוּא לְמִיכָאֵל וְאַנְהַר עַיְינָהּ וְאַשְׁכַּחְתּוּן וּנְסִיבַת יַתְהוֹן וְטַלְקַת יַתְהוֹן קָמֵי רִיגְלֵי דַיָינַיָא וַאֲמַרַת גַבְרָא דְאִלֵין מַשְׁכּוֹנְיָא דִידֵיהּ מִינֵיהּ אֲנָא מְעַבְּרָא וְאַף עַל גַב דַאֲנָא יָקְדָא לֵית אֲנָא מְפַרְסְמָא לֵיהּ בְּרָם מָרֵי עַלְמָא יִתֵּן בִּלְבָבֵיהּ דְיַכִּיר יַתְהוֹם וִישֵׁיזִיב יָתִי מִן דִינָא רַבָּא הָדֵין וְכֵיוַן דְחָמָא יַתְהוֹם יְהוּדָה אַכֵּר יַתְהוֹם בְּכֵן אָמַר בְּלִבֵּיהּ טַב לִי בָּהִית בְּעַלְמָא הָדֵין דְהוּא עָלַם עֲבִיר וְלָא נַבְהִית בְּאַנְפֵּי אַבְהָתִי צַדִיקַיָא בְּעַלְמָא דְאָתֵי טַב לִי יַקִיד בְּעַלְמָא הָדֵין בְּאֵישָׁא טַפְיָא וְלָא נֵיקַד בְּעַלְמָא דְאָתֵי בְּאֵישָׁא אָכְלָא אֵשָׁא דְמֵיכְלָא קָבֵיל מֵיכְלָא הוּא לְפוּם דְאַמָרִית לְיַעֲקב אַבָּא אַכַּר כְּדוֹן פַּרְגוֹדָא דִבְרָךְ לְפוּם כֵּן צְרָכִית לְמִשְׁמַע בְּבֵי דִינָא לְמַן אִינוּן סִיטוּמְתָּא וְחוֹטְיָא וְחוֹטְרַיָא הָאִלֵין\nTamar was brought forth to be burned, and she searched for the three pledges, but found them not. Uplifiting her eyes to the heavens above, she thus said, Mercy I implore from Thee, O Lord: answer Thou me in this hour of need, and enlighten mine eyes to find the three witnesses; and I will dedicate unto Thee from my loins three saints who shall sanctify Thy name, and descend to the furnace of fire in the plain of Dura. In that hour the Holy One, blessed be He, signed to Michael, who enlightened her eyes, that she found (the witnesses) and took and cast them before the, feet of the judges, and said, The man to whom these pledges belong is he by whom I am with child. Yet though I may be burned I do not make him manifest: nevertheless the Lord of the world will cause him in his heart to acknowledged them, and will deliver me from this great judgment. Now when Jehuda saw them, he recognised them, and said in his heart, It is better for me to be ashamed in this world that passeth away, than be ashamed in the faces of my righteous fathers in the world to come. It is better that I burn in this world by a fire that is extinguished, than burn in the world to come with fire devouring fire. For measure is set against measure. This is according to that which I said to Jakob my father, Know now the robe of thy son; so am I now constrained to hear at the place of judgment, Whose are this seal and mantle and staff ?\n\n[4] Ketubot 67b:14 (Ketubot)\nומאי כולי האי דאמר מר זוטרא בר טוביה אמר רב ואמרי לה אמר רב הונא בר ביזנא אמר ר\"ש חסידא ואמרי לה א\"ר יוחנן משום רבי שמעון בן יוחי נוח לו לאדם שימסור עצמו לתוך כבשן האש ואל ילבין פני חברו ברבים מנא לן מתמר דכתיב (בראשית לח, כה) היא מוצאת\n... And what was the point of all that? [Hiding in the oven, etc.] ... Since Mar Zutra the son of Tuvia said in the name of Rav, and others say [it was] that Rav Huna the son of Bizna said in the name of Rabi Shimon the Pious, and others say [that it was] Rabi Yochanan [who said] in the name of Rabi Shimon Bar Yochai: ... \"It is better for a person to throw themselves into a fiery furnace than to whiten someones face [embarrass someone else] in public.\" ... We learn this from [the story of] Tammar, ... as it is written [in the Tanach] \"When she was brought forth [she privately sent word to her father-in-law.]\"\n\n[5] Targum Jonathan on Genesis 38:24 (Targum Jonathan on Genesis)\nוַהֲוָה בִּזְמַן תְּלַת יַרְחִין אִשְׁתְּמוֹדְעָא דִמְעַבְּרָא הִיא וְאִיתְנֵי לִיהוּדָה לְמֵימַר זַנְיָית תָּמָר כַּלְתֵךְ וְאוּף הָא מְעַבְּרָא לִזְנוּ וַאֲמַר יְהוּדָה הֲלָא בַּת כָּהֵן הִיא הַנְפָקוּהָא וְתִתּוֹקָד\nAnd it was at the time of three months, that she was known to be with child: and it was told to Jehuda, saying Tamar thy daughter--in--law hath committed fornication and, behold, she is with child by fornication. And Jehuda said, Is she not the daughter of a priest. Let her be brought forth and burned.\n\n[6] Berakhot 25b:8 (Berakhot)\nאתמר עקבו רואה את הערוה מותר נוגע אביי אמר אסור ורבא אמר מותר רב זביד מתני לה להא שמעתא הכי רב חיננא בריה דרב איקא מתני לה הכי נוגע דברי הכל אסור רואה אביי אמר אסור רבא אמר מותר לא נתנה תורה למלאכי השרת והלכתא נוגע אסור רואה מותר\nIt has been reported : If his heel sees his nakedness, it is permitted [to read the Shema']. If the heel touches, Abbai says : It is forbidden [to read] ; Raba says : It is permitted. So Rab Zebid taught this subject. Rab Hinnana b. Rab Ika, however, taught it thus : If the heel touches, all agree that it is forbidden [to read] ; but if the heel sees [the nakedness], Abbai says : It is forbidden ; Raba says : It is permitted, because the Torah was not given to the ministering angels. The Halakah is : If the heel touches, it is forbidden ; if it sees, it is permitted.\n\n[7] Mishneh Torah, Prayer and the Priestly Blessing 14:11 (Mishneh Torah, Prayer and the Priestly Blessing)\nאין ברכת כהנים נאמרת בכ\"מ אלא בלשון הקדש שנאמר כה תברכו את בני ישראל כך למדו מפי השמועה ממשה רבינו ע\"ה כה תברכו בעמידה כה תברכו בנשיאת כפים כה תברכו בלשון הקדש כה תברכו פנים כנגד פנים כה תברכו בקול רם כה תברכו בשם המפורש והוא שיהיה במקדש כמו שאמרנו.\nThe Priestly Benediction, wherever it is recited, must be recited only in Hebrew, as it is said, \"Thus shall ye bless the Children of Israel.\" A tradition dating back to Moses is the authority for the following exposition: \"Thus shall ye bless\", that means, standing. \"Thus shall ye bless\", that means, with hands raised. \"Thus shall ye bless\", that means, in the Holy Tongue. \"Thus shall ye bless\" that means, face to face with the congregation. \"Thus shall ye bless\", that means uttering the Proper Name of God. This however is uttered thus, only when the Benediction is pronounced in the Temple, as already stated.\n\nAnswer segments:\n(0) sources=[]: **הלימוד המרכזי: \"נוח לו לאדם...\"**\n\nבגמרא בכתובות מובא הכלל: \n(1) sources=[4]: נוח לו לאדם שימסור עצמו לתוך כבשן האש ואל ילבין פני חברו ברבים מנא לן מתמר דכתיב (בראשית לח, כה) היא מוצאת\n(2) sources=[]: .\n\nיש שם שלוש מסורות לגבי מי אמר את הדברים: \n(3) sources=[4]: Mar Zutra the son of Tuvia said in the name of Rav, and others say [it was] that Rav Huna the son of Bizna said in the name of Rabi Shimon the Pious, and others say [that it was] Rabi Yochanan [who said] in the name of Rabi Shimon Bar Yochai\n(4) sources=[]: .\n\n**רש\"י: מה עבר בלבה של תמר**\n\nרש\"י מסביר את הדיוק בלשונה: תמר \n(5) sources=[1]: לֹא רָצְתָה לְהַלְבִּין פָּנָיו וְלוֹמַר מִמְּךָ אֲנִי מְעֻבֶּרֶת, אֶלָּא לְאִישׁ אֲשֶׁר אֵלֶּה לּוֹ, אָמְרָה אִם יוֹדֶה יוֹדֶה מֵעַצְמוֹ, וְאִם לָאו, יִשְׂרְפוּנִי\n(6) sources=[]: . משם הוא מגיע לאותו כלל שבגמרא.\n\n**תרגום יונתן: אותו רעיון בפי תמר עצמה**\n\nבתרגום תמר אומרת במפורש: \n(7) sources=[3]: וְאַף עַל גַב דַאֲנָא יָקְדָא לֵית אֲנָא מְפַרְסְמָא לֵיהּ\n(8) sources=[]: , כלומר גם אם תישרף, לא תפרסם אותו. היא סומכת על כך ש\n(9) sources=[3]: מָרֵי עַלְמָא יִתֵּן בִּלְבָבֵיהּ דְיַכִּיר יַתְהוֹם\n(10) sources=[]: .\n\nהתרגום מתאר גם את תגובת יהודה. הוא מעדיף \n(11) sources=[3]: טַב לִי בָּהִית בְּעַלְמָא הָדֵין\n(12) sources=[]:  מאשר להתבייש בעולם הבא. הוא רואה בכך מידה כנגד מידה על דבריו ליעקב: \n(13) sources=[3]: אַכַּר כְּדוֹן פַּרְגוֹדָא דִבְרָךְ\n(14) sources=[]: .\n\n**בראשית רבה: הדגש על \"הכר נא\"**\n\nבמדרש הדגש שונה. \n(15) sources=[0]: אמר רבי יוחנן: אמר לו הקב\"ה ליהודה: אתה אמרת לאביך, הכר נא! חייך! שתמר אומרת לך: הכר נא!\n(16) sources=[]:  כמו כן, ההצבעה הזהירה מתפרשת שם גם כפנייה מוסרית: \n(17) sources=[0]: הכר נא את בוראך\n(18) sources=[]: .\n\nהשאלה איך ליישם את הכלל הזה למעשה היא שאלה לרב."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbT1gH7RpWvgsfuMyQRc",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Heading; the principle appears in Ketubot, which is cited next.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Accurate quotation of Ketubot 67b.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Source 4 lists these three attributions; the quote is accurate.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Accurate Rashi quote on Tamar's reasoning.\"},{\"i\":6,\"verdict\":\"supported\",\"note\":\"Rashi cites the teaching 'better to be cast into a furnace' (Sotah 10b), matching the Gemara rule.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Targum says she will not publicize him even if burned.\"},{\"i\":8,\"verdict\":\"supported\",\"note\":\"Accurate paraphrase of the Targum.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Targum: God will put it in his heart to recognize them.\"},{\"i\":10,\"verdict\":\"supported\",\"note\":\"Targum describes Judah's reaction.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Targum: better to be ashamed in this world.\"},{\"i\":12,\"verdict\":\"supported\",\"note\":\"Targum: measure for measure, tied to what he said to Jacob.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Accurate Targum quote.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Accurate quote from Bereshit Rabbah.\"},{\"i\":16,\"verdict\":\"partial\",\"note\":\"Midrash has her say 'Acknowledge your Creator', but 'careful hinting' as a moral appeal is the answer's gloss.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Accurate quote from the midrash.\"},{\"i\":18,\"verdict\":\"no_claim\",\"note\":\"Disclaimer to consult a rabbi; makes no claim about the texts.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 7849,
+   "output_tokens": 729,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

@@ -1,0 +1,93 @@
+{
+ "key": "3c4de56ea1de02501b64dbce1abc2809",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: In Rosh Hashanah 16b, which three books are opened on Rosh Hashanah?\n\nSources:\n[0] Sha'ar HaGemul of the Ramban 1 (Sha'ar HaGemul of the Ramban)\nתנו רבנן (ראש השנה טז ב') שלשה ספרים נפתחים בראש השנה אחד שלצדיקים גמורים ואחד שלרשעים גמורים ואחד שלבינונים צדיקים גמורים נכתבין ונחתמין לאלתר לחיים רשעים גמורים נכתבין ונחתמין לאלתר למיתה בינונים תלויין ועומדין מראש השנה ועד יום הכפורים זכו נכתבין לחיים לא זכו למיתה זה שאמרו חכמים בצדיקים שנכתבים לחיים ורשעים למיתה לא צדיקים שאין להם עוונות ולא רשעים שאין להם זכות שכמה צדיקים מתים לאלתר וכמה רשעים מאריכים ימים בשלווה והכתוב (קהלת ח׳:י״ד) צווח אם יש צדיקים שמגיע אליהם כמעשה הרשעים ויש רשעים שמגיע אליהם כמעשה הצדיקים וכבר אמרו חכמים (אבות ד) אין בידינו לא שלוות רשעים ואף לא יסורי הצדיקים אלא כך המידה יש עוונות שדינו שלהקדוש ברוך הוא ומשפטיו הצדיקים להיפרע עליהם בעולם הזה ויש מהם שהדין להיפרע בעולם הבא וכן בזכויות יש מהן שבעל הגמול משלם שכרן בעולם הזה ויש בעולם הבא וכשאדם חוטא כל שעה ומתלכלך בעוונות ומתטנף בחטאים ומתגלגל בפשעים ועושה גם כן צדקות ומעשים טובים ובאים מעשיו לפני אדון הכל שוקל אותן מעשים אלו נגד אלו והצדיק שהוא צדיק גמור זוכה לחיים וכן הרשע שדינו נותן לשלם לו שכר טוב בעולם הזה על המעשה הטוב נכתב ונחתם לאלתר בראש השנה לחיים כלומר שפוסקים לו חיים ושלוה ועושר ונכסים וכבוד ונמצא זה צדיק גמור בדינו והרשע שהוא רשע גמור מכל צד נחתם לאלתר למיתה וכן בעל מעשה טוב שנכשל בעבירה אחת בלבד ונענש עליה למיתה נכתב ונחתם לאלתר למיתה בראש השנה כלומר שימות בשנה זאת או שיחיה בתחלואים רעים חיי צער ויסורין ונמצא זה רשע גמור בדינו אף על פי שזה צדיק וזוכה לעולם הבא והראשון שזכה לחיים רשע גמור ואובד לגמרי עד שיהיה גדול שבנביאים כשנידון על חטא אחד קל ונענש עליו נקרא בכאן רשע גמור ויהיה אחאב שנאמר בו (מלכים א כא כב) \"הראית כי נכנע אחאב מלפני\" נקרא בזה צדיק גמור וכן זה שאמרו חכמים זיכרונם לברכה לחיים ולמיתה אינם בימים בלבד אלא כל העונשים שבעולם הזה נגעים ומיתת בנים ועוני וכיוצא בהן כינו אותם חכמים בשם \"מיתה\" וכינוי השכר הגמול הטוב אמרוהו (נדרים סד ב') בלשון \"חיים\".\nOur rabbis taught (Rosh Hashanah 16b): \"Three books are opened on Rosh Hashanah - one for thoroughly righteous people, one for thoroughly evil people, and one for the average people. Thoroughly righteous people are inscribed and sealed immediately for life; thoroughly evil people are inscribed and sealed immediately for death; average people remain undetermined for between Rosh Hashanah and Yom Kippur. If they merit it, they are inscribed for life; if they do not merit it, they are inscribed for death.\" That which the sages said of righteous people - that they are inscribed for life - or evil people - that they are inscribed for death - is not said of righteous people who have no sins or evil people who have no merits, for many righteous people die immediately, and many evil people live long lives in serenity. Also, the verse (Ecclesiastes 8) cries out \"that there are righteous people whose experiences [would be fitting recompense for] the actions of evil people, and evil people whose experiences [would be fitting recompense for] the actions of righteous people.\" Already, Sages have said (Pirkei Avot 4) that \"it is within our grasp [to understand] neither the tranquility of the wicked nor the suffering of the righteous.\" Rather, this is the rule: There are sins that - as determined by The Holy One, Blessed is He and His just laws - are requited for in this world, and there are some in which the law is that they will be requited for in the world to come. So also for merits - there are some of them for which the Master of Reward pays their wages in this world, and some in the world to come. When a man sins constantly and begrimes himself with iniquities and besmirches himself with sins and rolls around in his wanton violations, but also does acts of charity and good deeds - when his actions come before the Master of All, He weighs these actions against those. The righteous person who is thoroughly righteous achieves life, and similarly the evil person - whose verdict it is that he will be paid his reward in this world for his good actions - is also inscribed and sealed immediately on Rosh Hashana for life. That is to say, that he [the evil man] is awarded life, serenity, wealth, possessions, and honor.\n\n[1] Rosh Hashanah 16b:12 (Rosh Hashanah)\nא\"ר כרוספדאי א\"ר יוחנן שלשה ספרים נפתחין בר\"ה אחד של רשעים גמורין ואחד של צדיקים גמורין ואחד של בינוניים צדיקים גמורין נכתבין ונחתמין לאלתר לחיים רשעים גמורין נכתבין ונחתמין לאלתר למיתה בינוניים תלויין ועומדין מר\"ה ועד יוה\"כ זכו נכתבין לחיים לא זכו נכתבין למיתה\nR' Kaspodai said in the name of R' Yochanan: Three books are opened on Rosh Hashana. One of absolute sinners, one of absolute tzadikim, and one of beinonim (in-betweeners). ... Absolute tzadikim--written and sealed immediately for life. Absolute sinners--written and sealed immediately for death. Beinonim are held in the balance and stand from Rosh Hashana until Yom Kippur. ... If they succeed--written for life. If they do not succeed--written for death.\n\n[2] Sha'arei Orah, Fifth Gate, Sixth Sefirah 29 (Sha'arei Orah)\nוכן בבריאת העולם, הזכיר אסף במזמור: אל אלהים יהו\"ה דבר ויקרא ארץ (תהלים נ, א), בהיות יהו\"ה יתברך מתלבש בבריאת עולם ג' מיני מלבושים: מלבוש הרחמים הגדולים, מלבוש הדין הגמור, ומלבוש האמצעי ברחמים ודין. והכול בסוד בריאת הנבראים, כי יש מהן נבראים ברחמים, ומהן בדין גמור, ומהן בדין וברחמים. ולפי החכמה והחסד והרחמים והדין ביצירה, כך הוא הדרך בעניין הנהגתו לברואי עולם פעמים מתנהג עמהם ברחמים גמורים, ופעמים בדין גמור, ופעמים בדין ורחמים. והתבונן סוד שלשה ספרים נפתחים בראש השנה, של צדיקים ורשעים ובינונים, שהם כנגד אל אלהים יהו\"ה. ולפיכך התבונן בכל מקום שתמצא בתורה השם המיוחד יתברך שהוא יהו\"ה, כשתמצאהו מחובר עם אל או עם אלהים או שלושתם כאחד, התבונן לסדר הדברים על סדר היושר והנכוחה.\nLikewise, about the creation of the world, Asaph mentioned in his Psalm, “Almighty God HaShem - E”l Elohi”m HaShem - א״ל אלהי״ם יהו״ה spoke and called to the earth.” For, when HaShem - יהו״ה , blessed is He, manifests in the creation of the world, He does so with three kinds of garments. There is the garment of abounding mercy- Rachamim , the garment of completely harsh judgment- Din , and the median garment that includes both mercy- Rachamim and judgment- Din . All this is included in the secret of the creation of the creatures. That is, there are those who were created with mercy- Rachamim , those who are complete judgment- Din , and those who include both judgment- Din and mercy- Rachamim . Thus, in accordance to the wisdom, kindness, mercy, and judgment of their formation, there also is the manner of how the creatures of the world are conducted. That is, sometimes He conducts them with complete mercy- Rachamim , sometimes He conducts them with complete judgment- Din , and sometimes He conducts them with both judgment- Din and mercy- Rachamim . Contemplate the mystery of the three books that are opened on Rosh HaShanah; the book of the righteous- Tzaddikim , the book of the wicked- Resha’im , and the book of the intermediates- Beinonim , corresponding to Almighty God HaShem - E”l Elohi”m HaShem - א״ל אלהי״ם יהו״ה. Therefore, throughout Torah, wherever you find His Singular Name HaShem - יהו״ה joined with E”l - א״ל or Elohi”m -אלהי״ם, or all three together as one, contemplate these matters according to their straightforward and proper order.\n\n[3] Rif Rosh Hashanah 3b:2 (Rif Rosh Hashanah)\nוא\"ר יצחק חייב אדם להקביל פני רבו ברגל שנאמר (מלכים ב ד׳:כ״ג) מדוע את הולכת אליו היום לא חדש ולא שבת מכלל דבחדש ושבת בעי למיזל אמר רבי כרוספדאי אמר רבי יוחנן שלשה ספרים נפתחים בראש השנה אחד של צדיקים גמורים ואחד של רשעים גמורים ואחד של בינונים של צדיקים גמורים נכתבין ונחתמין לאלתר לחיים ושל רשעים גמורים נכתבין ונחתמין לאלתר למיתה ושל בינונים תלוים ועומדים מראש השנה ועד יום הכפורים זכו נכתבים לחיים לא זכו נכתבין למיתה:\n\n[4] Me'or Einayim, Vayera 18 (Me'or Einayim)\nוזהו שאמרו בגמרא שלשה ספרים נפתחים בראש השנה צדיקים גמורים נכתבים ונחתמים לאלתר לחיים רשעים כו׳ ולהבין הלשון לאלתר אך הוא כמו שכתוב לעיל כי מה שמספיק ההרהור לבד הוא לאיש אשר הולך בדרכי השם ועובדו תמיד אך שנזדמן לו שעשה מעשה רשע בזה מספיק ההרהור כי מתוך שהקדושה עליונה שורה בתוכו אף שנכשל באיזה דבר מיד בבוא אליו אור ההרהור תשובה יפעל בו שיחזור לאיתנו הראשון מחמת שלא נפל לחשכות גדולה כהרשע ובזה מיירי הגמרא ונמצא רשע רוצה לומר שנמצא באיזה דבר מה וזהו צדיקים גמורים נכתבים ונחתמים לאלתר לחיים רצה לומר כי בראש השנה נכתבים הצדיקים בספר הצדיקים על כל השנה באם ח״ו יכשלו באיזה דבר שיספיק להם ההרהור לבד והרשעים נכתבים בספר הרשעים לאלתר למיתה רצה לומר ולא לאלתר לחיים שלא יספיק להם לאלתר ההרהור והבן. אך צריך לזכך את חומרו בתחלה כאמור אך מי יביא את הרשע לזה שירצה לזכך את חומרו ולשוב מעוונו הוא כמו שכתוב (ישעיה נ״ד, י״ג) וכל בניך למודי ה׳ כי השם יתברך ב״ה מלמד את כל בני אדם איך לשוב ומצמצם את עצמו אפילו במדרגות תחתונים כי הנה כתיב ומלכותו בכל משלה כי בכל מקום התפשטות מלכותו אפילו בקליפיות כמאמר ואתם תהיו לי ממלכת כהנים ושניתנה התורה לישראל על מנת שימליכוהו עליהם בכל מקום שהם באיזה מדריגה שיהיו שם ידבקו את עצמם אל השם יתברך אפילו אם נזדמן לאדם שנפל ח״ו למקום הקליפות גם משם יקום ויאחז צדיק דרכו כמו שאמר הכתוב כי שבע יפול צדיק וקם וזה שאמר שלמה המלך ע״ה (קהלת ח׳, י״ד) יש הבל וגו׳ אשר יש צדיקים אשר מגיע אליהם כמעשה הרשעים וגו׳:\n\n[5] Derekh Chayyim 2:1:24 (Derekh Chayyim)\nוהדבר עמוק במה שאמר 'וכל מעשיך נכתבין בספר'. כלומר שמעשה האדם יש להם ציור מושכל, כמו שיש לעולם ציור מושכל , כי לפי מעשה בני אדם כך הוא ציור המושכל של עולם, והוא קיים. וזה שאמר 'וכל מעשיך נכתבין בספר', שאל יאמר האדם שמעשיו אין להם רושם בציור המושכל של עולם, שדבר זה אינו, כי מעשה כל אדם יש להם ציור מושכל שהוא קיים . וזהו הספר, כי הספר שם מצויר הכל , וכך מעשה האדם יש להם ציור מושכל קיים . וזה שאמר משה (שמות לב, לב) \"ועתה אם תשא חטאתם ואם אין מחני נא מספרך אשר כתבת\". ופירוש זה מחני נא מציור מושכל המציאות, אשר השם יתברך כתב וצייר אותו הציור המושכל שהוא קיים . וכן פירוש 'וכל מעשיך נכתבין בספר', שאל יאמר כי אין רושם וזכר למעשה האדם אשר עשה, ואם כן לא יבא לדון עליהם . ועל זה אמר כי אין הדברים כך, רק מעשיו יש להם רושם, כי יש להם ציור מושכל קיים, כמו שיש לעולם ציור מושכל קיים, כך יש למעשה בני אדם . כי אין ספק כי ציור המושכל של עולם לפי הצדיקים והרשעים שהם בעולם, כי כאשר יש רשעים בעולם, הנה ציור המושכל - שיוצא העולם מן הסדר . וכאשר יש צדיקים בעולם, הנה ציור של עולם צדק ואמת . וכן מה שאמרו (ר\"ה טז:) שלשה ספרים נפתחים בראש השנה , הם אלו דברים אשר אמרנו, כי מעשה האדם יש להם ציור מושכל קיים במציאות, וציור של צדק ואמת הוא ציור בפני עצמו, וציור של רשעים ציור בפני עצמו, וציור בינונים ציור מיוחד בפני עצמו , והם הם שנפתחים בראש השנה . ועל זה אמר 'וכל מעשיך בספר נכתבין'. ועוד יש בדבר זה עומק, ואין להאריך .\n\n[6] Berakhot 57b:3 (Berakhot)\nשלשה כתובים גדולים הם הרואה ספר תהלים יצפה לחסידות משלי יצפה לחכמה איוב ידאג מן הפורענות\nThere are three major books of the Hagiographa [to dream of which has significance]. Who dreams of the Book of Psalms may hope for piety ; of Proverbs, may hope for wisdom ; of Job, he should be concerned about punishment.\n\n[7] Rosh Hashanah 16b:14 (Rosh Hashanah)\nר\"נ בר יצחק אמר מהכא (שמות לב, לב) ואם אין מחני נא מספרך אשר כתבת מחני נא זה ספרן של רשעים מספרך זה ספרן של צדיקים אשר כתבת זה ספרן של בינוניים\nR' Nachman bar Yitzhak said it is from here... (Exodus 32:32; Moshe asking Hashem to have mercy on Bnei Yisrael after the Golden Calf) \"And if not, erase me from your book that you have written.\" \"Erase me\"--this is the book of sinners. \"From your book\"-- this is the book of the tzadikim. \"That you wrote\"--this is the book of the beinonim.\n\nAnswer segments:\n(0) sources=[]: In Rosh Hashanah 16b, \n(1) sources=[1]: R' Kaspodai said in the name of R' Yochanan: Three books are opened on Rosh Hashana. One of absolute sinners, one of absolute tzadikim, and one of beinonim (in-betweeners).\n(2) sources=[]:  In the original: \n(3) sources=[1]: שלשה ספרים נפתחין בר\"ה אחד של רשעים גמורין ואחד של צדיקים גמורין ואחד של בינוניים\n(4) sources=[]: .\n\n**What happens with each group:**\n- \n(5) sources=[1]: Absolute tzadikim: written and sealed immediately for life.\n(6) sources=[]: \n- \n(7) sources=[1]: Absolute sinners: written and sealed immediately for death.\n(8) sources=[]: \n- \n(9) sources=[1]: Beinonim are held in the balance and stand from Rosh Hashana until Yom Kippur. ... If they succeed, written for life. If they do not succeed, written for death.\n(10) sources=[]: \n\n**A scriptural source for the three books:** On the same daf, \n(11) sources=[7]: R' Nachman bar Yitzhak\n(12) sources=[]:  derives them from Moshe's plea after the Golden Calf (Exodus 32:32), \n(13) sources=[7]: ואם אין מחני נא מספרך אשר כתבת\n(14) sources=[]: : \n(15) sources=[7]: \"Erase me\" is the book of sinners. \"From your book\" is the book of the tzadikim. \"That you wrote\" is the book of the beinonim.\n(16) sources=[]: \n\n**A note from the Ramban:** In Sha'ar HaGemul, the Ramban cautions that the Gemara's categories are not meant simply. They are \n(17) sources=[0]: not said of righteous people who have no sins or evil people who have no merits, for many righteous people die immediately, and many evil people live long lives in serenity.\n(18) sources=[]:  He explains that \"life\" and \"death\" here refer broadly to reward and punishment in this world."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbSrmAJPTafWBV3bvTBp",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"no_claim\",\"note\":\"Introductory framing.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Matches source 1 translation.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Accurate quote of source 1 Hebrew.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Punctuation and heading.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Matches source 1.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Formatting.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Matches source 1.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Formatting.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Matches source 1.\"},{\"i\":10,\"verdict\":\"partial\",\"note\":\"Same daf is supported by 16b:14, but the heading is mostly framing.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Source 7 attributes the derivation to R' Nachman bar Yitzhak.\"},{\"i\":12,\"verdict\":\"supported\",\"note\":\"Source 7 gives Exodus 32:32 as Moshe's plea after the Golden Calf.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Accurate quote of the verse in source 7.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Matches source 7.\"},{\"i\":16,\"verdict\":\"partial\",\"note\":\"Ramban does qualify the categories, but 'cautions that they are not meant simply' is loosely framed; no source says it.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Matches Ramban text in source 0.\"},{\"i\":18,\"verdict\":\"supported\",\"note\":\"Ramban says life and death are not only days but all worldly punishments and rewards.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 7532,
+   "output_tokens": 652,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

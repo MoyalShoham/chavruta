@@ -1,0 +1,93 @@
+{
+ "key": "3fa7eec945eb107a7610300fb0a487d9",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: איפה נאמר שהמבזבז אל יבזבז יותר מחומש?\n\nSources:\n[0] Ketubot 50a:2 (Ketubot)\nא\"ר אילעא באושא התקינו המבזבז אל יבזבז יותר מחומש תניא נמי הכי המבזבז אל יבזבז יותר מחומש שמא יצטרך לבריות ומעשה באחד שבקש לבזבז [יותר מחומש] ולא הניח לו חבירו ומנו רבי ישבב ואמרי לה רבי ישבב ולא הניחו חבירו ומנו רבי עקיבא\n\n[1] Tosafot on Ketubot 50a:2:1 (Tosafot on Ketubot)\nאל יבזבז יותר מחומש - מפרש בירושלמי שפעם ראשונה יכול לבזבז חומש ומכאן ואילך בכל שנה ושנה יתן חומש הריוח:\n\n[2] Mishneh Torah, Appraisals and Devoted Property 8:13 (Mishneh Torah, Appraisals and Devoted Property)\nלעולם לא יקדיש אדם ולא יעריך ולא יחרים, כל נכסיו; והעושה זה, עבר על דעת הכתוב--שהרי הוא אומר \"מכל אשר לו\" (ויקרא כז,כח), לא כל אשר לו, כמו שביארו חכמים. ואין זו חסידות, אלא שטות--שהרי זה מאבד כל ממונו, ויצטרך לברייות; ואין מרחמין עליו. ובזה וכיוצא בו אמרו חכמים, חסיד שוטה מכלל מכלי עולם. אלא כל המפזר ממונו במצוות, אל יפזר יותר מחומש; ויהיה כמו שציוו נביאים \"מכלכל דבריו, במשפט\" (תהילים קיב,ה)--בין בדברי עולם בין בדברי תורה. אפילו בקרבנות שאדם חייב בהן--הרי חסה תורה על הממון ואמרה, שיביא כפי מיסת ידו; קל וחומר לדברים שלא נתחייב בהן, אלא מחמת נדרו--שלא ינדור אלא כראוי לו. שנאמר \"איש, כמתנת ידו, כברכת ה' אלוהיך, אשר נתן לך\" (דברים טז,יז).בריך רחמנא דסייען.\n\n[3] Bartenura on Mishnah Peah 1:1:5 (Bartenura on Mishnah Peah)\nוגמילות חסדים. דבגופו, כגון ביקור חולים ולקבור מתים וכיוצא בהן, אבל גמילות חסדים דבממונו, כגון פדיון שבוים ולהלביש ערומים ולהאכיל את הרעבים וכיוצא בהן יש להן שיעור, שיתן בכל פעם שתבא מצוה כזו לידו חמישית מן הריוח שבנכסיו, ותו לא מחייב, דהכי אמרינן המבזבז אל יבזבז יותר מחומש. הלכך מבעי ליה לאינש לאפרושי חמישית הריוח בכל עת כדי שיהא מצוי כל זמן שיבא גמילות חסד לידו שיקיימנו, ובהכי נפיק ידי חובתו:\nוגמילות חסדים – [and deeds of lovingkindness] of one’s body, such as visiting the sick and burying the dead and others like them, but deeds of lovingkindness [performed] with one’s money , such as the redemption of captives, the clothing of the naked and the feeding of the hungry and others like them, there is a [fixed] measure that one should give every time such a Mitzvah should come to his hand [to perform which is], one fifth of the profit of one’s possessions, and beyond that, one is not obligated [to give], as we say, a person who wants to be liberal (in his giving of tzedakah on a large scale), should not give more than twenty percent (see Ketubot 50a). Therefore, it is necessary for a person to separate out one fifth of his profit at all times so that it would be [readily] found whenever [an opportunity] to perform an act of lovingkindness comes to his hand, in order that he can sustain him (i.e. the less fortunate), and in that way, he fulfills his obligation.\n\n[4] Ketubot 67b:16 (Ketubot)\nכי קא ניחא נפשיה אמר אייתו לי חושבנאי דצדקה אשכח דהוה כתיב ביה שבעת אלפי דינרי סיאנקי אמר זוודאי קלילי ואורחא רחיקתא קם בזבזיה לפלגיה ממוניה היכי עביד הכי והאמר ר' אילעאי באושא התקינו המבזבז אל יבזבז יותר מחומש הני מילי מחיים שמא ירד מנכסיו אבל לאחר מיתה לית לן בה:\n... When he [Mar 'Ukva] was about to die, he said: ...He said, “Bring me my bank account records!” ... Written in his accounts, he found that he had 7,000 gold Sianki pieces. He said, “No amount will be enough to take with me to the next world.” [lit. “The road is long, and the provisions few.”] He then distributed half of his wealth as tzedaka. What - how could he do that!? Didn’t Rabi Elai say, “In Usha [the city] it was established: when distributing money ... - a person may only donate one-fifth of their income.” These words - only apply in a person's life, for perhaps a person might lose their property. But, in death - this rule doesn’t apply.\n\n[5] Tosafot on Bava Kamma 9b:1:1 (Tosafot on Bava Kamma)\nאילימא שליש ביתו - משמע דאין צריך לבזבז כל ממונו לקנות אתרוג אפילו לא ימצא בפחות והויא מצוה עוברת ואפילו שליש ביתו משמע דלא מחייב ואמרינן נמי (כתובות דף נ.) המבזבז אל יבזבז יותר מחומש ובסוכה (דף מא:) חשיב ליה רבותא דר\"ג שקנה אתרוג באלף זוז:\nIf we say one-third of his estate. How much is one required to spend in order to perform a mitzvah? That is the central issue of this Tosafot. The sources in Gemara are few and vague and Tosafot constructs his opinion based more on what has not been said than on what has been said. The first question one might ask is why is there any limit at all to the amount one is required to spend. Hashem tells us to buy an esrog, theoretically we should have to spend whatever it takes. Perhaps we should even have to go into debt? The consensus is that we are required to look not only at the cost of the particular mitzvah but also at the ramifications of spending all of one’s assets on a mitzvah. If you spent all your money on an esrog you would then have to live a life of poverty. Chazal say that poverty leads one to go against his master’s will. Obviously, the performance of a mitzvah cannot require us to put ourselves in a situation where we are liable to eventually go against the will of our Master. We must avoid poverty even at the cost of a particular mitzvah. We must now search for sources that will teach us what is considered an amount that may lead to poverty and what is not. Tosafot now leads us on a step by step tour through the available sources. Our Gemara asks: if one was faced with three mitzvos, would he be required to spend all his money? This question implies that one does not have to squander all his assets to purchase an esrog, even though he cannot find one for less and it is a mitzvah that passes with time. The mitzvah of esrog is limited to the first day of Sukos by Torah law. If one does not purchase an esrog, he will lose the opportunity to do the mitzvah. Our Gemara is not discussing spending all of one’s assets for one mitzvah. It is discussing spending all of one’s assets for three mitzvos. And it seems from our Gemara that even to spend a third of his assets is not required. Tosafot shows us his final source that reduces the obligation even further, to a fifth of one’s assets. And we also say in Ketubot (50a): He who squanders should not squander more than a fifth. Even to spend a major amount of money for the performance of a mitzvah is not required. And in sukoh (41b) the Gemara considers it surprising that Rabon Gamlee’ail purchased an esrog for one thousand dinar.\n\n[6] Shulchan Arukh, Orach Chayim 656:1 (Shulchan Arukh, Orach Chayim)\nשצריך לחזור אחד הידור מצוה בקנית האתרוג. ובו סעיף אחד: אם קנה אתרוג שראוי לצאת בו בצמצום כגון שהוא כביצה מצומצמת ואח\"כ מצא גדול ממנו מצוה להוסיף עד שליש מלגיו בדמי הראשון כדי להחליפו ביותר נאה ויש מי שאומר שאם מוצא שני אתרוגים לקנות והאחד הדור מחבירו יקח ההדר אם אין מייקרים אותו יותר משליש מלגיו בדמי חבירו: הגה מי שאין לו אתרוג או שאר מצוה עוברת אין צריך לבזבז עליה הון רב וכמו שאמרו המבזבז אל יבזבז יותר מחומש אפי' מצוה עוברת [הרא\"ש ורבינו ירוחם נ\"י ח\"ב] ודוקא מצות עשה אבל לא תעשה יתן כל ממונו קודם שיעבור [הרשב\"א וראב\"ד] [וע' לקמן סוף סי' תרנ\"ח בהגה] :\nOne must pursue beautification of the mitzvah when buying an etrog: If one bought an etrog that can just barely fulfill the obligation, i.e. if it was exactly an egg-size, and afterward found a bigger one, it is a mitzvah to pay up to a third more than the price of the first to swap it out for the nicer one. There is one who says that if there are two etrogs available for purchase, one nicer than the other, the nicer one should be purchased if it is not more than a third more expensive than the other one. RAMA: Somebody who doesn't have an etrog or some other [objected associated with a] mitzvah whose time will elapse need not dispense much wealth on it, as they said, \"One who dispenses [money to charity] should not dispense more than one-fifth [of their wealth]\" [Ketubot 50a], even with respect to a mitzvah with a time that will elapse (Ros\"h, Rabbeinu Yerucham 13:2). This specifically applies to a positive mitzvah. However, regarding a negative mitzvah, one should spend all of their wealth rather than sin (Rashb\"a and Raavad). See the end of 658 in the Rama.\n\n[7] Shulchan Arukh, Yoreh De'ah 249:1 (Shulchan Arukh, Yoreh De'ah)\nכמה חייב ליתן וכיצד יתננה. ובו ט\"ז סעיפים: שיעור נתינתה אם ידו משגת יתן כפי צורך העניים ואם אין ידו משגת כל כך יתן עד חומש נכסיו מצוה מן המובחר ואחד מעשרה מדה בינונית פחות מכאן עין רעה וחומש זה שאמרו שנה ראשונה מהקרן מכאן ואילך חומש שהרויח בכל שנה: הגה ואל יבזבז אדם יותר מחומש שלא יצטרך לבריות (ב\"י בשם הגמ' פ' נערה שנתפתתה) ודוקא כל ימי חייו אבל בשעת מותו יכול אדם ליתן צדקה כל מה שירצה (ג\"ז שם פ' מציאת האשה ומייתי לה רי\"ף ורא\"ש ור\"ן ומרדכי) ואין לעשות ממעשר שלו דבר מצוה כגון נרות לבית הכנסת או שאר דבר מצוה רק יתננו לעניים (מהרי\"ל הל' ראש השנה) :\nThe amount of charity one should give is as follows: if one can but afford, let him give as much as is needed. Under ordinary circumstances, a fifth of one's property is most laudable. To give one-tenth is the average disposition. But to give less than one-tenth is niggardly. When the Rabbis said a \"fifth\" they meant a fifth of the property the first year only and a fifth of the profits in succeeding years. RMI.—But a man should not squander more than one-fifth to charity, so that he might not himself become a public charge.This refers only to his lifetime. Of course, at the time of death one may leave for charity as much as he pleases.\n\nAnswer segments:\n(0) sources=[]: **המקור: כתובות נ ע\"א**\n\n\n(1) sources=[0]: א\"ר אילעא באושא התקינו המבזבז אל יבזבז יותר מחומש תניא נמי הכי המבזבז אל יבזבז יותר מחומש שמא יצטרך לבריות\n(2) sources=[]: . כלומר, זו תקנת אושא בשם ר' אילעא, ויש לה גם ברייתא מסייעת. הנימוק הוא שמא יצטרך לבריות. שם מובא גם מעשה \n(3) sources=[0]: באחד שבקש לבזבז [יותר מחומש] ולא הניח לו חבירו\n(4) sources=[]: .\n\n**הגבלה בכתובות סז ע\"ב**\n\nעל מר עוקבא שחילק חצי ממונו לפני מותו הגמרא מקשה מתקנה זו, ומתרצת: \n(5) sources=[4]: הני מילי מחיים שמא ירד מנכסיו אבל לאחר מיתה לית לן בה\n(6) sources=[]: .\n\n**בפוסקים ובמפרשים**\n\n- **רמב\"ם:** \n(7) sources=[2]: כל המפזר ממונו במצוות, אל יפזר יותר מחומש\n(8) sources=[]: .\n- **רמ\"א (יו\"ד רמט:א):** מביא את הכלל, \n(9) sources=[7]: ודוקא כל ימי חייו אבל בשעת מותו יכול אדם ליתן צדקה כל מה שירצה\n(10) sources=[]: .\n- **רמ\"א (או\"ח תרנו:א):** מחיל את הכלל על \n(11) sources=[6]: מצוה עוברת\n(12) sources=[]: , \n(13) sources=[6]: ודוקא מצות עשה אבל לא תעשה יתן כל ממונו קודם שיעבור\n(14) sources=[]: .\n\n**איך מחשבים את החומש: שתי גישות**\n\n- **תוספות** בשם הירושלמי: \n(15) sources=[1]: שפעם ראשונה יכול לבזבז חומש ומכאן ואילך בכל שנה ושנה יתן חומש הריוח\n(16) sources=[]: .\n- **ברטנורא:** \n(17) sources=[3]: שיתן בכל פעם שתבא מצוה כזו לידו חמישית מן הריוח שבנכסיו\n(18) sources=[]: .\n\nלשאלות מעשיות כדאי לפנות לרב."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbStfmuqimvjBrKpn7Ej",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Ketubot 50a is the cited source in source 0.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Quotes source 0 accurately.\"},{\"i\":2,\"verdict\":\"supported\",\"note\":\"Accurate paraphrase of source 0: Usha enactment, baraita, reason, and the story.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Quotes the story in source 0.\"},{\"i\":4,\"verdict\":\"supported\",\"note\":\"Ketubot 67b: Mar Ukva gave half his wealth; the Gemara challenges and answers.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Direct quote from source 4.\"},{\"i\":6,\"verdict\":\"no_claim\",\"note\":\"Punctuation and heading.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Direct quote from Rambam in source 2.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Rema in Yoreh Deah 249 says this.\"},{\"i\":10,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Rema applies the rule to a mitzvah whose time will pass.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Quotes Rema in source 6.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Tosafot quote in source 1.\"},{\"i\":16,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Quotes Bartenura in source 3.\"},{\"i\":18,\"verdict\":\"no_claim\",\"note\":\"Disclaimer advising to ask a rabbi.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 5881,
+   "output_tokens": 653,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

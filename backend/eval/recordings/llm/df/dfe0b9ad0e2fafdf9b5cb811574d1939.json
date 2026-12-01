@@ -1,0 +1,93 @@
+{
+ "key": "dfe0b9ad0e2fafdf9b5cb811574d1939",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: Where does the Talmud say that one who embarrasses another in public is like one who sheds blood?\n\nSources:\n[0] Mishneh Torah, Human Dispositions 6:8 (Mishneh Torah, Human Dispositions)\nהַמּוֹכִיחַ אֶת חֲבֵרוֹ תְּחִלָּה לֹא יְדַבֵּר לוֹ קָשׁוֹת עַד שֶׁיַּכְלִימֶנּוּ שֶׁנֶּאֱמַר (ויקרא יט יז) \"וְלֹא תִשָּׂא עָלָיו חֵטְא\". כָּךְ אָמְרוּ חֲכָמִים יָכוֹל אַתָּה מוֹכִיחוֹ וּפָנָיו מִשְׁתַּנּוֹת תַּלְמוּד לוֹמַר וְלֹא תִשָּׂא עָלָיו חֵטְא. מִכָּאן שֶׁאָסוּר לָאָדָם לְהַכְלִים אֶת יִשְׂרָאֵל וְכָל שֶׁכֵּן בָּרַבִּים. אַף עַל פִּי שֶׁהַמַּכְלִים אֶת חֲבֵרוֹ אֵינוֹ לוֹקֶה עָלָיו עָוֹן גָּדוֹל הוּא. כָּךְ אָמְרוּ חֲכָמִים (גמרא סנהדרין קז א) \"הַמַּלְבִּין פְּנֵי חֲבֵרוֹ בָּרַבִּים אֵין לוֹ חֵלֶק לָעוֹלָם הַבָּא\". לְפִיכָךְ צָרִיךְ אָדָם לְהִזָּהֵר שֶׁלֹּא לְבַיֵּשׁ חֲבֵרוֹ בָּרַבִּים בֵּין קָטָן בֵּין גָּדוֹל. וְלֹא יִקְרָא לוֹ בְּשֵׁם שֶׁהוּא בּוֹשׁ מִמֶּנּוּ. וְלֹא יְסַפֵּר לְפָנָיו דָּבָר שֶׁהוּא בּוֹשׁ מִמֶּנּוּ. בַּמֶּה דְּבָרִים אֲמוּרִים בִּדְבָרִים שֶׁבֵּין אָדָם לַחֲבֵרוֹ. אֲבָל בְּדִבְרֵי שָׁמַיִם אִם לֹא חָזַר בּוֹ בַּסֵּתֶר מַכְלִימִין אוֹתוֹ בָּרַבִּים וּמְפַרְסְמִים חֶטְאוֹ וּמְחָרְפִים אוֹתוֹ בְּפָנָיו וּמְבַזִּין וּמְקַלְּלִין אוֹתוֹ עַד שֶׁיַּחֲזֹר לַמּוּטָב כְּמוֹ שֶׁעָשׂוּ כָּל הַנְּבִיאִים בְּיִשְׂרָאֵל:\nHe who rebukes a friend, at the beginning, no hard words should be used against him to shame him, for it is said: \"And thou shalt bear no sin upon him\" (Lev. 19.17). Thus did the wise men say: \"Understand it not by rebuking him thou mayest cause his countenance to change expression; for, it is said: 'And thou shalt bear no sin upon him'\" (Ibid.; Arakin, 16b); herefrom we learn that it is forbidden to put an Israelite to shame, needless to say publicly. Although he who does put his fellow to shame is not flogged, it is a grievous sin. Even so did the wise men say: \"He who publicly puts his fellow's countenance to shame has no share in the world to come\" (Pirke Abot, 3.11). A man is, therefore obliged to guard himself against putting his fellow to shame publicly, regardless of whether he be young or old; not to call him by a name of which he feels ashamed, nor tell aught in his presence of which he is ashamed. However, all these refer to matters touching the relationship between man and man; but if it concern heavenly matters, if the sinner does not repent after being rebuked privately, he should be shamed publicly, and his sin should be proclaimed, and harsh words should be used in his presence, and he should be shamed and cursed till he repent and take up the good path, even as all of the prophets in Israel did with the wicked.\n\n[1] Bava Metzia 58b:12 (Bava Metzia)\nתני תנא קמיה דרב נחמן בר יצחק כל המלבין פני חבירו ברבים כאילו שופך דמים א\"ל שפיר קא אמרת דחזינא ליה דאזיל סומקא ואתי חוורא אמר ליה אביי לרב דימי במערבא במאי זהירי א\"ל באחוורי אפי דאמר רבי חנינא הכל יורדין לגיהנם חוץ משלשה\n\n[2] Rashi on Leviticus 17:4:1 (Rashi on Leviticus)\nדם יחשב. כְּשׁוֹפֵךְ דַּם הָאָדָם שֶׁמִּתְחַיֵּב בְּנַפְשׁוֹ:\nדם יחשב BLOOD SHALL BE IMPUTED [UNTO THAN MAN] — As though he had shed the blood of a human being, who is guilty of a deadly sin.\n\n[3] Pirkei Avot 3:11 (Pirkei Avot)\nרַבִּי אֶלְעָזָר הַמּוֹדָעִי אוֹמֵר, הַמְחַלֵּל אֶת הַקָּדָשִׁים, וְהַמְבַזֶּה אֶת הַמּוֹעֲדוֹת, וְהַמַּלְבִּין פְּנֵי חֲבֵרוֹ בָרַבִּים, וְהַמֵּפֵר בְּרִיתוֹ שֶׁל אַבְרָהָם אָבִינוּ עָלָיו הַשָּׁלוֹם, וְהַמְגַלֶּה פָנִים בַּתּוֹרָה שֶׁלֹּא כַהֲלָכָה, אַף עַל פִּי שֶׁיֵּשׁ בְּיָדוֹ תוֹרָה וּמַעֲשִׂים טוֹבִים, אֵין לוֹ חֵלֶק לָעוֹלָם הַבָּא:\nRabbi Elazar of Modiin said: one who profanes sacred things, and one who despises the festivals, and one who causes his fellow’s face to blush in public, and one who annuls the covenant of our father Abraham, may he rest in peace, and he who is contemptuous towards the Torah, even though he has to his credit [knowledge of the] Torah and good deeds, he has not a share in the world to come.\n\n[4] Sha'arei Teshuvah 4:20 (Sha'arei Teshuvah)\nוּמָה שֶׁאָמְרוּ רַבּוֹתֵינוּ זִכְרוֹנָם לִבְרָכָה כִּי מִי שֶׁיֵּשׁ בְּיָדוֹ חִלּוּל הַשֵּׁם. תְּשׁוּבָה וְיוֹם הַכִּפּוּרִים וְיִסּוּרִין תּוֹלִין וּמִיתָה מְמָרֶקֶת. לְפִי שֶׁהַמִּיתָה מְמָרֶקֶת כָּל חֵטְא אֲשֶׁר הַתְּשׁוּבָה מוֹעִילָה. וְאִם נֶהֱרַג וְהִתְוַדָּה לִפְנֵי מוֹתוֹ מֵעֵת שֶׁנָּפְלוּ עָלָיו אֵימוֹת מָוֶת יֵשׁ לוֹ כַּפָּרָה. וְנֶחְשָׁב הַהוֹרֵג כְּשׁוֹפֵךְ דַּם נָקִי וְחָסִיד. שֶׁנֶּאֱמַר (תהילים ע\"ט:ב'). בְּשַׂר חֲסִידֶיךָ לְחַיְתוֹ אָרֶץ. וְאָמְרוּ רַבּוֹתֵינוּ זִכְרוֹנָם לִבְרָכָה כִּי זֶה נֶאֱמַר גַּם עַל הָרְשָׁעִים שֶׁבָּהֶם. שֶׁנֶּאֱמַר עֲלֵיהֶם (ירמיה ה':ח'). סוּסִים מְיֻזָּנִים מַשְׁכִּים הָיוּ. כִּי נֶחְשְׁבוּ כַּחֲסִידִים. לְפִי שֶׁנַּעֲשָׂה בָּהֶם הַדִּין. כְּמוֹ שֶׁכָּתוּב וְנִקְלָה אָחִיךָ לְעֵינֶיךָ כֵּיוָן שֶׁלָּקָה הֲרֵי הוּא כְּאָחִיךָ.\nAnd that which our Rabbis, may their memory be blessed, said (Yoma 86b) [regarding] one who has [the iniquity of the] profanation of [God’s] name in his hands, “Repentance, Yom Kippur and afflictions suspend [the punishment], but death absolves” - it is because death absolves any sin for which repentance is effective. And if he is killed - but confessed before his death when the fear of death fell upon him - he receives atonement; and [his] killer is considered like someone who spills the blood of someone pure and pious - as it is stated (Psalms 79:2), “the flesh of Your faithful for the wild beasts.” And our Rabbis, may their memory be blessed, said (Midrash Tehillim 32; Shemot Rabbah 53:2) that this is also stated about the evildoers among them; as it is stated about them (Jeremiah 5:8), “They were well-fed, lusty stallions.” For they were considered like pious ones, because the judgement was meted out upon them. As it is written (Deuteronomy 25:3), “and your brother be degraded before your eyes” - once he was lashed, he is certainly like your brother.\n\n[5] Bava Metzia 58b:13 (Bava Metzia)\nהכל ס\"ד אלא אימא כל היורדין לגיהנם עולים חוץ משלשה שיורדין ואין עולין ואלו הן הבא על אשת איש והמלבין פני חבירו ברבים והמכנה שם רע לחבירו מכנה היינו מלבין אע\"ג דדש ביה בשמיה\n\n[6] Care of the Critically Ill, Responsa of Rav Moshe Feinstein, Iggeros Moshe, Choshen Mishpat II 73 19 (Care of the Critically Ill)\nחדא דאין יודעין שאסור ליגע בגוסס והנוגע בו ה\"ז כשופך דמים, כדתניא במס׳ שמחות פ\"א ה\"ד ונפסק ברמב\"ם פ\"ד מאבל ה\"ה והובא בש\"ך יו\"ד סימן של\"ט סק\"ה, ועוד דאף אם יודעין זה לא איכפת להו ברציחה כזו דע\"י נגיעה לגוסס, ואולי ליכא איסור זה לבני נח, דהא איתא בע\"ז דף י\"ח ע\"א בעובדא דר׳ חנינא בן תרדיון שגזרו עליו מלכות רומי לשרפו על שהיה עוסק בתורה ומקהיל קהלות ברבים והקיפוהו בחבילי זמורות והציתו בהן את האור והביאו ספוגין של צמר ושראום במים והניחום על לבו כדי שלא תצא נשמתו במהרה ולא רצה הוא לפתוח את פיו כדי שתכנס בו האש וימות מהרה מטעם שאסור לחבול בעצמו, וכשאמר לו קלצטונירי שאם ירבה בשלהבת ונוטל ספוגין של צמר מעל לבו יביאנו לחיי העוה\"ב השיב לו הן וגם נשבע לו\nThe Talmud and the Rambam [Laws of Mourning 4: [5]], and likewise the Shakh in Yoreh De'ah 339, warn against any kind of intervention with a patient in the goses state; even moving him is prohibited. as a flickering candle. If you reach out to try to fix the wick, it is likely that you will extinguish the flame. The Talmud [Avodah Zarah 18] describes the martyrdom of Rebbe Chanina ben Tradyon, who was burned at the stake because he had been caught teaching Torah. To prolong his agony, the executioner placed wads of wet wool on his chest. His students, seeing his great anguish, pleaded: \"Open your mouth and breathe in the flames so that you will die more quickly.\" Rebbe Chanina refused, stating that it is forbidden to shorten one's life by any action [of one's own]. However, when the executioner asked Rebbe Chanina whether he would be guaranteed a place in the World to Come if he removed the wads of wool from his chest and increased the flames that he had [earlier] reduced in order to prolong the dying process, Rebbe Chanina answered in the affirmative.\n\n[7] Mishneh Torah, Repentance 3:14 (Mishneh Torah, Repentance)\nכָּל אֶחָד וְאֶחָד מֵעֶשְׂרִים וְאַרְבָּעָה אֲנָשִׁים אֵלּוּ שֶׁמָּנִינוּ אַף עַל פִּי שֶׁהֵן מִיִּשְׂרָאֵל אֵין לָהֶם חֵלֶק לָעוֹלָם הַבָּא. וְיֵשׁ עֲבֵרוֹת קַלּוֹת מֵאֵלּוּ וְאַף עַל פִּי כֵן אָמְרוּ חֲכָמִים שֶׁהָרָגִיל בָּהֶן אֵין לָהֶם חֵלֶק לָעוֹלָם הַבָּא (וּכְדֵי) [וּכְדַאי] הֵן לְהִתְרַחֵק מֵהֶן וּלְהִזָּהֵר בָּהֶן. וְאֵלּוּ הֵן. הַמְכַנֶּה שֵׁם לַחֲבֵרוֹ. וְהַקּוֹרֵא לַחֲבֵרוֹ בְּכִנּוּיוֹ. וְהַמַּלְבִּין פְּנֵי חֲבֵרוֹ בָּרַבִּים. וְהַמִּתְכַּבֵּד בִּקְלוֹן חֲבֵרוֹ. וְהַמְבַזֶּה תַּלְמִידֵי חֲכָמִים. וְהַמְבַזֶּה רַבּוֹתָיו. וְהַמְבַזֶּה אֶת הַמּוֹעֲדוֹת. וְהַמְחַלֵּל אֶת הַקָּדָשִׁים. בַּמֶּה דְּבָרִים אֲמוּרִים שֶׁכָּל אֶחָד מֵאֵלּוּ אֵין לוֹ חֵלֶק לָעוֹלָם הַבָּא כְּשֶׁמֵּת בְּלֹא תְּשׁוּבָה אֲבָל אִם שָׁב מֵרִשְׁעוֹ וּמֵת וְהוּא בַּעַל תְּשׁוּבָה הֲרֵי זֶה מִבְּנֵי הָעוֹלָם הַבָּא שֶׁאֵין לְךָ דָּבָר שֶׁעוֹמֵד בִּפְנֵי הַתְּשׁוּבָה. אֲפִלּוּ כָּפַר בָּעִקָּר כָּל יָמָיו וּבָאַחֲרוֹנָה שָׁב יֵשׁ לוֹ חֵלֶק לָעוֹלָם הַבָּא שֶׁנֶּאֱמַר (ישעיה נז יט) \"שָׁלוֹם שָׁלוֹם לָרָחוֹק וְלַקָּרוֹב אָמַר ה' וּרְפָאתִיו\". כָּל הָרְשָׁעִים וְהַמּוּמָרִים וְכַיּוֹצֵא בָּהֶן שֶׁחָזְרוּ בִּתְשׁוּבָה בֵּין בְּגָלוּי בֵּין בְּמַטְמוֹנִיּוֹת מְקַבְּלִין אוֹתָן שֶׁנֶּאֱמַר (ירמיה ג יד) \"שׁוּבוּ בָּנִים שׁוֹבָבִים\". אַף עַל פִּי שֶׁעֲדַיִן שׁוֹבָב הוּא שֶׁהֲרֵי בַּסֵּתֶר שָׁב וְלֹא בְּגָלוּי מְקַבְּלִין אוֹתוֹ בִּתְשׁוּבָה:\nEach and every one of the enumerated twenty-four different categories of persons, Israelites though they be, have no share in the World to Come. And, there are yet lesser transgressions than those referred to concerning which the sages, nevertheless, said, that he who makes a practice to violate them has no share in the World to Come, and that they are of sufficient importance to be kept at a distance, and to watch out against them. They are: he who gives an alias name to his friend; he who calls his friend by his aliases; he who shames his friend publicly; he who glorifies himself by disgracing his friend; he who insults scholars; he who insults his masters; he who despises holy times; he who profanes holy objects. That is saying, that none of these will have a share in the World to Come, if he dies without repentance; but if he repent from his wickedness and died in a state of repentance, he is, indeed, of the sons of the World to Come, as there is not a thing to stand in the way of repentance. Even if one who denied the existence of God all of his life but in the end repented, has a share in the World to Come, for it is said: \"Peace, peace, to him that is far off, and to him that is near, saith the Lord; and I will heal him\" (Is. 57.19). All of the wicked, and apostates and their like who turned in repentance, whether publicly or secretly, should be accepted back into the folds of Israel, even as it is said: \"Return ye backsliding children\" (Jer. 3.22)—though he still be backsliding, for, 10, he repented secretly and not publicly, yet is his repentence accepted.\n\nAnswer segments:\n(0) sources=[]: The statement appears in **Bava Metzia 58b**. A *tanna* (a reciter of baraitot) taught before Rav Nachman bar Yitzchak: \n(1) sources=[1]: כל המלבין פני חבירו ברבים כאילו שופך דמים\n(2) sources=[]: , \"Anyone who whitens his fellow's face in public is as though he sheds blood.\"\n\nRav Nachman approved and explained the comparison: \n(3) sources=[1]: שפיר קא אמרת דחזינא ליה דאזיל סומקא ואתי חוורא\n(4) sources=[]: , \"You have spoken well, for I have seen that the red goes away and the white comes.\" The shamed person's blood visibly drains from his face.\n\n**The continuation of the passage**\n\n- Abaye asks Rav Dimi what people in the West (Eretz Yisrael) are especially careful about. He answers: \n(5) sources=[1]: באחוורי אפי\n(6) sources=[]: , \"about whitening faces.\"\n- Rabbi Chanina's teaching follows. The Gemara reformulates it to mean that \n(7) sources=[5]: כל היורדין לגיהנם עולים חוץ משלשה שיורדין ואין עולין\n(8) sources=[]: , \"all who descend to Gehinnom ascend, except three who descend and do not ascend.\" One of the three is \n(9) sources=[5]: המלבין פני חבירו ברבים\n(10) sources=[]: , the one who whitens his fellow's face in public.\n\n**Related sources**\n\n- Pirkei Avot 3:11 lists \n(11) sources=[3]: one who causes his fellow's face to blush in public\n(12) sources=[]:  among those who have \n(13) sources=[3]: not a share in the world to come\n(14) sources=[]: .\n- The Rambam (Hilchot De'ot 6:8) rules that \n(15) sources=[0]: it is forbidden to put an Israelite to shame, needless to say publicly. Although he who does put his fellow to shame is not flogged, it is a grievous sin.\n(16) sources=[]: \n- In Hilchot Teshuvah 3:14, the Rambam adds that this loss of the World to Come applies \n(17) sources=[7]: if he dies without repentance\n(18) sources=[]: ."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbStG975CfnGAkb1G8DF",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Source 1 is Bava Metzia 58b; a tanna taught before Rav Nachman bar Yitzchak.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Quotes source 1 exactly.\"},{\"i\":2,\"verdict\":\"supported\",\"note\":\"Accurate translation of the baraita.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Quotes source 1 accurately.\"},{\"i\":4,\"verdict\":\"supported\",\"note\":\"Translation fits; blood draining from face is a reasonable reading of 'red goes, white comes'.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Quotes Abaye/Rav Dimi exchange in source 1.\"},{\"i\":6,\"verdict\":\"partial\",\"note\":\"Translation is fine, but 'West (Eretz Yisrael)' and Abaye asking Rav Dimi are partly outside the text; source says 'in the West'.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Quotes source 5; Gemara reformulates Rabbi Chanina's statement.\"},{\"i\":8,\"verdict\":\"supported\",\"note\":\"Translation matches source 5.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Source 5 lists the one who whitens a fellow's face publicly.\"},{\"i\":10,\"verdict\":\"supported\",\"note\":\"Matches source 5.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Matches Pirkei Avot 3:11.\"},{\"i\":12,\"verdict\":\"supported\",\"note\":\"Connective; consistent with Avot.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Matches Avot 3:11.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Matches Mishneh Torah, Human Dispositions 6:8.\"},{\"i\":16,\"verdict\":\"no_claim\",\"note\":\"Empty segment.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Source 7 says this applies if he dies without repentance.\"},{\"i\":18,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 7983,
+   "output_tokens": 732,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

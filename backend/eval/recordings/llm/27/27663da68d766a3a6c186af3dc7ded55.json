@@ -1,0 +1,93 @@
+{
+ "key": "27663da68d766a3a6c186af3dc7ded55",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: Where does the Talmud say that whoever saves a single life is as if he saved an entire world?\n\nSources:\n[0] Avot DeRabbi Natan 31:2 (Avot DeRabbi Natan)\nבעשרה מאמרות נברא העולם וכי מה צורך לבאי עולם בכך אלא ללמדך שכל העושה מצוה אחת וכל המשמר שבת אחד וכל המקיים נפש אחת [מעלה עליו הכתוב] כאילו קיים עולם מלא שנברא בעשרה מאמרות. וכל העובר עבירה אחת וכל המחלל שבת אחד וכל המאבד נפש אחת מעלין עליו כאילו איבד עולם מלא שנברא בעשרה מאמרות שכן מצינו בקין שהרג את הבל אחיו שנא׳ (בראשית ד׳:י׳) קול דמי אחיך דם אחד שפך דמים רבים נאמר אלא מלמד שדם בניו ובני בניו וכל תולדותיו עד סוף כל הדורות שעתידין לצאת ממנו כולם היו עומדין וצועקין לפני הקב״ה (הא למדת שאדם אחד שקול כנגד מעשה בראשית כולו):\nBY TEN SAYINGS WAS THE WORLD CREATED . What need is there for mankind to [know] this? It is to teach that if a person performs one precept, or keeps one Sabbath, or saves one life, Scripture imputes it to him as though he had saved a whole world which was created by ten sayings. And if a person commits one sin, or profanes one Sabbath, or destroys one life, Scripture imputes it to him as though he had destroyed a whole world which was created by ten sayings. We find it so with Cain who slew his brother Abel; as it is stated, The voice of thy brother’s bloods crieth unto Me . . The Heb. noun is plural. He shed the blood of one person, yet Scripture speaks of many bloods! But it teaches you that the blood of his sons, of his sons’ sons and of his descendants to the end of all generations that were destined to issue from him, all stood and cried to the Holy One, blessed be He. Hence you learn that one man is equal in worth to the entire creation.\n\n[1] Midrash Mishlei 1:8 (Midrash Mishlei)\n[8] \"My son, if sinners entice you, do not consent!\" - Rabbi Shimon ben Yochai said: From whom did Solomon learn? From the wisdom of his father David, who said (Proverbs 13:21): \"Sinners are pursued by evil.\" Therefore, Solomon foresaw with his wisdom and said, \"My son, if sinners entice you, do not consent.\" If they say, 'So-and-so is rich; let's go and kill him and take his money,' do not listen to them, because all their thoughts are for evil. And if you do so, you will be found to be fulfilling all the commandments in the Torah, and whoever fulfills one commandment is as if he fulfilled the entire Torah, and whoever saves one soul from Israel is as if he saved a whole world, and whoever destroys one soul from Israel is as if he destroyed a whole world. Moreover, his sins are hidden from him for the future to come.\n\n[2] Sanhedrin 37a:13 (Sanhedrin)\nלפיכך נברא אדם יחידי ללמדך שכל המאבד נפש אחת מישראל מעלה עליו הכתוב כאילו איבד עולם מלא וכל המקיים נפש אחת מישראל מעלה עליו הכתוב כאילו קיים עולם מלא\n[Returning to the first explanation:] Therefore a singular man was created-- to teach you that anyone who causes one Israelite life to be lost, Scripture accounts to him as if he caused a whole world to be lost; and anyone who sustains one Israelite life, Scripture accounts to him as if he sustained an entire world.\n\n[3] Jerusalem Talmud Sanhedrin 4:9:1 (Jerusalem Talmud Sanhedrin)\nמשנה: כֵּיצַד מְאַיְימִין עַל עֵידֵי נְפָשׁוֹת הָיוּ מַכְנִיסִין אוֹתָן וּמְאַיְימִין עֲלֵיהֶן שֶׁמָּא תֹאמְרוּ מֵאֹמֶד וּמִשְּׁמוּעָה עֵד מִפִּי עֵד וּמִפִּי אָדָם נֶאֱמָן שְׁמַעְתֶּם אוֹ שֶׁמָּא אֵי אַתֶּם יוֹדְעִין שֶׁסּוֹפֵינוּ לִבְדּוֹק אֶתְכֶם בִּדְרִישָׁה וּבַחֲקִירָה. הֱווּ יוֹדְעִין שֶׁלֹּא כְדִינֵי מָמוֹנוֹת דִּינֵי נְפָשׁוֹת. דִּינֵי מָמוֹנוֹת אָדָם נוֹתֵן מָמוֹן וּמִתְכַּפֵּר לוֹ. דִּינֵי נְפָשׁוֹת דָּמוֹ וְדַם זַרְעִיּוֹתָיו תְּלוּיִין בּוֹ עַד סוֹף כָּל הַדּוֹרוֹת. שֶׁכֵּן מָצִינוּ בְקַיִן כְּשֶׁהָרַג אֶת אָחִיו שֶׁנֶּאֱמַר בּוֹ קוֹל דְּמֵי אָחִיךָ צֹעֲקִים אֵלַי מִן הָאֲדָמָה: אֵינוֹ אוֹמֵר דַּם אָחִיךָ אֶלָּא דְּמֵי אָחִיךָ דָּמוֹ וְדַם זַרְעִיּוֹתָיו. דָּבָר אַחֵר דְּמֵי אָחִיךָ שֶׁהָיָה דָמוֹ מוּשְׁלָךְ עַל הָעֵצִים וְעַל הָאֲבָנִים. לְפִיכָךְ נִבְרָא הָאָדָם יְחִידִי בָעוֹלָם לְלַמֵּד שֶׁכָּל הַמְאַבֵּד נֶפֶשׁ אַחַת מַעֲלִין עָלָיו כְּאִילּוּ אִיבֵּד עוֹלָם מָלֵא. וְכָל הַמְקַיֵים נֶפֶשׁ אַחַת מַעֲלִין עָלָיו כְּאִילּוּ קִיֵים עוֹלָם מָלֵא. וּמִפְּנֵי שְׁלוֹם הַבִּרְיוֹת שֶׁלֹּא יֹאמַר אָדָם לַחֲבֵרוֹ אַבָּא גָדוֹל מֵאָבִיךָ וְשֶׁלֹּא יְהוּ הַמִּינִין אוֹמְרִים הַרְבֵּה רְשׁוּיוֹת יֵשׁ בַּשָּׁמָיִם. וּלְהַגִּיד גְּדוּלָּתוֹ שֶׁל מֶלֶךְ מַלְכֵי הַמְּלָכִים הַקָּדוֹשׁ בָּרוּךְ הוּא שֶׁאָדָם טוֹבֵעַ כַּמָּה מַטְבְּעוֹת בְּחוֹתָם אֶחָד וְכוּלָּן דּוֹמִין זֶה לָזֶה. וּמֶלֶךְ מַלְכֵי הַמְּלָכִים הַקָּדוֹשׁ בָּרוּךְ הוּא טָבַע כָּל אָדָם בְּחוֹתָמוֹ שֶׁל אָדָם הָרִאשׁוֹן וְאֵין אֶחָד דּוֹמֶה לַחֲבֵרוֹ. לְפִיכָךְ כָּל אֶחָד וְאֶחָד חַיָיב לוֹמַר בִּשְׁבִילִי נִבְרָא הָעוֹלָם. וְשֶׁמָּא תֹאמְרוּ מַה לָּנוּ וְלַצָּרָה הַזֹּאת וַהֲלֹא כְבָר נֶאֱמַר וְהוּא עֵד אוֹ רָאָה אוֹ יָדָע וְגו׳. שֶׁמָּא תֹאמְרוּ מַה לָּנוּ לָחוּב בְּדָמוֹ שֶׁל זֶה וַהֲלֹא כְבָר נֶאֱמַר וּבַאֲבֹד רְשָׁעִים רִנָּה:\nMISHNAH: How does one instill fear in witnesses in criminal cases ? One brings them in and instills fear in them. Maybe you would testify by a guess, or by a rumor, or from the mouth of a witness, or you heard it from a trustworthy source , or maybe you do not know that we shall examine you by cross-examination and interrogation . You should know that criminal trials are not like civil trials. In civil trials a person pays money and is forgiven. In criminal trials, his blood and the blood of all his descendants hang in the balance, to the end of all generations. So we find when Cain slew his brother, it is said: The sounds of your brother’s bloods cry to me from the earth . 4:10 ; cf. Gen. rabba 22(21). . It does not say your brother’s blood but your brother’s bloods , his blood and that of his descendants. Another explanation 22(22). : Your brother’s bloods , the blood was splashed on trees and stones. Therefore man was created single in the world to teach that for anybody who destroys a single life it is counted as if he destroyed an entire world, and for anybody who preserves a single life it is counted as if he preserved an entire world. And because of peace among men, that nobody could say to another, my father was greater than your father. And that sectarians . 11:1 , he is no power in Heaven. could not say, there are a plurality of powers in Heaven. And to proclaim the greatness of the King over kings of kings, the Holy One, praise to Him. For a man coins many coins with one die; they are one like the other. But the King over kings of kings, the Holy One, praise to Him, stamps every man with the stamp of the first man, but no one is like any other. Therefore, everybody is required to say, the world was created for me. Maybe you will say, why should we go to all this trouble? There already is written: If he is a witness, or saw, or knew . 5:1 . As usual, the implication is from the part of the verse which is not quoted: If he do not tell, he has to bear his sin. , etc. Maybe you will say, why should we be guilty of this man’s blood? There already is written: In destruction of evildoers is clamor . 11:10 . .\n\n[4] Kitzur Shulchan Arukh 201:1 (Kitzur Shulchan Arukh)\nהמאבד עצמו לדעת, הוא רשע שאין למעלה ממנו, שנאמר ואך את דמכם לנפשותיהם אדרוש, ובשביל יחיד נברא העולם, וכל המאבד נפש אחת מישראל מאבד עולם מלא ולכן אין מתעסקין עמו לכל דבר, לא קורעין ולא מתאבלין עליו ואין מספידין אותו, אבל קוברין אותו ומטהרין אותו ומלבישין אותו תכריכין. כללו של דבר כל שהוא משום כבוד החיים עושין לו.\nA person who commits suicide is unsurpassed in wickedness, as it is said, \"However of the blood of your souls, I will demand an account.\" 9:5. The world was created for a single person, (to indicate that) anyone who destroys one Jewish life is considered to have destroyed a whole world. 37a. He should, therefore, not be attended in any way. Garments should not be torn for him, he should not be mourned, nor should he be eulogized. However, he should be buried, ritually purified and dressed in shrouds. The rule is: anything that is done out of respect to the living, should be done for him. , see Chassam Sofer Section Yorah Deiah 326.\n\n[5] Mishneh Torah, Murderer and the Preservation of Life 1:16 (Mishneh Torah, Murderer and the Preservation of Life)\nאַף עַל פִּי שֶׁאֵין לוֹקִין עַל לָאוִין אֵלּוּ מִפְּנֵי שֶׁאֵין מַעֲשֶׂה בָּהֶן חֲמוּרִים הֵם. שֶׁכָּל הַמְאַבֵּד נֶפֶשׁ אַחַת מִיִּשְׂרָאֵל כְּאִלּוּ אִבֵּד כָּל הָעוֹלָם כֻּלּוֹ. וְכָל הַמְקַיֵּם נֶפֶשׁ אַחַת מִיִּשְׂרָאֵל כְּאִלּוּ קִיֵּם כָּל הָעוֹלָם כֻּלּוֹ:\n\n[6] Berakhot 17b:2 (Berakhot)\nשמעו אלי אבירי לב הרחוקים מצדקה רב ושמואל ואמרי לה רבי יוחנן ורבי אלעזר חד אמר כל העולם כולו נזונין בצדקה והם נזונין בזרוע וחד אמר כל העולם כולו נזונין בזכותם והם אפילו בזכות עצמן אין נזונין כדרב יהודה אמר רב\nRab and Samuel (another version : R. Johanan and R. Eleazar) [differ in interpretation]. One says : The whole world is nourished through righteousness, but the \"stout-hearted\" are nourished by the arm. The other says : The whole world is nourished through their merit, but they are not nourished even by their own merit. This is like the statement of Rab Judah who says in the name of Rab :\n\n[7] Tosafot on Berakhot 37a:3:1 (Tosafot on Berakhot)\nבורא נפשות רבות וחסרונם - כמו לחם ומים שאי אפשר בלא הם ועל כל מה שברא להחיות בהם נפש כל חי כלומר על כל מה שבעולם שגם אם לא בראם יכולין העולם לחיות בלא הם שלא בראם כי אם לתענוג בעלמא כמו תפוחים וכיוצא בהן ומסיים ברוך חי העולמים ובירושלמי ברוך אתה ה' חי העולמים:\nWHO CREATES THE MANY FORMS OF LIFE AND THEIR NEEDS FOR ALL THAT YOU HAVE CREATED. Tosfos will teach us the meaning of this b’rochoh which is recited so often. וחסרונם and that which they lack, refers to necessities such as bread and water, without which it is impossible to survive. After thanking Hashem for the necessities we add: Together with all that he created to give life through them for all the living. This means that Hashem created the necessities together with all else that there is in this world, that even if he had not created them the world would still be able to live without them. For he created them only for mere enjoyment such as apples and similar foods. And we conclude this b’rochoh with, blessed is the source of life of the worlds. And in Yerushalmee the conclusion is blessed are you Hashem the source of life of the worlds.\n\nAnswer segments:\n(0) sources=[]: The teaching appears in **both Talmuds**, in the Mishnah about warning witnesses in capital cases.\n\n**Bavli, Sanhedrin 37a:**\n\n(1) sources=[2]: לפיכך נברא אדם יחידי ללמדך שכל המאבד נפש אחת מישראל מעלה עליו הכתוב כאילו איבד עולם מלא\n(2) sources=[]: , \n(3) sources=[2]: Therefore a singular man was created, to teach you that anyone who causes one Israelite life to be lost, Scripture accounts to him as if he caused a whole world to be lost; and anyone who sustains one Israelite life, Scripture accounts to him as if he sustained an entire world.\n(4) sources=[]: \n\n**Yerushalmi, Sanhedrin 4:9:** The context is explicit. Judges warn witnesses that \n(5) sources=[3]: in criminal trials, his blood and the blood of all his descendants hang in the balance, to the end of all generations\n(6) sources=[]: , learned from Cain's \"brother's bloods\" (דְּמֵי, plural). Then: \n(7) sources=[3]: Therefore man was created single in the world to teach that for anybody who destroys a single life it is counted as if he destroyed an entire world, and for anybody who preserves a single life it is counted as if he preserved an entire world.\n(8) sources=[]: \n\n**A textual difference:** The Bavli text says \n(9) sources=[2]: נפש אחת מישראל\n(10) sources=[]:  (\"one Israelite life\"). The Yerushalmi says only \n(11) sources=[3]: נֶפֶשׁ אַחַת\n(12) sources=[]:  (\"one life\"). Avot DeRabbi Natan likewise has \n(13) sources=[0]: וכל המקיים נפש אחת\n(14) sources=[]:  without \"of Israel.\" Midrash Mishlei \n(15) sources=[1]: whoever saves one soul from Israel is as if he saved a whole world\n(16) sources=[]:  and the Rambam \n(17) sources=[5]: כָּל הַמְקַיֵּם נֶפֶשׁ אַחַת מִיִּשְׂרָאֵל\n(18) sources=[]:  both include it.\n\nAvot DeRabbi Natan grounds the idea in the ten sayings of Creation and concludes \n(19) sources=[0]: that one man is equal in worth to the entire creation."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbSp5aVZeDDiQNMgZt3m",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"partial\",\"note\":\"Both Talmuds are supported by sources 2 and 3, but the Bavli's Mishnah context is not shown in source 2; the Yerushalmi has it.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Accurate quote from Sanhedrin 37a in source 2.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Punctuation only.\"},{\"i\":3,\"verdict\":\"supported\",\"note\":\"Matches the English translation in source 2.\"},{\"i\":4,\"verdict\":\"partial\",\"note\":\"Yerushalmi 4:9 is supported, but 'context is explicit' about judges warning witnesses is only partly stated; the Mishnah does describe warning witnesses.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Matches the Yerushalmi Mishnah.\"},{\"i\":6,\"verdict\":\"supported\",\"note\":\"The Yerushalmi derives this from Cain's 'bloods' plural.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Matches the Yerushalmi translation.\"},{\"i\":8,\"verdict\":\"no_claim\",\"note\":\"Whitespace only.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Source 2 has נפש אחת מישראל.\"},{\"i\":10,\"verdict\":\"supported\",\"note\":\"Yerushalmi lacks 'of Israel'.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Source 3 has נפש אחת without Israel.\"},{\"i\":12,\"verdict\":\"supported\",\"note\":\"ADRN lacks 'of Israel' in this line.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Source 0 has וכל המקיים נפש אחת.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Connector text.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Midrash Mishlei says this.\"},{\"i\":16,\"verdict\":\"no_claim\",\"note\":\"Connector text.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Rambam text includes מיִשראל.\"},{\"i\":18,\"verdict\":\"supported\",\"note\":\"Both Midrash Mishlei and Rambam include 'of Israel'.\"},{\"i\":19,\"verdict\":\"supported\",\"note\":\"ADRN ties it to ten sayings and says one man equals the entire creation.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 6837,
+   "output_tokens": 788,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

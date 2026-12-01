@@ -188,6 +188,9 @@ WORK_FAMILIES = {
 
 _HE_PREFIX = r"(?<![א-ת])[והבכלמש]{0,2}"
 _NUM = r"[א-ת]{1,4}[׳״\"']?[א-ת]?"
+# A numeral ends where its word does: not before a letter, nor before a vowel point or cantillation
+# mark ("דברים שֶׁאָדָם" is "things that a person", not Deuteronomy 300).
+_END = r"(?![א-ת\u0591-\u05C7])"
 
 
 @dataclass(frozen=True)
@@ -210,13 +213,19 @@ def _parsers() -> list[Parser]:
     out: list[Parser] = []
     for title, (en, he) in TANAKH.items():
         out.append((title, re.compile(rf"\b(?:{_alt(en)})\s+(?P<c>\d{{1,3}})(?::(?P<v>\d{{1,3}}))?\b"), "en"))
-        he_loc = rf"\s+(?:פרק\s+)?(?P<c>{_NUM})(?:,\s*(?P<v>{_NUM}))?(?![א-ת])"
+        he_loc = rf"\s+(?:פרק\s+)?(?P<c>{_NUM})(?:,\s*(?P<v>{_NUM}))?{_END}"
         out.append((title, re.compile(rf"{_HE_PREFIX}(?:{_alt(he)}){he_loc}"), "he"))
     for title, he_name in TALMUD.items():
         out.append((title, re.compile(rf"\b{title}\s+(?P<d>\d{{1,3}})(?P<a>[ab])\b"), "daf_en"))
         out.append((title, re.compile(rf"(?:מסכת|במסכת|בבלי)\s+{he_name}(?![א-ת])"), "name"))
         # A daf ends at its "." or ":"; a numeral right after it is chapter:halakha ("ברכות ח:יד").
-        daf = rf"\s+(?:דף\s+)?(?P<d>{_NUM})\s*(?P<a>[.:])(?![\dא-ת])"
+        # The amud may also be written out: "שבת נ\"ד, ב'", "שבת נד ע\"ב", and in a commentator's
+        # parentheses as a bare letter: "(ברכות כח א)".
+        daf = (
+            rf"\s+(?:דף\s+)?(?P<d>{_NUM})"
+            rf"(?:\s*(?P<a>[.:])(?![\dא-ת])|,\s*(?P<a2>[אב])['׳]{_END}|\s+ע[\"״]?(?P<a3>[אב]){_END}"
+            rf"|\s+(?P<a4>[אב])(?=\s*\)))"
+        )
         out.append((title, re.compile(rf"{_HE_PREFIX}{he_name}{daf}"), "daf_he"))
     for title in [*TALMUD, *MISHNAH_ONLY]:
         loc = r"\s+(?P<c>\d{1,2})(?::(?P<v>\d{1,2}))?"
@@ -225,9 +234,7 @@ def _parsers() -> list[Parser]:
     loc = r"\s+(?P<c>\d{1,3})(?::(?P<v>\d{1,2}))?"
     out.append(("Shulchan Arukh", re.compile(rf"\b(?:Shulchan Arukh|Shulchan Aruch|SA),?\s+{oc}{loc}"), "sa"))
     out.append(("Shulchan Arukh", re.compile(rf"\b{oc}{loc}"), "sa"))
-    he_oc = (
-        rf"(?:או\"ח|או״ח|אורח חיים)\s+(?:סימן\s+)?(?P<c>{_NUM})(?:,?\s*(?:סעיף\s+)?(?P<v>{_NUM}))?(?![א-ת])"
-    )
+    he_oc = rf"(?:או\"ח|או״ח|אורח חיים)\s+(?:סימן\s+)?(?P<c>{_NUM})(?:,?\s*(?:סעיף\s+)?(?P<v>{_NUM}))?{_END}"
     out.append(("Shulchan Arukh", re.compile(he_oc), "sa_he"))
     mt = (
         r"\b(?:Rambam|Maimonides|Mishneh Torah)(?:'s)?,?\s+(?:Laws of|Hilchot|Hilkhot|Hilchos)\s+"
@@ -239,7 +246,7 @@ def _parsers() -> list[Parser]:
     mt_he = (
         rf"{_HE_PREFIX}(?:רמב[\"״”]ם|משנה תורה),?\s*\(?\s*(?:הלכות|הל['׳])\s+"
         rf"(?P<book>{'|'.join(re.escape(b) for b in _MT_HE_BOOKS)})(?![א-ת])"
-        rf"(?:\s+(?:פרק\s+)?(?P<c>{_NUM})(?:\s*[,:]\s*(?:הלכה\s+)?(?P<v>{_NUM}))?(?![א-ת]))?"
+        rf"(?:\s+(?:פרק\s+)?(?P<c>{_NUM})(?:\s*[,:]\s*(?:הלכה\s+)?(?P<v>{_NUM}))?{_END})?"
     )
     out.append(("Rambam", re.compile(mt_he), "mt_he"))
     # "מה משמעות התוספות האלה": a plural noun, not Tosafot.
@@ -275,7 +282,8 @@ def _ref(family: str, kind: str, m: re.Match[str]) -> str | bool | None:
         d = gematria(g["d"])
         if d is None or d < 2:
             return False
-        return f"{family} {d}{'a' if g['a'] == '.' else 'b'}"
+        amud = g.get("a") or g.get("a2") or g.get("a3") or g.get("a4")
+        return f"{family} {d}{'a' if amud in ('.', 'א') else 'b'}"
     if kind == "mt":
         name = g["book"].strip()
         book = MT_NAMES.get(_book_key(name))
@@ -437,7 +445,8 @@ def _a_sent_commentary_on(text: str, m: Mention, refs: list[str]) -> bool:
     - "X on <place>" / "X על <place>" ("Kli Yakar (on Leviticus 19:18)", "מראית העין על עבודה זרה
       ד:"), any commentator, as long as a commentary on that place was sent;
     - the commentator named within the few lines before ("Tosafot on Berakhot ... - Berakhot 2b:
-      Rashi explains ..., Tosafot asks ..."), for a commentator whose comment on that place was sent.
+      Rashi explains ..., Tosafot asks ..."), or right after ("the difficulty from Bava Kamma 17a:
+      Tosafot ask ..."), for a commentator whose comment on that place was sent.
     Review of every recorded answer: 4 of the 14 flagged ones were a sent commentary named this way.
     The cost: a Gemara named within those lines of its sent Tosafot is not flagged."""
     assert m.ref is not None
@@ -447,7 +456,7 @@ def _a_sent_commentary_on(text: str, m: Mention, refs: list[str]) -> bool:
         return False
     if _ON_BEFORE.search(text[max(0, m.start - 16) : m.start]):
         return True
-    window = normalize(text[max(0, m.start - 400) : m.start]).lower()
+    window = normalize(text[max(0, m.start - 400) : m.start + len(m.text) + 120]).lower()
     return any(normalize(n).lower() in window for c in on_it for n in (_names(c) if c in NAMED else [c]))
 
 

@@ -29,7 +29,7 @@ from typing import Any
 
 from chavruta.corpus import Chunk
 from chavruta.llm import ANSWER_MODEL, LLM, MissingRecordingError, iter_recordings
-from chavruta.lookup import Found, Planned, SefariaLookup
+from chavruta.lookup import MAX_VERSES, Found, Plan, Planned, SefariaLookup, start_of
 from chavruta.mentions import Mention, named_in, unretrieved
 from chavruta.retrieval import Retriever, matches
 from chavruta.scope import (
@@ -454,17 +454,20 @@ class Chavruta:
             return None
         return self._planner.submit(self.lookup.safe_plan, question, context)
 
-    def look_up(self, planning: Future[Planned], query: str, library_best: float | None) -> Found | None:
-        """Looks up only if the library's best source is weak (below SEARCH_BELOW) or the question
-        names a work or a place the library does not hold; a question the library answers well is
-        never touched. A planned place the library holds is not fetched. Any failure, or a planner
-        slower than PLAN_TIMEOUT, leaves the library's sources as they were."""
+    def look_up(self, planning: Future[Planned], query: str, library: Sequence[Source] = ()) -> Found | None:
+        """Looks up only if the library's best source is weak (below SEARCH_BELOW), the question
+        names a work or a place the library does not hold, or it asks how the tradition reads a
+        verse or a story while all the library offers near the top is verses (it holds no midrash
+        or commentary on the Torah). Any other question the library answers well is never
+        touched. A planned place the library holds is not fetched. Any failure, or a planner slower
+        than PLAN_TIMEOUT, leaves the library's sources as they were."""
         assert self.lookup is not None
         try:
             planned = planning.result(timeout=PLAN_TIMEOUT)
         except TimeoutError:
             return Found(errors=["planner timed out: lookup skipped"])
         try:
+            library_best = library[0].score if library else None
             weak = library_best is None or library_best < SEARCH_BELOW
             # The question names a work or a place the library does not hold, as the mention
             # detector reads it ...
@@ -472,14 +475,37 @@ class Chavruta:
             # ... or as a planned place whose book the question itself names ("בבבא מציעא דף נט
             # עמוד ב"). That fetches the place, but does not search.
             named = any(named_in(query, ref) for ref in planned.plan.refs if not self.index.has(ref))
-            if not (weak or outside or named):
+            # ... or the planner reads it as a question about how a verse or a story is expounded,
+            # and the library's best sources include a verse: follow that verse's links.
+            verses = self.verses(planned.plan, library, weak) if planned.plan.tradition else []
+            if not (weak or outside or named or verses):
                 return None
             disabled = self.index.disabled
             return self.lookup.fetch_planned(
-                planned, self.index.has, search=weak or outside, blocked=lambda w: w in disabled
+                planned,
+                self.index.has,
+                search=weak or outside or bool(verses),
+                blocked=lambda w: w in disabled,
+                verses=verses,
             )
         except Exception as e:
             return Found(planned.plan, errors=[f"lookup failed: {type(e).__name__}: {e}"])
+
+    def verses(self, plan: Plan, library: Sequence[Source], weak: bool) -> list[str]:
+        """The Tanakh verses whose links a lookup follows: those the planner named that the library
+        holds, then the verses among the library's three best sources. A strong library answer is
+        followed up only if a verse is among those three: a question on a Talmud passage the
+        library holds with Rashi and Tosafot is left to them."""
+
+        def verse(ref: str) -> bool:
+            chunks = self.index.by_ref.get(ref) or []
+            return any(c.category == "Tanakh" for c in chunks) and ":" in ref
+
+        top = [s.ref for s in library[:3] if s.category == "Tanakh" and ":" in s.ref]
+        if not top and not weak:
+            return []
+        planned = [r for r in (start_of(p) for p in plan.refs) if verse(r)]
+        return list(dict.fromkeys([*planned, *top]))[:MAX_VERSES]
 
     def merge(
         self,
@@ -555,7 +581,7 @@ class Chavruta:
         # but does not stop the study of a text.
         sensitive = c.sensitive or (decision.sensitive_area is not None and is_personal(question))
         if planning is not None and may_look and not sensitive:
-            found = self.look_up(planning, query, best)
+            found = self.look_up(planning, query, sources)
             weak = best is None or best < SEARCH_BELOW
             # Library places the planner pointed to are ranked in only when the library was weak:
             # a strong library answer is never re-ranked unless something new was fetched.

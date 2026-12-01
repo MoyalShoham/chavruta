@@ -606,3 +606,43 @@ def test_replay_key_distinguishes_passage_and_history() -> None:
     assert len(keys) == 4
     # In ask mode the source order is retrieval's, so it is not part of the key.
     assert ReplayIndex.key(req(SYSTEM, [], "A (x)")) == ReplayIndex.key(req(SYSTEM, [], "B (x)"))
+
+
+def test_a_word_with_vowel_points_after_a_book_s_name_is_not_a_chapter() -> None:
+    """ "מונה דברים שֶׁאָדָם אוֹכֵל": "things that a person eats", not Deuteronomy 300."""
+    assert find_mentions("החלק השני מונה דברים שֶׁאָדָם אוֹכֵל פֵּרוֹתֵיהֶן") == []
+    assert [m.ref for m in find_mentions("דברים ו, ד")] == ["Deuteronomy 6:4"]
+
+
+@pytest.mark.parametrize(
+    ("text", "ref"),
+    [
+        ("ובפרק במה בהמה (שבת נ\"ד, ב') רב ורבי חנינא", "Shabbat 54b"),
+        ('כמובא בשבת נד ע"ב', "Shabbat 54b"),
+        ('ראה ברכות ב ע"א', "Berakhot 2a"),
+    ],
+)
+def test_a_daf_with_its_amud_written_out_is_a_place(text: str, ref: str) -> None:
+    assert [m.ref for m in find_mentions(text)] == [ref]
+
+
+def test_a_daf_that_a_sent_source_itself_cites_may_be_named() -> None:
+    """The Maharal, sent, cites "(שבת נ"ד, ב')"; the answer says where he quotes it from."""
+    sent = ["ובפרק במה בהמה (שבת נ\"ד, ב') רב ורבי חנינא"]
+    answer = "The Maharal connects the principle to Shabbat 54b, which he quotes."
+    assert unretrieved(answer, {"Netivot Olam"}, sent, ["Netivot Olam, Netiv Hatochacha 2:5"]) == []
+    assert unretrieved(answer, {"Netivot Olam"}, ["בלי מקום"], ["Netivot Olam, Netiv Hatochacha 2:5"])
+
+
+def test_a_commentator_s_own_parenthetical_daf_counts_as_citing_it() -> None:
+    """Rashi, sent, writes "(ברכות כח א)"; the answer says Rashi points to Berakhot 28a."""
+    assert [m.ref for m in find_mentions("כדאיתא לקמן (ברכות כח א) ואותו היום")] == ["Berakhot 28a"]
+    sent = ["כדאיתא לקמן בפרק תפלת השחר (ברכות כח א) ואותו היום"]
+    answer = 'רש"י מפנה לברכות כח ע"א.'
+    assert unretrieved(answer, {"Rashi on Berakhot"}, sent, ["Rashi on Berakhot 12b:23:2"]) == []
+
+
+def test_a_daf_whose_sent_tosafot_is_named_right_after_it_is_covered() -> None:
+    answer = '**הקושיה מבבא קמא י"ז ע"א**\n\nתוספות מקשים מהסוגיה שם.'
+    sent = ["Tosafot on Bava Kamma 17a:7:1", "Kiddushin 40b:8"]
+    assert unretrieved(answer, {"Tosafot on Bava Kamma", "Kiddushin"}, [], sent) == []

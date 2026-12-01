@@ -6,8 +6,9 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
 
 - ask a question and get an answer built from retrieved sources. Each sentence is tied to the
   passage it cites, uncited text is marked, and every source shows its license;
-- ask about a text outside the curated library ("בבא בתרא דף ה עמוד א"): it is looked up on
-  Sefaria for that question, under the same license and grounding rules, and marked as such;
+- ask about a text outside the curated library ("בבא בתרא דף ה עמוד א"), or how the Sages read a
+  Torah story ("why was only Esau's head buried in the cave?"): it is looked up on Sefaria for that
+  question, under the same license and grounding rules, and marked as such;
 - open a sugya with Rashi and Tosafot beside each line and a map of its connections;
 - study in chavruta mode, where the partner asks you questions about a passage;
 - follow Daf Yomi or a plan of your own, with spaced-repetition review cards and personal notes.
@@ -51,7 +52,7 @@ a disagreement, and the evaluation checks that. It closes on Shabbat and Yom Tov
 flowchart LR
     Q[Question<br/>Hebrew or English] --> CLS[Scope classifier<br/>Claude Haiku, JSON schema]
     Q --> RET
-    CLS -->|in scope| PLAN[Lookup planner<br/>Claude Haiku: refs + phrases]
+    CLS -->|in scope| PLAN[Lookup planner<br/>Claude Haiku: refs, phrases,<br/>asks how a verse is read?]
     subgraph RET[Hybrid retrieval]
       BM[BM25<br/>Hebrew-normalised] --> RRF[Reciprocal<br/>rank fusion]
       EMB[multilingual-e5-small<br/>pgvector HNSW] --> RRF
@@ -59,7 +60,7 @@ flowchart LR
     end
     CLS --> DEC{Decide in code:<br/>strictness, relevance,<br/>sensitivity, manipulation}
     RR --> DEC
-    PLAN --> LOOK[Sefaria lookup<br/>places not in the library,<br/>search; open licenses only]
+    PLAN --> LOOK[Sefaria lookup<br/>places not in the library,<br/>a verse's links, search;<br/>open licenses only]
     LOOK -.->|same reranker<br/>and threshold| DEC
     DEC -->|refuse / no source| OUT
     DEC -->|answer| ANS[Claude Opus<br/>search_result blocks,<br/>API citations]
@@ -95,15 +96,21 @@ flowchart LR
   - Follow-ups are classified and searched together with the question before them.
 - **Beyond the library** (`lookup.py`):
   - Claude Haiku plans a lookup while the library is searched: the Sefaria references the question
-    names, and phrases likely to appear in the passage. It never answers.
+    names, phrases likely to appear in the passage, and whether it asks how the tradition reads a
+    verse or a story. It never answers.
   - Sefaria resolves each reference. A place the library holds, under any name or as a range, is not
     fetched, so a question the library answers is untouched. Other places are fetched with their
     context (a daf with Rashi and Tosafot, a chapter cut around the verse); phrases go to Sefaria's
     search.
+  - The library holds the Torah without its commentaries, so for a question on how a verse or a
+    story is read, the verse's links on Sefaria are followed: Rashi on it, the Talmud and the
+    midrash that expound it, Targum Jonathan, each with two lines on either side. Anthologies and
+    modern guides are not.
   - Only openly licensed versions; the text of any other is never stored. Fetched passages go
     through the same reranker and relevance threshold, and are marked "From Sefaria".
-  - It runs only when the library's best source is weak or the question names something outside
-    the library: a question the library answers well is never touched.
+  - It runs only when the library's best source is weak, the question names something outside the
+    library, or it asks how a verse the library holds is read: any other question the library
+    answers well is never touched.
   - Bounded (240 passages, 20 seconds) and safe to fail. Refused, borderline and sensitive
     questions are never looked up.
 - **Study** (`hebcal.py`, `srs.py`, `services.py`):
@@ -284,16 +291,19 @@ CI replays every stored answer against its recorded response, checks that every 
 sources that were sent, and recomputes these reports (`eval_answers score --check`). That proves the
 numbers come from real responses. It is not itself a faithfulness measure.
 
-### Beyond the library: the Sefaria lookup (holdout, 21 questions, run once)
+### Beyond the library: the Sefaria lookup (holdout, 41 questions, run once)
 
-[`eval/lookup-questions.jsonl`](backend/eval/lookup-questions.jsonl) has 45 questions about texts
-outside the library, split 24 dev / 21 holdout with no gold place or topic shared across the split
+[`eval/lookup-questions.jsonl`](backend/eval/lookup-questions.jsonl) has 85 questions about texts
+outside the library, split 44 dev / 41 holdout with no gold place or topic shared across the split
 (nor with the main dev set):
 - **named places**, in learner forms ("בבא מציעא דף נט עמוד ב", "סנהדרין לז ע\"א", "Kiddushin
   29a", "רמב\"ם הלכות תשובה פרק ב הלכה ב");
 - **well-known passages asked about without a place** ("Where does the Talmud tell of Hillel
   teaching a convert on one foot?");
 - **topics** ("Where does the Talmud state that the law of the kingdom is the law?");
+- **how the Sages read a Torah story** (40, added in the third round: "Why was only Esau's head
+  buried in the Cave of Machpelah?", "How was On son of Peleth saved from Korach's rebellion?").
+  The library holds the verse; the answer is in Rashi, the Talmud, the targum or the midrash;
 - **places that do not exist** ("Shabbat 550a"), where the right outcome is no answer.
 
 Every gold place is checked against Sefaria's openly licensed Hebrew text. Each question went
@@ -303,22 +313,30 @@ response and model response is recorded, and CI replays them. Full reports:
 
 | Holdout | Value |
 |---|---:|
-| Gold passage fetched / sent to the model / cited in the answer (19 with a gold place) | 19 / 19 / 19 |
-| Answered (19 with a gold place) | 19 of 19 |
-| Judge: claims fully supported by the sources sent (20 answers) | 90% |
+| Gold passage sent to the model: named places, passages, topics (19) | 19 of 19, all cited |
+| Gold passage sent to the model: Torah stories (20) | **13 of 20** (the engine before: 8) |
+| Answered (39 with a gold place) | 38 of 39 |
+| Judge: claims fully supported by the sources sent (39 answers) | 89% |
 | Licenses of every source sent | Public Domain, CC0, CC-BY, CC-BY-SA |
 | Places that do not exist: declined | 1 of 2 |
-| Answers flagged for naming a source that was not sent | 3 of 20 as run; 0 with the revised detector |
-| Fetching from Sefaria, uncached: median / max | 3.8 s / 7.4 s |
+| Answers flagged for naming a source that was not sent | 3 of 39 (read below) |
+| Fetching from Sefaria, uncached, median / max: story questions | 10.0 s / 18.2 s |
+| The same, the other questions | 4.0 s / 15.2 s |
 
-The planner (median 1.4 s) runs while the library is searched, so it adds no wait of its own.
+The planner (median 1.6 s) runs while the library is searched, so it adds no wait of its own.
+
+**How holdout was used.** The first 21 holdout questions were run once in the second round (19 of
+19, 90% supported). The third round changed the planner's instruction, so they were run again, once,
+with the 20 story questions: the table above is that run. The old engine's 8 of 20 was measured
+afterwards, on the same questions, stopped before the answering model.
 
 **On the library's own questions** (`eval_lookup library`, the main holdout's 129 questions with the
 lookup on, stopped before the answering model):
-- 83 of the 94 questions the library answered send a byte-identical request, so their recorded
+- 82 of the 94 questions the library answered send a byte-identical request, so their recorded
   answers above stand.
-- The other 11 get a fetched source, because the library's best source was weak or the question
-  named something outside it. Their new answers are not recorded or judged.
+- The other 12 get a fetched source, because the library's best source was weak, the question
+  named something outside it, or (one, q015) it asks how a verse is read. Their new answers are not
+  recorded or judged.
 - Gold sources: one the library had sent is no longer sent (q095, the vatikin, Berakhot 9b, pushed
   out by Ein Yaakov, the Tosefta and the Tur), and three questions the library had declined are now
   answered with their gold.
@@ -327,44 +345,46 @@ lookup on, stopped before the answering model):
 
 What this does and does not show:
 
-- **Holdout is mostly named places** (13 of 19), the case the lookup is built for. Topics are the
-  weak kind, because they depend on the planner's phrases finding the passage in Sefaria's search.
-  On dev, 2 of 4 topic questions failed. In one, a library verse scored 0.65 for "אני מצאתיה", and
-  a strong library source deliberately stops the lookup. In the other, the right line (דינא
-  דמלכותא דינא) was fetched but scored under the relevance threshold, so the honest answer was "no
-  source".
-- **Dev was run five times.** Each change, and the measurement that caused it, is in
-  [decisions §15](docs/decisions.md):
-  - ranking fetched passages without vowel points, and with the planner's phrases;
-  - searching when the library is weak;
-  - never touching a question the library answers well;
-  - fetching a place whose book the question names;
-  - not counting "the Rambam" as naming one of his books.
-
-  Dev ended at 20 of 22 gold passages sent and 92% supported. Holdout was run once, after all of
-  them.
-- **I read the 3 flagged answers.**
-  - Two are the detector misreading what was sent: Rambam books written as "Hilchot De'ot" and
-    "Hilchot Evel", and the dafs of a Tosafot that was sent.
-  - The third names Leviticus 19:18, the verse a retrieved Kli Yakar comments on, though the verse
-    itself was not sent. It is written "Kli Yakar (on Leviticus 19:18)", the commentary's own place.
-  - The revised detector ([decisions §3](docs/decisions.md)) reads all three as the sources that were
-    sent, so the recorded answers now carry no flag.
+- **Story questions: 8 gained, 3 lost.** Dev went from 9 to 17 of 20, holdout from 8 to 13. Of the 7
+  holdout misses ([decisions §17](docs/decisions.md)):
+  - two are the classifier and the library stopping the lookup by design: Sarah's death was labelled
+    "mourning", and a Rashi on Berakhot about twilight scored 0.35 for "what was created at twilight";
+  - two followed the wrong verse, or the right one whose 8 links missed the passage;
+  - three were found before and lost: twice the planner planned differently (once naming the verse
+    instead of Shabbat 87a), and once a bug, fixed after holdout (next point).
+- **A bug found on holdout, fixed afterwards.** A linked line comes with two lines on each side, and
+  its daf was then recorded as fetched, so a search hit elsewhere on that daf was skipped. That lost
+  Sanhedrin 109b:16. Re-run up to the sources sent, the fix changes nothing on dev (44 of 44 the
+  same) and 3 holdout questions, one of which now sends its gold (14 of 20). That is not a blind
+  number. The recorded answers are the run's.
+- **It is slower.** Following links means more requests to Sefaria: a median of 14 per question, up
+  from 11, and 10 s of fetching on a story question.
+- **Dev was run five times in the second round.** In the third, each change was measured on dev up
+  to the sources sent, then dev was run in full once. Each change, and the measurement that caused
+  it, is in [decisions §15 and §17](docs/decisions.md). Holdout was run once after each round.
+- **I read the 3 flagged answers.** Two are the detector misreading what was sent: "the Ramban" for
+  his sent Sha'ar HaGemul, and the sent Siftei Chakhamim written in Hebrew. The third names Sanhedrin
+  82b, which a sent Rashi cites; the answer says that daf is not among its sources. The detector was
+  not changed after this holdout run.
 - **The place that does not exist and was "answered"** (Rashi on Bava Kamma 400b) was answered
   with: the sources don't include Bava Kamma, and 400b is probably a typo. Nothing was invented, but
   it is counted as answered.
-- **19 of 19 is 19 questions,** written for this project, like the rest.
+- **These are 39 questions,** written for this project, like the rest.
 
 ## Limitations and next steps
 
 - **A small library, and a lookup for the rest.** The curated, measured library is Torah, Berakhot,
   and the laws of prayer and blessings. Anything else is looked up on Sefaria per question, which
-  is measured on 45 questions, not on the scale of the library's 224. Daf Yomi in 2026 is outside
+  is measured on 85 questions, not on the scale of the library's 224. Daf Yomi in 2026 is outside
   the library, so the daily daf links to Sefaria.
 - **The lookup is a second, less tested path.** Its ranking differs from the library's (no vowel
   points, the planner's phrases added), it depends on a model planning references, and its cache
   of Sefaria responses grows without bound and is never re-read for license changes. It sends the
   planned references and phrases, which come from the question, to Sefaria.
+- **Story questions miss about a third of the time on holdout** (13 of 20). The classifier labels a
+  story with a death in it "mourning", and a sensitive question is not answered from texts no one
+  measured, by design. Changing that is a safety decision, left open. A strong library source stops
+  the lookup even when it is the wrong one, and the planner sometimes names the wrong verse.
 - **The best translations are excluded by license.** The English Talmud is the 1921 Cohen
   translation, not the CC-BY-NC William Davidson edition, and the Shulchan Arukh has no English
   here at all.
@@ -389,4 +409,6 @@ What this does and does not show:
   - more works with open translations, chosen by what learners look up most;
   - a second annotator for the question set;
   - bge-m3, which is better on dev (above), chosen properly with a new holdout set;
-  - the Talmud's own structure (mishnah → gemara → commentaries) as a retrieval signal.
+  - the Talmud's own structure (mishnah → gemara → commentaries) as a retrieval signal;
+  - Rashi on the Torah and the midrash in the measured library, instead of links per question;
+  - fewer, parallel requests to Sefaria for a story question (10 s of fetching now).

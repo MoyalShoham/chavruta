@@ -1,0 +1,93 @@
+{
+ "key": "821b106417a3a4a794abde7b445dea59",
+ "request": {
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 8000,
+  "system": "You check a study assistant's answer against the sources it was given.\n\nFor each numbered segment of the answer, decide:\n- supported: every claim in it is stated in, or follows directly from, the sources listed for it\n  (or, for a segment with no listed sources, from any of the sources shown);\n- partial: some of it is supported and some is not;\n- unsupported: it says something the sources do not say, attributes a view to the wrong person, or\n  names a source that is not shown;\n- no_claim: it makes no claim about the texts (a greeting, a question back to the learner, a\n  transition, a disclaimer).\n\nJudge only against the sources shown, not against your own knowledge. Be strict about who said\nwhat. Keep each note under 25 words.",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Question: What does Kiddushin 29a list as a father's obligations toward his son?\n\nSources:\n[0] Kiddushin 29a:10 (Kiddushin)\nתנינא להא דת\"ר האב חייב בבנו למולו ולפדותו וללמדו תורה ולהשיאו אשה וללמדו אומנות וי\"א אף להשיטו במים רבי יהודה אומר כל שאינו מלמד את בנו אומנות מלמדו ליסטות ליסטות ס\"ד אלא כאילו מלמדו ליסטות:\nA Baraita states: \"A father is obligated to circumcise, redeem, teach Torah to, find a wife for, and teach a trade to his son\". There are those that say \"[there is] even [an obligation to show his son] how to swim\". Rabbi Yehuda Says \"all that does not teach his son craft [or trade] teaches him to steal\" To steal, do you think? [will really be a result of not teaching your son to trade]? Rather, or as if he taught him how to steal.\n\n[1] Yachin on Mishnah Kiddushin 1:52:1 (Yachin on Mishnah Kiddushin)\nכל מצות הבן על האב כל מצות של הבן, שחייב האב, כגון מילה, פדיון הבן, ללמדו תורה, ואומנות, ולשוט בנהר, ולהשיאו אשה [וסי' מפת אשא]:\n\n[2] Rashi on Kiddushin 29a:9:1 (Rashi on Kiddushin)\nהמוטלות (עליו) על האב - כגון הנך דמפרש בברייתא ללמדו תורה ולמולו ולפדותו בה' סלעים אם בכור הוא ולהשיאו אשה וכולה יליף ואזיל מקראי:\n\n[3] Kiddushin 29a:9 (Kiddushin)\nאמר רב יהודה ה\"ק כל מצות הבן המוטלות על האב לעשות לבנו אנשים חייבין ונשים פטורות\nSays Rav Yehudah \"This is what was meant [by the Mishnah when it says \"All the commandments of the son are upon the father...\"]: All the commandments that are incumbent upon a parent to do for his son, men [i.e. the fathers] are obligated to fulfill while women [i.e. the mothers] are exempt\".\n\n[4] Berakhot 18a:1 (Berakhot)\nואין מברכין עליו ואין מזמנין עליו ופטור מקריאת שמע ומן התפלה ומן התפילין ומכל מצות האמורות בתורה ובשבת מיסב ואוכל בשר ושותה יין ומברך ומזמן ומברכין עליו ומזמנין עליו וחייב בכל המצות האמורות בתורה. רשב\"ג אומר מתוך שנתחייב באלו נתחייב בכולן\nnor do others say Grace on his behalf or include him for Zimmun. He is likewise exempt from the reading of the Shema', from Tefillah, Tefillin, and all the commandments mentioned in the Torah. On the Sabbath, however, he may recline at his meal, eat meat and drink wine, say Grace and arrange Zimmun, and others may say Grace on his behalf and include him for Zimmun ; and he is under the obligation of reading the Shema' and Tefillah, and all the commandments mentioned in the Torah. Rabban Simeon b. Gamaliel says : Since he is under the obligation of these, he has obviously the obligation of them all !\n\n[5] Berakhot 54a:6 (Berakhot)\nחייב אדם לברך על הרעה כשם שמברך על הטובה שנאמר (דברים ו, ה) ואהבת את ה' אלהיך בכל לבבך וגו' בכל לבבך בשני יצריך ביצר טוב וביצר הרע ובכל נפשך אפילו הוא נוטל את נפשך ובכל מאדך בכל ממונך ד\"א בכל מאדך בכל מדה ומדה שהוא מודד לך הוי מודה לו\nA man is in duty bound to utter a benediction for the bad even as he utters one for the good ; as it is said, \"And thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy might\" (Deut. vi. 5) — \"with all thy heart,\" i.e. with thy two impulses, with the good and the evil impulse ; \"with all thy soul,\" i.e. even if He take thy soul; \"with all thy might,\" i.e. with all thy wealth. Another explanation of \"with all thy might [meodeka]\" — with whatever measure [middah] He metes out to thee, do Thou return Him thanks [modeh].\n\n[6] Kiddushin 29a:8 (Kiddushin)\nגמ׳ מאי כל מצות הבן על האב אילימא כל מצות דמיחייב ברא למיעבד לאבא נשים פטורות והתניא איש אין לי אלא איש אשה מנין כשהוא אומר (ויקרא יט, ג) איש אמו ואביו תיראו הרי כאן שנים\nWhat is meant by \"All the commandments of the son are upon the father...\"? Maybe [it means] that women are exempt from all the commandments that a son is obligated to fulfill for his father? [But there is a contradictory] Baraita: \"[When the verse says] 'a man' (Leviticus 19:3), only a man [is explicitly commanded]. From where do we derive [the obligation of] women [as well]? When the verse states 'a man [is commanded to] fear (plural) his mother and father' (ibid.) [the plural form of 'fear' implies] two [distinct individuals that are obligated]\". -?!-\n\n[7] Rashi on Kiddushin 29a:10:3 (Rashi on Kiddushin)\nכאילו מלמדו ליסטות - דכיון דאין לו אומנות ויחסר לחמו ילך בפרשת דרכים וילסטם את הבריות:\n\nAnswer segments:\n(0) sources=[]: **Kiddushin 29a** cites a Baraita listing the father's obligations: \n(1) sources=[0]: \"A father is obligated to circumcise, redeem, teach Torah to, find a wife for, and teach a trade to his son\"\n(2) sources=[]: . In the original: \n(3) sources=[0]: האב חייב בבנו למולו ולפדותו וללמדו תורה ולהשיאו אשה וללמדו אומנות\n(4) sources=[]: .\n\n**Swimming (a separate view):** \n(5) sources=[0]: There are those that say \"[there is] even [an obligation to show his son] how to swim\"\n(6) sources=[]:  (וי\"א אף להשיטו במים). This appears as an additional opinion, not part of the main list.\n\n**Teaching a trade:** \n(7) sources=[0]: Rabbi Yehuda says \"all that does not teach his son craft [or trade] teaches him to steal\"\n(8) sources=[]: . The Gemara softens this: \n(9) sources=[0]: Rather, [it is] as if he taught him how to steal.\n(10) sources=[]:  Rashi explains that \n(11) sources=[7]: since he has no trade and lacks bread, he will go to the crossroads and rob people\n(12) sources=[]: .\n\n**Commentators:**\n- Rashi notes the redemption is \n(13) sources=[2]: with five selaim if he is a firstborn\n(14) sources=[]: , and that the Baraita \n(15) sources=[2]: derives all of them from verses\n(16) sources=[]: . The provided sources do not show which verses.\n- Yachin on the Mishnah gives the same list, including \n(17) sources=[1]: ולשוט בנהר\n(18) sources=[]:  (\"to swim in the river\").\n\n**Who is obligated:** Rav Yehudah reads the Mishnah to mean that \n(19) sources=[3]: all the commandments that are incumbent upon a parent to do for his son, men [i.e. the fathers] are obligated to fulfill while women [i.e. the mothers] are exempt\n(20) sources=[]: ."
+   }
+  ],
+  "output_config": {
+   "effort": "low",
+   "format": {
+    "type": "json_schema",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "segments": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "supported",
+           "partial",
+           "unsupported",
+           "no_claim"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "i",
+         "verdict",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "segments"
+     ],
+     "additionalProperties": false
+    }
+   }
+  }
+ },
+ "response": {
+  "id": "msg_011ChbQzDDfpj5pphT4BpttP",
+  "container": null,
+  "content": [
+   {
+    "citations": null,
+    "text": "{\"segments\":[{\"i\":0,\"verdict\":\"supported\",\"note\":\"Source 0 presents a Baraita listing father's obligations.\"},{\"i\":1,\"verdict\":\"supported\",\"note\":\"Matches the translation of the Baraita.\"},{\"i\":2,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":3,\"verdict\":\"partial\",\"note\":\"Hebrew quote omits 'וי\\\"א אף להשיטו'; order differs slightly (Torah before wife, trade last), but words are from source.\"},{\"i\":4,\"verdict\":\"no_claim\",\"note\":\"Punctuation/transition.\"},{\"i\":5,\"verdict\":\"supported\",\"note\":\"Matches source 0.\"},{\"i\":6,\"verdict\":\"supported\",\"note\":\"Hebrew phrase is in source; characterization as additional opinion follows from 'there are those that say'.\"},{\"i\":7,\"verdict\":\"supported\",\"note\":\"Matches Rabbi Yehuda's statement in source 0.\"},{\"i\":8,\"verdict\":\"partial\",\"note\":\"The Gemara questions the literal reading and rephrases; 'softens' is a fair characterization but sources hedge.\"},{\"i\":9,\"verdict\":\"supported\",\"note\":\"Matches source 0 text.\"},{\"i\":10,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":11,\"verdict\":\"supported\",\"note\":\"Matches Rashi in source 7.\"},{\"i\":12,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"},{\"i\":13,\"verdict\":\"supported\",\"note\":\"Rashi mentions redeeming with five selaim if firstborn.\"},{\"i\":14,\"verdict\":\"no_claim\",\"note\":\"Transition.\"},{\"i\":15,\"verdict\":\"supported\",\"note\":\"Rashi says he derives all from verses.\"},{\"i\":16,\"verdict\":\"no_claim\",\"note\":\"Disclaimer about sources.\"},{\"i\":17,\"verdict\":\"supported\",\"note\":\"Yachin includes swimming in the river.\"},{\"i\":18,\"verdict\":\"supported\",\"note\":\"Translation of the Hebrew phrase in source 1.\"},{\"i\":19,\"verdict\":\"supported\",\"note\":\"Matches Rav Yehudah in source 3.\"},{\"i\":20,\"verdict\":\"no_claim\",\"note\":\"Punctuation.\"}]}",
+    "type": "text"
+   }
+  ],
+  "diagnostics": null,
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "inference_geo": "global",
+   "input_tokens": 3351,
+   "output_tokens": 749,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": null,
+   "service_tier": "standard",
+   "speed": "standard"
+  }
+ }
+}

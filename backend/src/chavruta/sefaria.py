@@ -240,6 +240,18 @@ class SefariaClient:
             raise SefariaError(f"unexpected text response for {ref}")
         return data
 
+    def linked(self, ref: str) -> list[dict[str, Any]]:
+        """The places Sefaria links to a ref (its commentaries, the Talmud and midrash that quote
+        it, its targumim), each as ref, category and work; no text. An unknown ref gives []."""
+        data = self._lookup(
+            f"links/{urllib.parse.quote(ref, safe='')}",
+            [("with_text", "0")],
+            None,
+            _trim_links,
+            cache_errors=True,
+        )
+        return data if isinstance(data, list) else []
+
     def search(self, query: str, size: int = 20) -> list[dict[str, Any]]:
         """Full-text search over the whole Sefaria library: hits (ref, version, lang, categories),
         best first; one hit per version, so a ref can appear several times."""
@@ -311,6 +323,16 @@ def _trim_text(data: Any) -> Any:
             {k: v.get(k) for k in _VERSION_FIELDS} for v in data.get("available_versions", [])
         ]
     return out
+
+
+def _trim_links(data: Any) -> Any:
+    if not isinstance(data, list):
+        return data if isinstance(data, dict) and "error" in data else {"error": "unexpected links response"}
+    return [
+        {"ref": x["ref"], "category": x.get("category") or "", "work": x.get("index_title") or ""}
+        for x in data
+        if isinstance(x, dict) and isinstance(x.get("ref"), str)
+    ]
 
 
 def _trim_search(data: Any) -> Any:

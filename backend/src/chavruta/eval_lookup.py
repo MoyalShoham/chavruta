@@ -41,7 +41,7 @@ from chavruta.text import normalize
 QUESTIONS = EVAL / "lookup-questions.jsonl"
 ROWS = EVAL / "answers"
 SEFARIA_RECORDINGS = EVAL / "recordings" / "sefaria"
-TYPES = ("named", "implicit", "topic", "missing")
+TYPES = ("named", "implicit", "topic", "aggadah", "missing")
 
 
 def questions(split: str | None = None) -> list[Question]:
