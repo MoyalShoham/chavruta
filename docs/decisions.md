@@ -594,3 +594,36 @@ wants to learn Shabbat or Bava Metzia had a link to Sefaria and nothing else.
 so the evaluations stand. A chavruta session on a fetched daf is answered from that line and the
 library's sources, and is not evaluated: the evaluations measure questions (§14, §15), not
 sessions.
+
+## 19. The anatomy of a sugya: a map and a machine, written by hand for now
+
+A learner reading a daf sees the lines, not the shape: which line is the claim, which the
+challenge, which the answer that was rejected, and where the ruling lands. A picture of that shape,
+and a machine that runs each opinion, explain a sugya faster than a paragraph.
+
+**Chosen:**
+- **An amud with an anatomy gets an "Anatomy" toggle in the sugya view**, on by default. It shows
+  three figures: a machine whose working is the sugya's criterion (Berakhot 37b: a sieve with an
+  olive-sized hole for Rav Yosef, an open frame for Rav Sheshet, a water bath for Rava); the
+  give-and-take in two lanes, step by step; and the whole amud in parts, each as wide as its share
+  of the text.
+- **The anatomy is data that points into the daf, not a copy of it.** Each step names its line and
+  the exact words it is about; the app finds them in the text it already shows and highlights them
+  there. Rashi and Tosafot are named by ref and taken from the same response. A test checks every
+  step against the amud as Sefaria serves it (`scripts/anatomy-fixture.py` writes that fixture):
+  the words are in the line, the commentary exists, the parts cover every line once, and every
+  state of the machine draws and says where its result comes from.
+- **Every result says its source**: "stated in line 5", "implied", "the daf does not say". Where
+  the analysis follows one commentator over another (Rabbeinu Tam on Bava Batra 6a), the page says
+  so and shows the other reading.
+- **Labelled as not a source.** The panel says it was made with Claude and is not a source, and
+  asks the reader to check it against the daf.
+- **The machine is drawn by the app from its own code.** The figures are small modules that build
+  SVG from numbers and constant labels with a shared isometric kit; nothing a user or a model
+  wrote is rendered as markup.
+
+**Written by hand, and why:** the first amudim (Berakhot 37b, Bava Batra 6a and 6b) were analysed
+and drawn in development sessions, with no API call from the app. Generating the map for any amud
+with the API is the next step, with a schema, the same checks as the test above, and a measured
+evaluation before it is shown; the machine stays hand-made until generated ones are shown to be
+correct in a review.

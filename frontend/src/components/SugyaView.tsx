@@ -7,14 +7,17 @@ import {
   Network,
   Pencil,
   Plus,
+  Sparkles,
   StickyNote,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { anatomyOf } from '../anatomy'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
+import { AnatomyPanel, Marked } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
 
 interface Props {
@@ -147,6 +150,8 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   const [links, setLinks] = useState<Links | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
+  const [anatomyOn, setAnatomyOn] = useState(true)
+  const [step, setStep] = useState(0)
 
   useEffect(() => {
     void api<WorkInfo[]>('/api/works')
@@ -185,6 +190,10 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   const shown = shas?.tractates.find((x) => sugya?.ref.startsWith(`${x.title} `))
   const fromSefaria = sugya?.source === 'sefaria'
   const english = sugya?.segments.some((s) => s.texts.some((x) => x.language === 'en')) ?? false
+  const anatomy = anatomyOf(sugya?.ref)
+  const marked = anatomy && anatomyOn ? anatomy.steps[step] : undefined
+
+  useEffect(() => setStep(0), [sugya?.ref])
 
   return (
     <div className="sugya">
@@ -285,6 +294,18 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
             <span className="swatch" style={{ background: 'var(--tosafot)' }} />
             תוספות
           </label>
+          {anatomy && (
+            <button
+              type="button"
+              className="chip an-chip"
+              aria-pressed={anatomyOn}
+              title={t('anatomyTitle')}
+              onClick={() => setAnatomyOn(!anatomyOn)}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              {t('anatomy')}
+            </button>
+          )}
         </span>
       </div>
       {error && <div className="notice notice-error">{error}</div>}
@@ -292,6 +313,18 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
         <p className="muted small" role="status">
           {t('readingDaf')}
         </p>
+      )}
+      {sugya && anatomy && anatomyOn && (
+        <AnatomyPanel
+          key={anatomy.ref}
+          anatomy={anatomy}
+          sugya={sugya}
+          step={step}
+          onStep={setStep}
+          onShowInDaf={(r) => {
+            document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
+          }}
+        />
       )}
       {sugya && (
         <div className="sugya-body">
@@ -340,7 +373,11 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                   <div className="segment-texts">
                     {he && (
                       <p dir="rtl" className="hebrew">
-                        {he.text}
+                        {marked && seg.ref === `${sugya.ref}:${marked.line}` ? (
+                          <Marked text={he.text} mark={marked.mark} className="an-mark" />
+                        ) : (
+                          he.text
+                        )}
                       </p>
                     )}
                     {en && show.translation && <p dir="ltr">{en.text}</p>}

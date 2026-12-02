@@ -1,0 +1,164 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { anatomies, anatomyOf } from '../anatomy'
+import type { Mats } from '../anatomy/iso'
+import type { Anatomy, FigureState } from '../anatomy/types'
+import { AnatomyPanel } from '../components/Anatomy'
+import { I18nProvider } from '../i18n'
+import type { Sugya } from '../types'
+import daf from './anatomy-daf.json'
+
+/* The amudim as the app reads them from Sefaria (scripts/anatomy-fixture.py). */
+const DAF = daf as Record<string, { lines: Record<string, string>; commentary: string[] }>
+
+const MATS: Mats = {
+  base: '#7d8582',
+  iron: '#474e53',
+  steel: '#a6adb0',
+  brass: '#b89a55',
+  wood: '#9c7a52',
+  stone: '#b9b2a3',
+  stone2: '#a39a86',
+  water: '#8cb7c8',
+  milk: '#e4e6df',
+  crumb: '#c68a43',
+  glass: '#cfe0e6',
+  ink: '#1a2130',
+  ink2: '#7a8294',
+  plaster: '#d8d5cb',
+  slate: '#35597c',
+  a: '#a8731f',
+  b: '#2c7a4b',
+}
+
+/** Every state the figure's controls can reach. */
+function states(a: Anatomy): FigureState[] {
+  let out: FigureState[] = [{}]
+  for (const c of a.figure?.controls ?? []) {
+    const values: (string | number | boolean)[] =
+      c.kind === 'choice'
+        ? c.options.map((o) => o.value)
+        : c.kind === 'scale'
+          ? c.steps.map((_, i) => i)
+          : [false, true]
+    out = out.flatMap((s) => values.map((v) => ({ ...s, [c.id]: v })))
+  }
+  return out
+}
+
+function sugyaOf(a: Anatomy): Sugya {
+  const d = DAF[a.ref]!
+  return {
+    ref: a.ref,
+    work: a.ref.replace(/ \d+[ab]$/, ''),
+    source: 'sefaria',
+    segments: Object.entries(d.lines).map(([n, text]) => ({
+      ref: `${a.ref}:${n}`,
+      texts: [{ language: 'he', version: 'v', license: 'CC-BY-SA', text }],
+      commentary: d.commentary
+        .filter((r) => r.split(' on ')[1]?.startsWith(`${a.ref}:${n}:`))
+        .map((r) => ({
+          ref: r,
+          work: r.split(' on ')[0]!,
+          language: 'he',
+          text: `comment ${r}`,
+          license: 'PD',
+        })),
+    })),
+    notes: [],
+    previous: null,
+    next: null,
+    attribution: [],
+  }
+}
+
+describe.each(anatomies.map((a) => [a.ref, a] as const))('the anatomy of %s', (ref, a) => {
+  const d = DAF[ref]
+
+  it('points only at words that are in the daf, and at commentary that exists', () => {
+    expect(d, `run scripts/anatomy-fixture.py "${ref}"`).toBeDefined()
+    for (const s of a.steps) {
+      const line = d!.lines[String(s.line)]
+      expect(line, `${ref}:${s.line}`).toBeDefined()
+      expect(line, `the mark of "${s.title}"`).toContain(s.mark)
+      for (const id of s.rashi) expect(d!.commentary).toContain(`Rashi on ${ref}:${id}`)
+      for (const id of s.tosafot) expect(d!.commentary).toContain(`Tosafot on ${ref}:${id}`)
+    }
+  })
+
+  it('divides the whole amud into parts, in order, and focuses on the part the steps are in', () => {
+    const all = a.parts.flatMap((p) => p.lines)
+    expect(all).toEqual(Object.keys(d!.lines).map(Number))
+    const focus = a.parts[a.focus]!
+    for (const s of a.steps) expect(focus.lines).toContain(s.line)
+  })
+
+  it('sets the machine only to states its controls offer', () => {
+    const controls = new Map((a.figure?.controls ?? []).map((c) => [c.id, c]))
+    for (const s of a.steps)
+      for (const [id, v] of Object.entries(s.set ?? {})) {
+        const c = controls.get(id)
+        expect(c !== undefined || id in (a.figure?.initial ?? {}), `control ${id}`).toBe(true)
+        if (c?.kind === 'choice') expect(c.options.map((o) => o.value)).toContain(v)
+      }
+  })
+
+  it('draws every state of the machine, and says where each result comes from', () => {
+    if (!a.figure) return
+    for (const s of states(a)) {
+      const st = { ...a.figure.initial, ...s }
+      const r = a.figure.readout(st)
+      expect(['a', 'b']).toContain(r.outcome)
+      expect(r.head).toBeTruthy()
+      expect(r.headSrc).toBeTruthy()
+      const sc = a.figure.scene({ state: st, mats: MATS, swap: null, collected: { a: 3, b: 3 } })
+      expect(sc.scene + sc.labels).not.toMatch(/NaN|undefined/)
+    }
+  })
+})
+
+describe('the anatomy panel', () => {
+  it('walks the give-and-take and shows each step with its line', () => {
+    const a = anatomyOf('Berakhot 37b')!
+    let step = 0
+    const view = (i: number) => (
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={i}
+          onStep={(n) => (step = n)}
+          onShowInDaf={() => undefined}
+        />
+      </I18nProvider>
+    )
+    const { rerender } = render(view(0))
+    expect(screen.getByRole('heading', { name: a.title })).toBeInTheDocument()
+    expect(screen.getByText('נוצר בידי Claude · לא מקור')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /ראיה/ }))
+    expect(step).toBe(1)
+    rerender(view(1))
+    expect(screen.getByRole('heading', { name: 'ראיה מן המנחות' })).toBeInTheDocument()
+    expect(document.querySelector('.an-he-line mark')?.textContent).toBe(a.steps[1]!.mark)
+    expect(screen.getByText('comment Rashi on Berakhot 37b:6:7')).toBeInTheDocument()
+  })
+
+  it('runs the opinion a step states in the machine', () => {
+    const a = anatomyOf('Berakhot 37b')!
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={8}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByText('בורא מיני מזונות', { selector: 'strong' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /הפעל במכונה/ }))
+    expect(document.getElementById('an-op-rava')).toBeChecked()
+    expect(screen.getByText('המוציא לחם מן הארץ', { selector: 'strong' })).toBeInTheDocument()
+  })
+})

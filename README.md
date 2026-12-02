@@ -384,6 +384,9 @@ What this does and does not show:
 
 ## Limitations and next steps
 
+- **The anatomy of a sugya exists for a few amudim only.** Berakhot 37b and Bava Batra 6a and 6b
+  have a hand-written map of the give-and-take and a machine that runs the opinions (decisions §19).
+  They are checked against the text by a test, not reviewed by a scholar, and the page says so.
 - **A small library, and a lookup for the rest.** The curated, measured library is Torah, Berakhot,
   and the laws of prayer and blessings. Anything else is looked up on Sefaria per question, which
   is measured on 85 questions, not on the scale of the library's 224.
