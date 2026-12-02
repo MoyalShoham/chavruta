@@ -90,6 +90,19 @@ const strings = {
     he: 'המבנה, ההסברים והמכונה נכתבו בידי Claude, ואינם מקור: בדקו בדף עצמו.',
     en: 'The structure, the explanations and the machine were written with Claude and are not a source: check them against the daf.',
   },
+  anatomyGenerated: {
+    he: 'נכתב בידי Claude ונבדק מול הטקסט בקוד · לא מקור · לא נסקר בידי אדם',
+    en: 'Written by Claude and checked against the text by code · not a source · not reviewed by a person',
+  },
+  makeAnatomy: { he: 'צור אנטומיה', en: 'Make an anatomy' },
+  makeAnatomyTitle: {
+    he: 'Claude ימפה את העמוד: הקטעים שלו ומהלך הסוגיה המרכזית. נשמר לכולם, ונכתב פעם אחת.',
+    en: 'Claude maps the amud: its parts and the give-and-take of its central sugya. Written once and kept for everyone.',
+  },
+  makingAnatomy: {
+    he: 'Claude כותב את האנטומיה של העמוד ובודק אותה מול הטקסט. זה לוקח עד כדקה…',
+    en: 'Claude is writing the anatomy of the amud and checking it against the text. This takes up to a minute…',
+  },
   showInDaf: { he: 'הראה בדף', en: 'Show in the daf' },
   runInMachine: { he: 'הפעל במכונה', en: 'Run in the machine' },
   theFlow: { he: 'מהלך הסוגיה', en: 'The give-and-take' },

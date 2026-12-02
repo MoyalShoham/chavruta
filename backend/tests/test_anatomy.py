@@ -1,0 +1,270 @@
+"""The anatomy of an amud written by the model: checked against the text, asked once more when the
+check fails, stored once and shared."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+from sqlalchemy.orm import Session, sessionmaker
+
+from chavruta.anatomy import Amud, AnatomyError, amud_of, check, decide, request, write
+from chavruta.corpus import Chunk
+from chavruta.db import AnatomyRow
+from chavruta.llm import Mode, RecordingLLM
+from tests.test_api import H, build, sign_in
+from tests.test_shas import GEMARA_HE
+
+AMUD = Amud(
+    ref="Shabbat 2a",
+    lines={1: GEMARA_HE[0], 2: GEMARA_HE[1]},
+    english={},
+    rashi={"1:1": "יציאות השבת - הוצאות מרשות לרשות", "2:1": "שבועות שתים - שבועת ביטוי"},
+    tosafot={"2:1": "שבועות שתים שהן ארבע - תימה"},
+)
+
+
+def good() -> dict[str, Any]:
+    return {
+        "title": "שתים שהן ארבע",
+        "lede": "המשנה מונה את יציאות השבת, והגמרא משווה למשנה בשבועות.",
+        "lane_a": "המשנה",
+        "lane_b": "ההשוואה",
+        "parts": [{"lines": [1, 2], "name": "יציאות השבת", "sub": "פתיחת המסכת", "text": "המשנה והגמרא."}],
+        "focus": 0,
+        "steps": [
+            {
+                "line": 1,
+                "mark": "יציאות השבת שתים שהן ארבע",
+                "lane": "c",
+                "kind": "משנה",
+                "who": "המשנה",
+                "title": "שתים שהן ארבע",
+                "short": "יציאות השבת",
+                "gloss": "המשנה מונה הוצאות מרשות לרשות.",
+                "rashi": ["1:1"],
+                "tosafot": [],
+                "run": {"opinion": "mishnah", "values": [{"input": "place", "value": 1}]},
+            },
+            {
+                "line": 2,
+                "mark": "תנן התם שבועות שתים שהן ארבע",
+                "lane": "b",
+                "kind": "שאלה",
+                "who": "הגמרא",
+                "title": "ומה בשבועות?",
+                "short": "תנן התם",
+                "gloss": "הגמרא מביאה משנה דומה במסכת שבועות.",
+                "rashi": ["2:1"],
+                "tosafot": ["2:1"],
+                "run": {"opinion": "", "values": []},
+            },
+        ],
+        "caveats": [],
+        "machine": machine(),
+    }
+
+
+def machine() -> dict[str, Any]:
+    return {
+        "fits": True,
+        "title": "מכונת ההוצאה",
+        "hint": "שנו את המקום",
+        "token": "scroll",
+        "source": "חפץ ביד",
+        "head_label": "הדין",
+        "outcome_a": "חייב",
+        "outcome_b": "פטור",
+        "inputs": [
+            {"id": "place", "label": "מאיפה", "kind": "choice", "options": ["רשות היחיד", "רשות הרבים"]},
+            {"id": "whole", "label": "עשה את כל המלאכה", "kind": "toggle", "options": ["לא", "כן"]},
+        ],
+        "opinions": [
+            {
+                "id": "mishnah",
+                "who": "המשנה",
+                "sub": "שתים שהן ארבע",
+                "line": 1,
+                "station": {"kind": "selector", "input": "place", "at": 0, "label": "שער הרשויות"},
+                "rules": [
+                    {
+                        "when": [{"input": "whole", "cmp": "eq", "value": 1}],
+                        "outcome": "a",
+                        "head": "חייב",
+                        "src": "נאמר בשורה 1",
+                    },
+                    {"when": [], "outcome": "b", "head": "פטור", "src": "משתמע משורה 1"},
+                ],
+            },
+            {
+                "id": "gemara",
+                "who": "הגמרא",
+                "sub": "כמו בשבועות",
+                "line": 2,
+                "station": {"kind": "always", "input": "", "at": 0, "label": "השוואה"},
+                "rules": [{"when": [], "outcome": "b", "head": "פטור", "src": "הדף לא אומר"}],
+            },
+        ],
+    }
+
+
+def reply(data: Any, stop: str = "end_turn") -> dict[str, Any]:
+    return {
+        "stop_reason": stop,
+        "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+        "usage": {"input_tokens": 1000, "output_tokens": 300},
+    }
+
+
+class Scripted:
+    def __init__(self, *responses: dict[str, Any]) -> None:
+        self.responses = list(responses)
+        self.requests: list[dict[str, Any]] = []
+
+    def create(self, request: dict[str, Any]) -> dict[str, Any]:
+        self.requests.append(request)
+        return self.responses.pop(0)
+
+
+def test_the_amud_is_sent_numbered_with_its_commentary_by_id() -> None:
+    chunks = [
+        Chunk("Shabbat 2a:1", "Shabbat", "Talmud", "he", "v", "CC-BY-SA", GEMARA_HE[0], "Shabbat 2a", 0),
+        Chunk("Shabbat 2a:2", "Shabbat", "Talmud", "he", "v", "CC-BY-SA", GEMARA_HE[1], "Shabbat 2a", 1),
+    ]
+    notes = [
+        Chunk("Rashi on Shabbat 2a:1:1", "Rashi on Shabbat", "Commentary", "he", "v", "PD", "רש", "x", 0),
+        Chunk(
+            "Tosafot on Shabbat 2a:2:1", "Tosafot on Shabbat", "Commentary", "he", "v", "PD", "תוס", "x", 0
+        ),
+        Chunk("Rashi on Shabbat 2a:1:1", "Rashi on Shabbat", "Commentary", "en", "v", "PD", "en", "x", 0),
+    ]
+    amud = amud_of("Shabbat 2a", chunks, notes)
+    assert amud.lines == {1: GEMARA_HE[0], 2: GEMARA_HE[1]}
+    assert amud.rashi == {"1:1": "רש"} and amud.tosafot == {"2:1": "תוס"}
+    sent = request(amud)["messages"][0]["content"]
+    assert f"[2] {GEMARA_HE[1]}" in sent and "[1:1] רש" in sent and "[2:1] תוס" in sent
+
+
+def test_the_check_measures_the_map_against_the_text() -> None:
+    assert check(good(), AMUD) == []
+    bad = good()
+    bad["steps"][0]["mark"] = "יציאות השבת שלש"  # not in the line
+    bad["steps"][1]["rashi"] = ["2:9"]  # no such comment
+    bad["parts"] = [{"lines": [2], "name": "x", "sub": "", "text": "x"}]  # line 1 left out
+    problems = check(bad, AMUD)
+    assert any("mark is not in line 1" in p for p in problems)
+    assert any("no rashi comment with id 2:9" in p for p in problems)
+    assert any("cover lines [1, 2]" in p for p in problems)
+
+
+def test_the_machine_is_checked_rule_by_rule_and_state_by_state() -> None:
+    bad = good()
+    m = bad["machine"]
+    m["opinions"][0]["rules"][0]["when"][0]["input"] = "size"  # no such input
+    m["opinions"][1]["rules"] = [
+        {"when": [{"input": "place", "cmp": "eq", "value": 0}], "outcome": "a", "head": "x", "src": "x"}
+    ]
+    m["opinions"][0]["station"] = {
+        "kind": "threshold",
+        "input": "place",
+        "at": 1,
+        "label": "x",
+    }  # not a scale
+    bad["steps"][1]["run"] = {"opinion": "rava", "values": [{"input": "whole", "value": 2}]}
+    problems = check(bad, AMUD)
+    assert any("names no input 'size'" in p for p in problems)
+    assert any("gemara: the last rule must have no conditions" in p for p in problems)
+    assert any("threshold station tests a scale input" in p for p in problems)
+    assert any("no opinion 'rava'" in p for p in problems)
+    assert any("value 2 is not an option of whole" in p for p in problems)
+
+
+def test_a_sugya_with_no_criterion_has_no_machine_to_check() -> None:
+    data = good()
+    data["machine"] = {**machine(), "fits": False, "inputs": [], "opinions": [], "title": ""}
+    assert check(data, AMUD) == []
+
+
+def test_the_first_rule_that_holds_decides() -> None:
+    mishnah = machine()["opinions"][0]
+    assert (decide(mishnah, {"place": 1, "whole": 1}) or {}).get("head") == "חייב"
+    assert (decide(mishnah, {"place": 1, "whole": 0}) or {}).get("head") == "פטור"
+
+
+def test_a_map_that_fails_the_check_is_asked_for_once_more_with_the_problems() -> None:
+    bad = good()
+    bad["steps"][0]["mark"] = "יציאות השבת שלש"
+    llm = Scripted(reply(bad), reply(good()))
+    written = write(llm, AMUD)
+    assert written.data == good() and written.attempts == 2
+    assert written.input_tokens == 2000 and written.output_tokens == 600
+    second = llm.requests[1]["messages"]
+    assert second[1]["role"] == "assistant" and "mark is not in line 1" in second[2]["content"]
+
+
+def test_a_second_failure_shows_nothing() -> None:
+    bad = good()
+    bad["steps"][1]["line"] = 7
+    with pytest.raises(AnatomyError):
+        write(Scripted(reply(bad), reply(bad)), AMUD)
+    with pytest.raises(AnatomyError):
+        write(Scripted(reply({}, stop="refusal")), AMUD)
+
+
+class AnatomyLLM:
+    """Answers anatomy requests with a map of Shabbat 2a, counting them."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def create(self, request: dict[str, Any]) -> dict[str, Any]:
+        self.calls += 1
+        return reply(good())
+
+
+@pytest.fixture
+def no_anatomies(loaded: sessionmaker[Session]) -> None:
+    with loaded() as s:
+        s.execute(delete(AnatomyRow))
+        s.commit()
+
+
+@pytest.fixture
+def make(loaded: sessionmaker[Session]) -> Callable[[Any], TestClient]:
+    return lambda llm: build(loaded, llm)
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_an_anatomy_is_written_once_and_shared(make: Callable[[Any], TestClient]) -> None:
+    llm = AnatomyLLM()
+    client = make(llm)
+    sign_in(client)
+    assert client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).status_code == 404
+    first = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert first.status_code == 200, first.text
+    assert first.json()["anatomy"]["steps"][1]["mark"] == "תנן התם שבועות שתים שהן ארבע"
+    again = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert again.json() == first.json() and llm.calls == 1
+    assert client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json() == first.json()
+
+
+def test_an_anatomy_is_only_for_an_amud_of_the_bavli(make: Callable[[Any], TestClient]) -> None:
+    client = make(AnatomyLLM())
+    sign_in(client)
+    r = client.post("/api/anatomy", json={"ref": "Genesis 1"}, headers=H)
+    assert r.status_code == 422
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_without_a_key_a_new_anatomy_gets_a_clear_503(
+    make: Callable[[Any], TestClient], tmp_path: Path
+) -> None:
+    client = make(RecordingLLM(tmp_path, Mode.REPLAY))
+    sign_in(client)
+    r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert r.status_code == 503 and "API key" in r.json()["detail"]

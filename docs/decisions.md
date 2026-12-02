@@ -622,8 +622,34 @@ and a machine that runs each opinion, explain a sugya faster than a paragraph.
   SVG from numbers and constant labels with a shared isometric kit; nothing a user or a model
   wrote is rendered as markup.
 
-**Written by hand, and why:** the first amudim (Berakhot 37b, Bava Batra 6a and 6b) were analysed
-and drawn in development sessions, with no API call from the app. Generating the map for any amud
-with the API is the next step, with a schema, the same checks as the test above, and a measured
-evaluation before it is shown; the machine stays hand-made until generated ones are shown to be
-correct in a review.
+**Written by hand first:** the first amudim (Berakhot 37b, Bava Batra 6a and 6b) were analysed
+and drawn in development sessions, with no API call from the app.
+
+**Any other amud: written by the model on request, checked by code, stored once** (`anatomy.py`).
+- **A "Make an anatomy" button** on an amud of the Bavli that has none sends the amud's lines,
+  numbered, with Rashi and Tosafot by id, to Claude Opus, and asks for JSON in a fixed schema: the
+  parts of the amud, and the steps of its central sugya.
+- **The same checks as the hand-written ones, in code, before anything is shown:** every quoted
+  phrase is in its line character for character, every commentary id exists, the parts cover every
+  line once in order, the steps lie in the focus part. A failed check gets one more request with the
+  problems listed; a second failure shows an error and stores nothing.
+- **Stored once, shared by every user** (table `anatomies`, one row per amud and prompt version), so
+  each amud is paid for once. The request counts against the account's limit of model calls. In
+  replay mode, with no key, the button answers with a 503 that says so.
+- **A machine from a fixed kit, specified by the model and drawn by the app.** The model does not
+  draw or write code. It fills a specification: up to three facts of the case a learner can change
+  (a scale, a choice or a toggle), and for each opinion a station from a fixed set (a threshold
+  gauge, a condition test, a selector, or one that decides the same way always) with an ordered
+  table of rules that sends the case to one of two bins, each rule saying where it comes from.
+  Each step names the machine state that shows it, which gives it the "run in the machine" button.
+  Code checks every rule and station against the inputs, every state of the machine for an
+  outcome, and every step's state; a sugya with no criterion to decide gets no machine. The badge
+  says it was written by Claude, checked against the text by code, and not reviewed by a person.
+  The hand-written machines are drawn for their sugya; the generated ones share one layout.
+- **Cost, before any run:** the request for an amud is 5,300 to 8,100 input tokens (counted with
+  the free token-count endpoint on four amudim). With an answer of 5,000 to 13,000 tokens,
+  thinking included, that is about $0.15 to $0.30 an amud at list price, and up to twice that when
+  the second request is needed.
+
+**Not measured yet:** the checks prove that every step points at real words, not that the reading
+is right. A review of generated anatomies against hand-written ones is the next step.

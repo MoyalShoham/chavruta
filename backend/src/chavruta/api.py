@@ -22,9 +22,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import services
+from chavruta import anatomy, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
+from chavruta.corpus import Chunk
 from chavruta.db import Role, User
 from chavruta.hebcal import Schedule, Status
 from chavruta.library import Library
@@ -76,6 +77,10 @@ class PlanIn(BaseModel):
 
 class ProgressIn(BaseModel):
     unit: str = Field(pattern=REF_PATTERN)
+
+
+class AnatomyIn(BaseModel):
+    ref: str = Field(pattern=REF_PATTERN)
 
 
 class EnabledIn(BaseModel):
@@ -301,35 +306,7 @@ def create_app(state: AppState) -> FastAPI:
         daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
         versions only, the ones passed over listed in "skipped"."""
         ref = st.shas.normalize(ref) or ref
-        chunks = st.library.section(ref)
-        skipped: list[dict[str, str]] = []
-        if chunks:
-            source, work = "library", chunks[0].work
-            chunks = sorted(chunks, key=lambda c: c.position)
-            commentary = [
-                c for name in ("Rashi on", "Tosafot on") for c in st.library.section(f"{name} {ref}")
-            ]
-        elif ref in st.shas:
-            try:
-                daf = DafReader(st.sefaria, st.shas).read(ref)
-            except DafError as e:
-                raise HTTPException(404, str(e)) from e
-            except SefariaError as e:
-                raise HTTPException(
-                    502, "Sefaria could not be reached to read this daf; try again later"
-                ) from e
-            source, work = "sefaria", daf.tractate.title
-            chunks = sorted(daf.chunks, key=lambda c: (_place(c.ref, ref), c.language != "he"))
-            commentary = sorted(
-                daf.commentary,
-                key=lambda c: (not c.work.startswith("Rashi"), _place(c.ref, ref), c.language != "he"),
-            )
-            passed_over = {(x.version, x.license): x for x in daf.skipped}.values()
-            skipped = [
-                {"version": x.version, "license": x.license, "language": x.language} for x in passed_over
-            ]
-        else:
-            raise HTTPException(404, "that section is not in the library")
+        source, work, chunks, commentary, skipped = _daf_text(st, ref)
         segments: dict[str, dict[str, Any]] = {}
         for c in chunks:
             seg = segments.setdefault(c.ref, {"ref": c.ref, "texts": [], "commentary": []})
@@ -366,6 +343,41 @@ def create_app(state: AppState) -> FastAPI:
             "attribution": _attribution([*chunks, *commentary]),
             "skipped": skipped,
         }
+
+    # ---- the anatomy of an amud, written by the model -----------------------------------------------
+
+    @app.get("/api/anatomy")
+    def get_anatomy(
+        ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State
+    ) -> dict[str, Any]:
+        row = services.stored_anatomy(s, st.shas.normalize(ref) or ref)
+        if row is None:
+            raise HTTPException(404, "no anatomy has been written for this amud")
+        return services.anatomy_json(row)
+
+    @app.post("/api/anatomy")
+    def write_anatomy(body: AnatomyIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """Writes the anatomy of an amud of the Bavli with the model, once: an amud already written is
+        returned as it is. Counts against the account's limit of model calls."""
+        ref = st.shas.normalize(body.ref)
+        if ref is None:
+            raise HTTPException(422, "an anatomy is written for an amud of the Babylonian Talmud")
+        row = services.stored_anatomy(s, ref)
+        if row is None:
+            _, _, chunks, commentary, _ = _daf_text(st, ref)
+            spend(st, user)
+            try:
+                written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
+            except MissingRecordingError as e:
+                raise HTTPException(
+                    503,
+                    "No API key is configured, so a new anatomy cannot be written here. "
+                    "Set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
+                ) from e
+            except anatomy.AnatomyError as e:
+                raise HTTPException(502, f"The anatomy could not be written: {e}") from e
+            row = services.store_anatomy(s, ref, written, user)
+        return services.anatomy_json(row)
 
     @app.get("/api/links")
     def links(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, st: State) -> dict[str, Any]:
@@ -568,6 +580,36 @@ def _id(value: int) -> int:
 
 def _user(u: User) -> dict[str, Any]:
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "role": Role(u.role).value}
+
+
+def _daf_text(st: AppState, ref: str) -> tuple[str, str, list[Chunk], list[Chunk], list[dict[str, str]]]:
+    """A section's text and its Rashi and Tosafot: from the library, or, for a daf of the Bavli it
+    does not hold, read from Sefaria in open versions (the ones passed over listed with their
+    license). Raises the HTTP error the sugya view shows."""
+    chunks = st.library.section(ref)
+    skipped: list[dict[str, str]] = []
+    if chunks:
+        source, work = "library", chunks[0].work
+        chunks = sorted(chunks, key=lambda c: c.position)
+        commentary = [c for name in ("Rashi on", "Tosafot on") for c in st.library.section(f"{name} {ref}")]
+    elif ref in st.shas:
+        try:
+            daf = DafReader(st.sefaria, st.shas).read(ref)
+        except DafError as e:
+            raise HTTPException(404, str(e)) from e
+        except SefariaError as e:
+            raise HTTPException(502, "Sefaria could not be reached to read this daf; try again later") from e
+        source, work = "sefaria", daf.tractate.title
+        chunks = sorted(daf.chunks, key=lambda c: (_place(c.ref, ref), c.language != "he"))
+        commentary = sorted(
+            daf.commentary,
+            key=lambda c: (not c.work.startswith("Rashi"), _place(c.ref, ref), c.language != "he"),
+        )
+        passed_over = {(x.version, x.license): x for x in daf.skipped}.values()
+        skipped = [{"version": x.version, "license": x.license, "language": x.language} for x in passed_over]
+    else:
+        raise HTTPException(404, "that section is not in the library")
+    return source, work, chunks, commentary, skipped
 
 
 def _place(ref: str, daf: str) -> tuple[int, ...]:

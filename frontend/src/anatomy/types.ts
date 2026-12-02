@@ -46,6 +46,8 @@ export interface Anatomy {
   parts: Part[]
   focus: number
   figure?: Figure
+  /** written by the model in the app and checked against the text by code, not by hand */
+  generated?: boolean
   /** points the analysis is unsure of, shown with it */
   caveats?: string[]
 }

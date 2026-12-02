@@ -12,6 +12,10 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
 - open any daf of the Babylonian Talmud with Rashi and Tosafot beside each line and a map of its
   connections: Berakhot from the library, the other 36 tractates read from Sefaria when you open
   them, in openly licensed versions, and marked as such;
+- see the anatomy of a sugya: a machine that runs its opinions on a case you set up, the
+  give-and-take step by step with each step's words marked in the daf, and the whole amud in parts.
+  Three amudim are drawn by hand; for any other, Claude writes one on request, code checks it
+  against the text before it is shown, and it is marked as not a source;
 - study in chavruta mode, where the partner asks you questions about a passage;
 - follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards and
   personal notes.
@@ -23,6 +27,8 @@ a disagreement, and the evaluation checks that. It closes on Shabbat and Yom Tov
 ![The sugya view: Berakhot 2a with Rashi beside each line and the connections map](docs/screenshot.jpg)
 
 ![Bava Metzia 59b, the oven of Achnai, read from Sefaria with Rashi and the open English translation](docs/screenshot-daf.jpg)
+
+![Bava Batra 6b, the wall between a roof and a courtyard: the machine tests Rav Nachman's ten tefachim against a line of sight, a thief and a kid goat, and the readout gives the line each result comes from](docs/screenshot-anatomy.jpg)
 
 <p>
   <img src="docs/screenshot-answer.jpg" width="74%" alt="An answer in dark mode, with a cited source opened: its Hebrew and English text, each with its version and license">
@@ -130,6 +136,25 @@ flowchart LR
   - Daf Yomi from Sefaria's calendar, opened in the app, and work plans that carry missed days
     forward;
   - SM-2 review cards, hand-written or suggested by Claude from a single passage.
+- **The anatomy of a sugya** (`frontend/src/anatomy`, `anatomy.py`):
+  - three figures above the daf: a machine whose working is the sugya's criterion; the
+    give-and-take in two lanes, where each step marks its exact words in the daf, shows the Rashi
+    and Tosafot on it, and, when it is about a case, runs that case in the machine; and the amud in
+    parts, each as wide as its share of the text;
+  - drawn by hand for Berakhot 37b and Bava Batra 6a and 6b, each machine built for its sugya (a
+    sieve with an olive-sized hole, a wall with the neighbour's lean-to, a roof wall tested by a
+    line of sight, a thief and a kid). A test checks each against the amud as Sefaria serves it;
+  - for any other amud of the Bavli, Claude Opus writes one on request from the numbered lines,
+    with Rashi and Tosafot by id, as JSON in a fixed schema: the parts, the steps, and the machine
+    as a specification (the facts of the case, and per opinion a station from a fixed set and an
+    ordered table of rules). It writes no markup and no code; the app draws it from its own
+    isometric kit;
+  - code checks it before anything is shown: every quoted phrase is in its line character for
+    character, every commentary id exists, the parts cover the amud, every rule names real inputs,
+    and every state of the machine reaches a bin. A failed check gets one more request with the
+    problems listed, then an error. An amud is written once and kept for everyone (one measured at
+    $0.13 before the machine was added), and counts against the account's limit of model calls;
+  - labelled as not a source, with what the reading is unsure of listed above it.
 - **Shabbat and Yom Tov:** closed from candle lighting to havdalah at the configured location, by
   the API (423), not only on screen. The schedule survives Hebcal outages and restarts.
 - **Network allowlist** (`net.py`):
@@ -384,9 +409,12 @@ What this does and does not show:
 
 ## Limitations and next steps
 
-- **The anatomy of a sugya exists for a few amudim only.** Berakhot 37b and Bava Batra 6a and 6b
-  have a hand-written map of the give-and-take and a machine that runs the opinions (decisions §19).
-  They are checked against the text by a test, not reviewed by a scholar, and the page says so.
+- **The anatomy of a sugya is hand-written for three amudim, and written by the model for the
+  rest on request.** Berakhot 37b and Bava Batra 6a and 6b have a hand-written map and a machine
+  that runs the opinions. Any other amud can get a map and a machine specified by Claude and
+  checked by code: every quoted phrase and commentary id must exist, and every rule and state of
+  the machine must hold together (decisions §19). Neither is
+  reviewed by a scholar, the generated ones are not yet evaluated, and the page says so.
 - **A small library, and a lookup for the rest.** The curated, measured library is Torah, Berakhot,
   and the laws of prayer and blessings. Anything else is looked up on Sefaria per question, which
   is measured on 85 questions, not on the scale of the library's 224.

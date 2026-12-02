@@ -19,9 +19,11 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from chavruta import anatomy
 from chavruta.answer import Answer, Chavruta, Turn
 from chavruta.corpus import Chunk
 from chavruta.db import (
+    AnatomyRow,
     Card,
     ChunkRow,
     Conversation,
@@ -460,6 +462,43 @@ def suggest_cards(
         for i in items
         if str(i.get("front", "")).strip() and str(i.get("back", "")).strip()
     ]
+
+
+# ---- the anatomy of an amud --------------------------------------------------------------------------
+
+
+def stored_anatomy(s: Session, ref: str) -> AnatomyRow | None:
+    return s.scalars(
+        select(AnatomyRow).where(AnatomyRow.ref == ref, AnatomyRow.prompt_version == anatomy.PROMPT_VERSION)
+    ).first()
+
+
+def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) -> AnatomyRow:
+    """Stores a written anatomy; if another request stored one for the same amud meanwhile, that one
+    is kept and returned."""
+    stmt = (
+        pg_insert(AnatomyRow)
+        .values(
+            ref=ref,
+            prompt_version=anatomy.PROMPT_VERSION,
+            model=ANSWER_MODEL,
+            data=written.data,
+            input_tokens=written.input_tokens,
+            output_tokens=written.output_tokens,
+            created_by=user.id,
+            created_at=now(),
+        )
+        .on_conflict_do_nothing(index_elements=["ref", "prompt_version"])
+    )
+    s.execute(stmt)
+    s.commit()
+    row = stored_anatomy(s, ref)
+    assert row is not None
+    return row
+
+
+def anatomy_json(row: AnatomyRow) -> dict[str, Any]:
+    return {"ref": row.ref, "model": row.model, "created_at": row.created_at.isoformat(), "anatomy": row.data}
 
 
 # ---- study plans --------------------------------------------------------------------------------------

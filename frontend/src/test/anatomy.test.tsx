@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
+import { fromApi } from '../anatomy/generated'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
 import { AnatomyPanel } from '../components/Anatomy'
@@ -160,5 +161,167 @@ describe('the anatomy panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /הפעל במכונה/ }))
     expect(document.getElementById('an-op-rava')).toBeChecked()
     expect(screen.getByText('המוציא לחם מן הארץ', { selector: 'strong' })).toBeInTheDocument()
+  })
+})
+
+describe('an anatomy written by the model', () => {
+  it('shows the map without a machine, and says it was written by Claude and checked by code', () => {
+    const hand = anatomyOf('Berakhot 37b')!
+    const a = fromApi({
+      ref: 'Berakhot 37b',
+      model: 'claude-opus-5-5',
+      created_at: '2026-12-02T12:00:00Z',
+      anatomy: {
+        title: hand.title,
+        lede: hand.lede,
+        lane_a: hand.laneA,
+        lane_b: hand.laneB,
+        parts: hand.parts,
+        focus: hand.focus,
+        steps: hand.steps.map(({ set: _set, tosafotNote: _note, ...s }) => s),
+        caveats: ['לפי רש״י'],
+      },
+    })
+    expect(a.generated).toBe(true)
+    expect(a.figure).toBeUndefined()
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={0}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByText(/נכתב בידי Claude ונבדק מול הטקסט בקוד/)).toBeInTheDocument()
+    expect(screen.getByText('FIG. 1').nextSibling?.textContent).toBe('מהלך הסוגיה')
+    expect(screen.queryByRole('button', { name: /הפעל במכונה/ })).toBeNull()
+    expect(screen.getByText('לפי רש״י')).toBeInTheDocument()
+  })
+})
+
+describe('a machine the model specified', () => {
+  const machine = {
+    fits: true,
+    title: 'מכונת החביצא',
+    hint: 'בחרו שיטה ושנו את הגודל',
+    token: 'crumb' as const,
+    source: 'אלפס עם חביצא',
+    head_label: 'ברכה ראשונה',
+    outcome_a: 'המוציא',
+    outcome_b: 'בורא מיני מזונות',
+    inputs: [
+      {
+        id: 'size',
+        label: 'גודל הפירורים',
+        kind: 'scale' as const,
+        options: ['קטן', 'חצי זית', 'כזית'],
+      },
+      { id: 'look', label: 'נראה כלחם', kind: 'toggle' as const, options: ['לא', 'כן'] },
+    ],
+    opinions: [
+      {
+        id: 'yosef',
+        who: 'רב יוסף',
+        sub: 'לפי הגודל',
+        line: 5,
+        station: { kind: 'threshold' as const, input: 'size', at: 2, label: 'מסננת בגודל כזית' },
+        rules: [
+          {
+            when: [{ input: 'size', cmp: 'gte' as const, value: 2 }],
+            outcome: 'a' as const,
+            head: 'המוציא',
+            src: 'נאמר בשורה 5',
+          },
+          { when: [], outcome: 'b' as const, head: 'בורא מיני מזונות', src: 'נאמר בשורה 5' },
+        ],
+      },
+      {
+        id: 'rava',
+        who: 'רבא',
+        sub: 'לפי המראה',
+        line: 10,
+        station: { kind: 'condition' as const, input: 'look', at: 1, label: 'מבחן המראה' },
+        rules: [
+          {
+            when: [{ input: 'look', cmp: 'eq' as const, value: 1 }],
+            outcome: 'a' as const,
+            head: 'המוציא',
+            src: 'נאמר בשורה 10',
+          },
+          { when: [], outcome: 'b' as const, head: 'בורא מיני מזונות', src: 'משתמע משורה 10' },
+        ],
+      },
+    ],
+  }
+
+  function generated(): Anatomy {
+    const hand = anatomyOf('Berakhot 37b')!
+    return fromApi({
+      ref: 'Berakhot 37b',
+      model: 'claude-opus-5-5',
+      created_at: '2026-12-02T12:00:00Z',
+      anatomy: {
+        title: hand.title,
+        lede: hand.lede,
+        lane_a: hand.laneA,
+        lane_b: hand.laneB,
+        parts: hand.parts,
+        focus: hand.focus,
+        steps: hand.steps.map(({ set: _set, tosafotNote: _note, ...s }, i) => ({
+          ...s,
+          run:
+            i === 0
+              ? { opinion: 'yosef', values: [{ input: 'size', value: 2 }] }
+              : i === 8
+                ? { opinion: 'rava', values: [{ input: 'look', value: 0 }] }
+                : { opinion: '', values: [] },
+        })),
+        caveats: [],
+        machine,
+      },
+    })
+  }
+
+  it('decides each state by the rules, and draws every state', () => {
+    const a = generated()
+    const f = a.figure!
+    expect(f.readout({ ...f.initial, op: 'yosef', size: 2 }).head).toBe('המוציא')
+    expect(f.readout({ ...f.initial, op: 'yosef', size: 1 }).outcome).toBe('b')
+    expect(f.readout({ ...f.initial, op: 'rava', look: true }).headSrc).toBe('נאמר בשורה 10')
+    for (const s of states(a)) {
+      const sc = f.scene({
+        state: { ...f.initial, ...s },
+        mats: MATS,
+        swap: null,
+        collected: { a: 2, b: 2 },
+      })
+      expect(sc.scene + sc.labels).not.toMatch(/NaN|undefined/)
+      expect(sc.route.length).toBeGreaterThan(4)
+    }
+    expect(a.steps[0]!.set).toEqual({ op: 'yosef', size: 2 })
+    expect(a.steps[8]!.set).toEqual({ op: 'rava', look: false })
+    expect(a.steps[1]!.set).toBeUndefined()
+  })
+
+  it('runs a step in the machine from the map', () => {
+    const a = generated()
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={8}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByText('מכונת החביצא')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /הפעל במכונה/ }))
+    expect(document.getElementById('an-op-rava')).toBeChecked()
+    expect(screen.getByText('בורא מיני מזונות', { selector: 'strong' })).toBeInTheDocument()
   })
 })

@@ -537,7 +537,7 @@ export function AnatomyPanel({
       <header className="an-head">
         <span className="an-badge">
           <Sparkles size={13} aria-hidden="true" />
-          {t('anatomyNote')}
+          {anatomy.generated ? t('anatomyGenerated') : t('anatomyNote')}
         </span>
         <h3>{anatomy.title}</h3>
         <p className="an-lede">{anatomy.lede}</p>

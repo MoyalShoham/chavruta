@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { anatomyOf } from '../anatomy'
+import { fromApi, type AnatomyResponse } from '../anatomy/generated'
+import type { Anatomy } from '../anatomy/types'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
@@ -152,6 +154,9 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
   const [step, setStep] = useState(0)
+  const [written, setWritten] = useState<Anatomy | null>(null)
+  const [writing, setWriting] = useState(false)
+  const [anatomyError, setAnatomyError] = useState<string | null>(null)
 
   useEffect(() => {
     void api<WorkInfo[]>('/api/works')
@@ -190,10 +195,33 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   const shown = shas?.tractates.find((x) => sugya?.ref.startsWith(`${x.title} `))
   const fromSefaria = sugya?.source === 'sefaria'
   const english = sugya?.segments.some((s) => s.texts.some((x) => x.language === 'en')) ?? false
-  const anatomy = anatomyOf(sugya?.ref)
+  const handMade = anatomyOf(sugya?.ref)
+  const anatomy = handMade ?? (written?.ref === sugya?.ref ? written : null) ?? undefined
   const marked = anatomy && anatomyOn ? anatomy.steps[step] : undefined
+  const canWrite = !!sugya && !handMade && !!shas && !!tractate && sugya.ref === ref
 
-  useEffect(() => setStep(0), [sugya?.ref])
+  useEffect(() => {
+    setStep(0)
+    setAnatomyError(null)
+    if (!sugya || anatomyOf(sugya.ref)) return
+    // an anatomy written earlier for this amud, by anyone
+    void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
+      .then((r) => setWritten(fromApi(r)))
+      .catch(() => setWritten(null))
+  }, [sugya?.ref])
+
+  const writeAnatomy = () => {
+    if (!sugya) return
+    setWriting(true)
+    setAnatomyError(null)
+    void post<AnatomyResponse>('/api/anatomy', { ref: sugya.ref })
+      .then((r) => {
+        setWritten(fromApi(r))
+        setAnatomyOn(true)
+      })
+      .catch((e: unknown) => setAnatomyError(e instanceof ApiError ? e.message : String(e)))
+      .finally(() => setWriting(false))
+  }
 
   return (
     <div className="sugya">
@@ -294,7 +322,7 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
             <span className="swatch" style={{ background: 'var(--tosafot)' }} />
             תוספות
           </label>
-          {anatomy && (
+          {anatomy ? (
             <button
               type="button"
               className="chip an-chip"
@@ -305,10 +333,30 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
               <Sparkles size={14} aria-hidden="true" />
               {t('anatomy')}
             </button>
+          ) : (
+            canWrite && (
+              <button
+                type="button"
+                className="chip an-chip"
+                title={t('makeAnatomyTitle')}
+                disabled={writing}
+                onClick={writeAnatomy}
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                {t('makeAnatomy')}
+              </button>
+            )
           )}
         </span>
       </div>
       {error && <div className="notice notice-error">{error}</div>}
+      {writing && (
+        <p className="muted small an-writing" role="status">
+          <Sparkles size={14} aria-hidden="true" />
+          {t('makingAnatomy')}
+        </p>
+      )}
+      {anatomyError && <div className="notice notice-error">{anatomyError}</div>}
       {loading && tractate && !shas?.library.includes(tractate.title) && (
         <p className="muted small" role="status">
           {t('readingDaf')}
