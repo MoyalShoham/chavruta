@@ -186,6 +186,9 @@ Configuration (see `.env.example`):
 - **Library size:** `CHAVRUTA_CORPUS=demo` loads a smaller library.
 - **Sefaria lookup:** on by default, and needs the API key (the planner is a model call).
   `CHAVRUTA_SEFARIA_LOOKUP=false` answers from the library only.
+- **Anatomy of a sugya:** Berakhot 37b and Bava Batra 6a and 6b open with theirs, with no key.
+  "Make an anatomy" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
+  it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
 
 Development:
 
@@ -196,6 +199,14 @@ uv run pytest                                  # PostgreSQL + pgvector via Testc
 uv run ruff check src tests alembic && uv run mypy
 cd ../frontend && npm ci && npm test && npm run typecheck && npm run lint
 cd .. && scripts/smoke.sh                      # the whole stack through nginx, as CI runs it
+```
+
+A hand-written anatomy goes in `frontend/src/anatomy/` (one module per amud, registered in
+`index.ts`). Add its amud to the test fixture, so the test checks it against the text as Sefaria
+serves it:
+
+```bash
+cd backend && uv run python ../scripts/anatomy-fixture.py "Bava Batra 7a"
 ```
 
 ## Evaluation
