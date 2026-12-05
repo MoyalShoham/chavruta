@@ -469,3 +469,11 @@ What this does and does not show:
   - the Talmud's own structure (mishnah → gemara → commentaries) as a retrieval signal;
   - Rashi on the Torah and the midrash in the measured library, instead of links per question;
   - fewer, parallel requests to Sefaria for a story question (10 s of fetching now).
+
+## License
+
+The code is under the [MIT License](LICENSE). The texts are not part of it: each comes from
+Sefaria under its own license, which the app shows next to it, and only openly licensed versions
+(Public Domain, CC0, CC-BY, CC-BY-SA) are stored or sent to the model. That includes the Sefaria
+responses recorded under `backend/eval/recordings/` and the test fixtures, where every version
+carries its license; versions under other licenses appear there by name only, without their text.
