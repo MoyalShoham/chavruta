@@ -15,6 +15,7 @@ from datetime import date, datetime
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
+import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -376,6 +377,8 @@ def create_app(state: AppState) -> FastAPI:
                 ) from e
             except anatomy.AnatomyError as e:
                 raise HTTPException(502, f"The anatomy could not be written: {e}") from e
+            except anthropic.APIError as e:
+                raise HTTPException(502, f"Claude's API did not write the anatomy: {e.message[:300]}") from e
             row = services.store_anatomy(s, ref, written, user)
         return services.anatomy_json(row)
 

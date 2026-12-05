@@ -8,15 +8,28 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import anthropic
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
-from chavruta.anatomy import Amud, AnatomyError, amud_of, check, decide, request, write
+from chavruta.anatomy import (
+    SCHEMA,
+    Amud,
+    AnatomyError,
+    _parse,
+    amud_of,
+    check,
+    decide,
+    request,
+    shape,
+    write,
+)
 from chavruta.corpus import Chunk
 from chavruta.db import AnatomyRow
-from chavruta.llm import Mode, RecordingLLM
+from chavruta.llm import AnthropicLLM, Mode, RecordingLLM
 from tests.test_api import H, build, sign_in
 from tests.test_shas import GEMARA_HE
 
@@ -150,6 +163,36 @@ def test_the_amud_is_sent_numbered_with_its_commentary_by_id() -> None:
     assert f"[2] {GEMARA_HE[1]}" in sent and "[1:1] רש" in sent and "[2:1] תוס" in sent
 
 
+def test_the_schema_goes_in_the_prompt_not_to_the_grammar() -> None:
+    # The API refuses to compile the schema with the machine in it ("the compiled grammar is too
+    # large"), so the shape is asked for in the prompt and checked in code.
+    r = request(AMUD)
+    assert "format" not in r["output_config"]
+    assert '"outcome_a"' in r["system"] and '"lane_a"' in r["system"]
+
+
+def test_the_shape_is_checked_key_by_key() -> None:
+    assert shape(good(), SCHEMA) == []
+    bad = good()
+    del bad["lede"]
+    bad["extra"] = 1
+    bad["focus"] = True  # a boolean is not an index
+    bad["steps"][0]["lane"] = "d"
+    bad["machine"]["opinions"][0]["rules"][0]["when"][0]["value"] = "1"
+    problems = check(bad, AMUD)
+    assert "the answer has no `lede`" in problems
+    assert "the answer has `extra`, which is not in the schema" in problems
+    assert "`focus` must be a JSON integer" in problems
+    assert any(p.startswith("`steps`[0].lane must be one of a, b, c") for p in problems)
+    assert "`machine`.opinions[0].rules[0].when[0].value must be a JSON integer" in problems
+    assert check([], AMUD) == ["the answer must be a JSON object"]  # type: ignore[arg-type]
+
+
+def test_the_answer_is_read_also_inside_a_code_fence() -> None:
+    assert _parse('```json\n{"a": 1}\n```') == {"a": 1}
+    assert _parse("no json here") is None and _parse("[1, 2]") is None
+
+
 def test_the_check_measures_the_map_against_the_text() -> None:
     assert check(good(), AMUD) == []
     bad = good()
@@ -268,3 +311,63 @@ def test_without_a_key_a_new_anatomy_gets_a_clear_503(
     sign_in(client)
     r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
     assert r.status_code == 503 and "API key" in r.json()["detail"]
+
+
+class DownLLM:
+    def create(self, request: dict[str, Any]) -> dict[str, Any]:
+        raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_an_error_of_the_api_is_a_clear_502_not_a_500(make: Callable[[Any], TestClient]) -> None:
+    client = make(DownLLM())
+    sign_in(client)
+    r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert r.status_code == 502 and "Claude's API did not write the anatomy" in r.json()["detail"]
+
+
+def grammar_limit_api() -> AnthropicLLM:
+    """Claude's API behind the real SDK, as it answered the anatomy request: a JSON schema as deep as
+    the machine's is refused with a 400, and a plain request gets the map, in a code fence."""
+
+    def handle(req: httpx2.Request) -> httpx2.Response:
+        body = json.loads(req.content)
+        if "format" in body.get("output_config", {}):
+            error = {"type": "invalid_request_error", "message": "The compiled grammar is too large"}
+            return httpx2.Response(400, json={"type": "error", "error": error})
+        text = "```json\n" + json.dumps(good(), ensure_ascii=False) + "\n```"
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_test",
+                "type": "message",
+                "role": "assistant",
+                "model": body["model"],
+                "content": [{"type": "text", "text": text}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1000, "output_tokens": 300},
+            },
+        )
+
+    llm = AnthropicLLM.__new__(AnthropicLLM)
+    llm.client = anthropic.Anthropic(
+        api_key="test",
+        max_retries=0,
+        timeout=120.0,  # as AnthropicLLM sets it
+        http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),
+    )
+    return llm
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_new_anatomy_is_written_where_the_api_refuses_a_deep_schema(
+    make: Callable[[Any], TestClient],
+) -> None:
+    # The 500 of a new anatomy: the API refused to compile the schema sent as `output_config.format`.
+    client = make(grammar_limit_api())
+    sign_in(client)
+    r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["anatomy"]["title"] == good()["title"]
+    assert client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).status_code == 200
