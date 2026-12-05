@@ -29,7 +29,7 @@ from chavruta.anatomy import (
 )
 from chavruta.corpus import Chunk
 from chavruta.db import AnatomyRow
-from chavruta.llm import Mode, RecordingLLM
+from chavruta.llm import AnthropicLLM, Mode, RecordingLLM
 from tests.test_api import H, build, sign_in
 from tests.test_shas import GEMARA_HE
 
@@ -324,3 +324,50 @@ def test_an_error_of_the_api_is_a_clear_502_not_a_500(make: Callable[[Any], Test
     sign_in(client)
     r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
     assert r.status_code == 502 and "Claude's API did not write the anatomy" in r.json()["detail"]
+
+
+def grammar_limit_api() -> AnthropicLLM:
+    """Claude's API behind the real SDK, as it answered the anatomy request: a JSON schema as deep as
+    the machine's is refused with a 400, and a plain request gets the map, in a code fence."""
+
+    def handle(req: httpx2.Request) -> httpx2.Response:
+        body = json.loads(req.content)
+        if "format" in body.get("output_config", {}):
+            error = {"type": "invalid_request_error", "message": "The compiled grammar is too large"}
+            return httpx2.Response(400, json={"type": "error", "error": error})
+        text = "```json\n" + json.dumps(good(), ensure_ascii=False) + "\n```"
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_test",
+                "type": "message",
+                "role": "assistant",
+                "model": body["model"],
+                "content": [{"type": "text", "text": text}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1000, "output_tokens": 300},
+            },
+        )
+
+    llm = AnthropicLLM.__new__(AnthropicLLM)
+    llm.client = anthropic.Anthropic(
+        api_key="test",
+        max_retries=0,
+        timeout=120.0,  # as AnthropicLLM sets it
+        http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),
+    )
+    return llm
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_new_anatomy_is_written_where_the_api_refuses_a_deep_schema(
+    make: Callable[[Any], TestClient],
+) -> None:
+    # The 500 of a new anatomy: the API refused to compile the schema sent as `output_config.format`.
+    client = make(grammar_limit_api())
+    sign_in(client)
+    r = client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["anatomy"]["title"] == good()["title"]
+    assert client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).status_code == 200
