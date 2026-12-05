@@ -179,6 +179,9 @@ docker compose up --build
 3. Sign in as `learner`, or as `admin` for the library dashboard. The passwords are generated on the
    first run, into `secrets/learner_password` and `secrets/admin_password`.
 
+To serve it beyond your own machine, set the Shabbat location, back it up, or run it without
+Docker, see the [self-hosting guide](docs/self-hosting.md).
+
 Configuration (see `.env.example`):
 - **Answers:** without an API key, recorded answers are replayed, so try the sample questions. For
   live answers, put `ANTHROPIC_API_KEY` in `.env` and set `CHAVRUTA_LLM_MODE=live`.
@@ -190,7 +193,7 @@ Configuration (see `.env.example`):
   "Make an anatomy" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
   it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
 
-Development:
+Development (see [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute):
 
 ```bash
 cd backend
