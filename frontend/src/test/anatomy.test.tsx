@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
-import { fromApi } from '../anatomy/generated'
+import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import { moveOf } from '../anatomy/moves'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
@@ -11,6 +11,8 @@ import type { Sugya } from '../types'
 import daf from './anatomy-daf.json'
 
 /* The amudim as the app reads them from Sefaria (scripts/anatomy-fixture.py). */
+afterEach(() => vi.unstubAllGlobals())
+
 const DAF = daf as Record<string, { lines: Record<string, string>; commentary: string[] }>
 
 const MATS: Mats = {
@@ -240,6 +242,106 @@ describe('an anatomy written by the model', () => {
     expect(screen.getByText('FIG. 1').nextSibling?.textContent).toBe('מהלך הסוגיה')
     expect(screen.queryByRole('button', { name: /הפעל במכונה/ })).toBeNull()
     expect(screen.getByText('לפי רש״י')).toBeInTheDocument()
+  })
+
+  const written = (extra: Partial<AnatomyResponse> = {}) => {
+    const hand = anatomyOf('Berakhot 37b')!
+    return fromApi({
+      ref: 'Berakhot 37b',
+      model: 'claude-opus-5-5',
+      created_at: '2026-12-02T12:00:00Z',
+      anatomy: {
+        title: hand.title,
+        lede: hand.lede,
+        lane_a: hand.laneA,
+        lane_b: hand.laneB,
+        parts: hand.parts,
+        focus: hand.focus,
+        steps: hand.steps.map(({ set: _set, tosafotNote: _note, ...s }) => s),
+        caveats: [],
+      },
+      ...extra,
+    })
+  }
+
+  it('is a draft a learner can report a mistake in', async () => {
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        posted.push({ url, body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(new Response('{"id":1}', { status: 201 }))
+      }),
+    )
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={written({ status: 'draft' })}
+          sugya={sugyaOf(written())}
+          step={1}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+          review={{ isAdmin: false, onChanged: () => undefined }}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByText(/טיוטה: עוד לא נבדקה/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /סימון כנבדקה/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /דיווח על טעות/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: /דיווח על טעות/ }), {
+      target: { value: 'הראיה היא מן המנחות, לא מן הזבחים' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'שליחה' }))
+    expect(await screen.findByText('תודה, הדיווח נשלח.')).toBeInTheDocument()
+    expect(posted[0]).toEqual({
+      url: '/api/anatomy/reports',
+      body: { ref: 'Berakhot 37b', step: 1, body: 'הראיה היא מן המנחות, לא מן הזבחים' },
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the admin who checked it, the reports, and the way to correct a step', async () => {
+    const sent: { url: string; method: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        sent.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(new Response('{}', { status: 200 }))
+      }),
+    )
+    let changed = 0
+    const a = written({
+      status: 'reviewed',
+      reviewed_by: 'Shoham',
+      reviewed_at: '2026-12-06T12:00:00Z',
+      corrections: 2,
+      reports: [{ id: 7, step: 0, body: 'טעות בשם האומר', created_at: '2026-12-06T10:00:00Z' }],
+    })
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={0}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+          review={{ isAdmin: true, onChanged: () => (changed += 1) }}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByText(/נבדקה מול הדף בידי Shoham/)).toBeInTheDocument()
+    expect(screen.getByText(/2 תיקונים/)).toBeInTheDocument()
+    expect(screen.getByText('טעות בשם האומר')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /תיקון השלב/ }))
+    const who = screen.getByRole('textbox', { name: 'מי אומר' })
+    fireEvent.change(who, { target: { value: 'רב יוסף בר חמא' } })
+    fireEvent.click(screen.getByRole('button', { name: 'שמירה' }))
+    await vi.waitFor(() => expect(changed).toBe(1))
+    expect(sent[0]).toEqual({
+      url: '/api/anatomy/steps',
+      method: 'PUT',
+      body: { ref: 'Berakhot 37b', step: 0, field: 'who', value: 'רב יוסף בר חמא' },
+    })
   })
 })
 

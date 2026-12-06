@@ -35,6 +35,8 @@ interface Props {
   autoplay?: boolean
   /** learn a passage in chavruta: its ref, and its name as the learner reads it */
   onChavruta: (ref: string, label: string) => void
+  /** the admin reviews and corrects written anatomies */
+  isAdmin?: boolean
 }
 
 /** The section a segment ref belongs to: "Berakhot 2a:3" -> "Berakhot 2a". */
@@ -158,6 +160,7 @@ export function SugyaView({
   onNavigate,
   autoplay = false,
   onChavruta,
+  isAdmin = false,
 }: Props) {
   const { t, lang } = useI18n()
   const [works, setWorks] = useState<WorkInfo[]>([])
@@ -292,11 +295,14 @@ export function SugyaView({
     pendingStep.current = null
     setAnatomyError(null)
     if (anatomyOf(sugya.ref)) return
-    // an anatomy written earlier for this amud, by anyone
-    void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
-      .then((r) => setWritten(fromApi(r)))
-      .catch(() => setWritten(null))
+    readWritten(sugya.ref)
   }, [sugya?.ref])
+
+  /** an anatomy written earlier for this amud, by anyone, as it stands after any review */
+  const readWritten = (r: string) =>
+    void api<AnatomyResponse>(`/api/anatomy?${query({ ref: r })}`)
+      .then((x) => setWritten(fromApi(x)))
+      .catch(() => setWritten(null))
 
   const writeAnatomy = () => {
     if (!sugya) return
@@ -467,6 +473,7 @@ export function SugyaView({
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
           }}
+          review={{ isAdmin, onChanged: () => readWritten(anatomy.ref) }}
         />
       )}
       {sugya && (

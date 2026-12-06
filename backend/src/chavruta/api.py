@@ -84,6 +84,24 @@ class AnatomyIn(BaseModel):
     ref: str = Field(pattern=REF_PATTERN)
 
 
+class ReportIn(BaseModel):
+    ref: str = Field(pattern=REF_PATTERN)
+    step: int | None = Field(default=None, ge=0, le=200)
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class AnatomyReviewIn(BaseModel):
+    ref: str = Field(pattern=REF_PATTERN)
+    status: str = Field(pattern="^(draft|reviewed)$")
+
+
+class CorrectionIn(BaseModel):
+    ref: str = Field(pattern=REF_PATTERN)
+    step: int = Field(ge=0, le=200)
+    field: str = Field(pattern="^(kind|who|title|gloss)$")
+    value: str = Field(min_length=1, max_length=2000)
+
+
 class EnabledIn(BaseModel):
     enabled: bool
 
@@ -361,7 +379,7 @@ def create_app(state: AppState) -> FastAPI:
         row = services.stored_anatomy(s, st.shas.normalize(ref) or ref)
         if row is None:
             raise HTTPException(404, "no anatomy has been written for this amud")
-        return services.anatomy_json(row)
+        return services.anatomy_json(s, row, user)
 
     @app.post("/api/anatomy")
     def write_anatomy(body: AnatomyIn, user: Me, s: Db, st: State) -> dict[str, Any]:
@@ -387,7 +405,32 @@ def create_app(state: AppState) -> FastAPI:
             except anthropic.APIError as e:
                 raise HTTPException(502, f"Claude's API did not write the anatomy: {e.message[:300]}") from e
             row = services.store_anatomy(s, ref, written, user)
-        return services.anatomy_json(row)
+        return services.anatomy_json(s, row, user)
+
+    @app.post("/api/anatomy/reports", status_code=201)
+    def report_anatomy(body: ReportIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """A learner reports a mistake in a written anatomy."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        return guarded(lambda: services.report_anatomy(s, user, ref, body.step, body.body))  # type: ignore[no-any-return]
+
+    @app.post("/api/anatomy/reports/{report_id}/resolve", status_code=204)
+    def resolve_report(report_id: int, user: Me, s: Db) -> Response:
+        guarded(lambda: services.resolve_report(s, user, _id(report_id)))
+        return Response(status_code=204)
+
+    @app.post("/api/anatomy/review")
+    def review_anatomy(body: AnatomyReviewIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """An admin marks a written anatomy reviewed (checked against the daf) or back to draft."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        row = guarded(lambda: services.review_anatomy(s, user, ref, body.status))
+        return services.anatomy_json(s, row, user)
+
+    @app.put("/api/anatomy/steps")
+    def correct_anatomy(body: CorrectionIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """An admin corrects the words of one step; the correction is logged and kept."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        row = guarded(lambda: services.correct_anatomy(s, user, ref, body.step, body.field, body.value))
+        return services.anatomy_json(s, row, user)
 
     @app.get("/api/links")
     def links(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, st: State) -> dict[str, Any]:

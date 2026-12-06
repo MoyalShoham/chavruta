@@ -208,6 +208,7 @@ export function App() {
               setAnchor({ ref, label })
               setTab('ask')
             }}
+            isAdmin={user.role === 'ADMIN'}
           />
         )}
         {user && tab === 'study' && <Study onOpen={open} />}

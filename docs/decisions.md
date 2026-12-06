@@ -747,3 +747,28 @@ without leaving the daf.
 - **Cost:** each click is one answer (and one classification) and counts against the account's
   limit of model calls. The explanation is stored as a conversation, so it is in the history.
   With no API key, a line has no recording and the button shows the 503 that says so.
+
+## 24. A written anatomy is a draft until a person checks it, and a correction is never written over
+
+**Decision:** an anatomy the model wrote (decision 19) is stored as a **draft**. Learners can report
+a mistake in any step; the admin sees the reports beside the anatomy, corrects the words of a step,
+and marks the anatomy **checked against the daf**. The panel says which it is, and who checked it.
+
+- **Why:** the panel already says "not a source", but there was no way to make one become reliable,
+  and no way for a learner who saw a mistake to say so. The idea is from
+  [talmud.dev](https://github.com/Shaun-Regenbaum/talmud) ("human corrections outrank generated
+  results and are never silently overwritten") and [Iyun](https://github.com/Flipper1Zero/Iyun)
+  (argument markup labelled "Draft" until a person signs it off).
+- **What can be corrected:** a step's move (`kind`), who says it, its title and its explanation.
+  Its line, the words it quotes and the commentary it names cannot: those are what code checked
+  against the text, and the checks must still hold. Each correction is logged on the row (step,
+  field, before, after, who, when).
+- **Kept across prompt versions:** a checked anatomy is shown before the one the current prompt
+  wrote, so a new prompt never replaces a person's work; only a draft gives way to a new prompt's
+  draft. The admin can send a checked anatomy back to draft.
+- **Who:** reports come from any signed-in user; reviewing, correcting and resolving reports are
+  for the admin account (403 otherwise). Reports are shown to the admin only.
+- **Schema:** migration 0003 adds `status`, `reviewed_by`, `reviewed_at` and `corrections` to
+  `anatomies`, and a table `anatomy_reports`. Existing anatomies become drafts.
+- **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no
+  draft state; a visual editor for the parts and the machine.
