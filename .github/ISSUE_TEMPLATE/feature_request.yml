@@ -1,0 +1,34 @@
+name: Feature request / הצעה לשיפור
+description: Suggest something new, or a change to how something works.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. You can write in Hebrew or English. Some choices were made on purpose
+        (open licenses only, closed on Shabbat, the network allowlist); docs/decisions.md explains
+        them, and it helps to read the relevant section first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The learning or hosting need behind the request, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you suggest
+      description: How it could work. For a new text or work, name it and the Sefaria version you mean.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself
