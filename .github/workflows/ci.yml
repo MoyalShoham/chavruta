@@ -49,6 +49,10 @@ jobs:
             uv run python -m chavruta.eval_lookup recheck --split $split
           done
           git diff --exit-code -- eval/answers
+          # Retrieval from Sefaria's links (ein mishpat, mesorat hashas): re-scored from the rankings.
+          for split in dev holdout; do
+            uv run python -m chavruta.eval_links score --split $split --check eval
+          done
           # bge-m3, dev only: measured after the holdout run, not used for any choice.
           uv run python -m chavruta.evaluation retrieval --split dev --models bge-m3 \
             --rerank-models bge-m3 --only bge-m3 hybrid:bge-m3 hybrid:bge-m3+rerank \

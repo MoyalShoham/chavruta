@@ -21,6 +21,8 @@ import {
 } from 'react'
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
+import { moveOf, MOVES, type MoveType } from '../anatomy/moves'
+import { ReviewBar, StepReview, type ReviewProps } from './Review'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
 import type { Sugya } from '../types'
 
@@ -365,6 +367,7 @@ function Flow({
   onStep,
   onShowInDaf,
   onRun,
+  review,
 }: {
   anatomy: Anatomy
   sugya: Sugya
@@ -372,10 +375,16 @@ function Flow({
   onStep: (i: number) => void
   onShowInDaf: (ref: string) => void
   onRun: (set: FigureState) => void
+  review?: ReviewProps | undefined
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const [only, setOnly] = useState<MoveType | null>(null)
   const s: Step | undefined = anatomy.steps[step]
   const seg = s && lineOf(sugya, anatomy, s.line)
+  const moves = anatomy.steps.map((x) => moveOf(x.kind))
+  const present = MOVES.map((m) => ({ m, n: moves.filter((x) => x?.id === m.id).length })).filter(
+    (x) => x.n > 0,
+  )
   const he = seg?.texts.find((x) => x.language === 'he')
   const en = seg?.texts.find((x) => x.language === 'en')
   const comm = (work: 'Rashi' | 'Tosafot', ids: string[]) =>
@@ -402,108 +411,138 @@ function Flow({
     document.getElementById(`an-step-${n}`)?.focus({ preventScroll: true })
   }
   return (
-    <div className="an-walk">
-      <div className="an-flow" onKeyDown={onKey}>
-        <div className="an-lane-head">{anatomy.laneA}</div>
-        <div className="an-lane-head an-b">{anatomy.laneB}</div>
-        {anatomy.steps.map((x, i) => (
+    <>
+      <div className="an-moves" role="group" aria-label={t('moveTypes')}>
+        {present.map(({ m, n }) => (
           <button
-            key={`${x.line}-${x.kind}`}
-            id={`an-step-${i}`}
+            key={m.id}
             type="button"
-            className={`an-node an-${x.lane}`}
-            aria-current={i === step}
-            onClick={() => onStep(i)}
+            className={`an-move move-${m.id}`}
+            aria-pressed={only === m.id}
+            title={m.hint[lang]}
+            onClick={() => setOnly(only === m.id ? null : m.id)}
           >
-            <span className="an-k">
-              <b>{x.kind}</b>
-              <span>
-                {x.who} · {t('line')} {x.line}
-              </span>
-            </span>
-            <span className="an-q">{x.short}</span>
+            <i className="move-dot" aria-hidden="true" />
+            {m[lang]} <span className="an-move-n">{n}</span>
           </button>
         ))}
       </div>
-      {s && (
-        <article className="an-detail" aria-live="polite">
-          <div className="an-d-meta">
-            <span>{s.kind}</span>
-            <span>{s.who}</span>
-            <bdi className="an-mono">
-              {anatomy.ref}:{s.line}
-            </bdi>
-          </div>
-          <h4>{s.title}</h4>
-          <p className="an-gloss">{s.gloss}</p>
-          {he && (
-            <p className="an-he-line">
-              <Marked text={he.text} mark={s.mark} />
-            </p>
-          )}
-          {en && (
-            <details className="an-en" open>
-              <summary>
-                English: <bdi>{en.version}</bdi>
-              </summary>
-              <p dir="ltr" lang="en">
-                {en.text}
+      <div className="an-walk">
+        <div className="an-flow" onKeyDown={onKey}>
+          <div className="an-lane-head">{anatomy.laneA}</div>
+          <div className="an-lane-head an-b">{anatomy.laneB}</div>
+          {anatomy.steps.map((x, i) => (
+            <button
+              key={`${x.line}-${x.kind}`}
+              id={`an-step-${i}`}
+              type="button"
+              className={`an-node an-${x.lane} move-${moves[i]?.id ?? 'other'}${
+                only && moves[i]?.id !== only ? ' an-dim' : ''
+              }`}
+              aria-current={i === step}
+              onClick={() => onStep(i)}
+            >
+              <span className="an-k">
+                <i className="move-dot" aria-hidden="true" />
+                <b>{x.kind}</b>
+                <span>
+                  {x.who} · {t('line')} {x.line}
+                </span>
+              </span>
+              <span className="an-q">{x.short}</span>
+            </button>
+          ))}
+        </div>
+        {s && (
+          <article className="an-detail" aria-live="polite">
+            <div className="an-d-meta">
+              <span>
+                {s.kind}
+                {moves[step] && moves[step].he !== s.kind && ` (${moves[step][lang]})`}
+              </span>
+              <span>{s.who}</span>
+              <bdi className="an-mono">
+                {anatomy.ref}:{s.line}
+              </bdi>
+            </div>
+            <h4>{s.title}</h4>
+            <p className="an-gloss">{s.gloss}</p>
+            {he && (
+              <p className="an-he-line">
+                <Marked text={he.text} mark={s.mark} />
               </p>
-            </details>
-          )}
-          {rashi.length > 0 && (
-            <div className="an-comm">
-              <h5>רש״י</h5>
-              {rashi.map((c) => (
-                <p key={c.ref}>{c.text}</p>
-              ))}
-            </div>
-          )}
-          {tosafot.length > 0 && (
-            <div className="an-comm">
-              <h5>תוספות {s.tosafotNote && <span className="an-flag">{s.tosafotNote}</span>}</h5>
-              {tosafot.map((c) => (
-                <p key={c.ref}>{c.text}</p>
-              ))}
-            </div>
-          )}
-          <div className="an-d-nav">
-            <span className="an-count an-mono">
-              {step + 1} / {anatomy.steps.length}
-            </span>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => onShowInDaf(`${anatomy.ref}:${s.line}`)}
-            >
-              {t('showInDaf')}
-            </button>
-            {s.set && anatomy.figure && (
-              <button type="button" className="btn secondary" onClick={() => s.set && onRun(s.set)}>
-                <Cog size={15} aria-hidden="true" />
-                {t('runInMachine')}
-              </button>
             )}
-            <button
-              type="button"
-              className="btn secondary"
-              disabled={step === 0}
-              onClick={() => onStep(step - 1)}
-            >
-              {t('previous')}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={step === anatomy.steps.length - 1}
-              onClick={() => onStep(step + 1)}
-            >
-              {t('next')}
-            </button>
-          </div>
-        </article>
-      )}
-    </div>
+            {en && (
+              <details className="an-en" open>
+                <summary>
+                  English: <bdi>{en.version}</bdi>
+                </summary>
+                <p dir="ltr" lang="en">
+                  {en.text}
+                </p>
+              </details>
+            )}
+            {rashi.length > 0 && (
+              <div className="an-comm">
+                <h5>רש״י</h5>
+                {rashi.map((c) => (
+                  <p key={c.ref}>{c.text}</p>
+                ))}
+              </div>
+            )}
+            {tosafot.length > 0 && (
+              <div className="an-comm">
+                <h5>תוספות {s.tosafotNote && <span className="an-flag">{s.tosafotNote}</span>}</h5>
+                {tosafot.map((c) => (
+                  <p key={c.ref}>{c.text}</p>
+                ))}
+              </div>
+            )}
+            {review && (
+              <StepReview key={step} anatomy={anatomy} index={step} step={s} review={review} />
+            )}
+            <div className="an-d-nav">
+              <span className="an-count an-mono">
+                {step + 1} / {anatomy.steps.length}
+              </span>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => onShowInDaf(`${anatomy.ref}:${s.line}`)}
+              >
+                {t('showInDaf')}
+              </button>
+              {s.set && anatomy.figure && (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => s.set && onRun(s.set)}
+                >
+                  <Cog size={15} aria-hidden="true" />
+                  {t('runInMachine')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={step === 0}
+                onClick={() => onStep(step - 1)}
+              >
+                {t('previous')}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={step === anatomy.steps.length - 1}
+                onClick={() => onStep(step + 1)}
+              >
+                {t('next')}
+              </button>
+            </div>
+          </article>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -707,6 +746,7 @@ export function AnatomyPanel({
   onStep,
   onShowInDaf,
   autoplay = false,
+  review,
 }: {
   anatomy: Anatomy
   sugya: Sugya
@@ -715,6 +755,8 @@ export function AnatomyPanel({
   onShowInDaf: (ref: string) => void
   /** start playing the sugya as soon as it is shown */
   autoplay?: boolean
+  /** a written anatomy: reporting mistakes, and the admin's review */
+  review?: ReviewProps
 }) {
   const { t } = useI18n()
   const figure = anatomy.figure
@@ -789,6 +831,7 @@ export function AnatomyPanel({
           <Sparkles size={13} aria-hidden="true" />
           {anatomy.generated ? t('anatomyGenerated') : t('anatomyNote')}
         </span>
+        {review && <ReviewBar anatomy={anatomy} review={review} />}
         <h3>{anatomy.title}</h3>
         <p className="an-lede">{anatomy.lede}</p>
         <button type="button" className="btn an-play" onClick={play}>
@@ -880,6 +923,7 @@ export function AnatomyPanel({
             onStep(i)
           }}
           onShowInDaf={onShowInDaf}
+          review={review}
           onRun={(set) => {
             pause()
             setFigState((s) => ({ ...s, ...set }))

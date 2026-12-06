@@ -80,6 +80,17 @@ the text, let them try before you explain, raise the questions the Gemara or the
 and point them to the line in the source that settles it. Still cite every source you rely on."""
 
 
+EXPLAIN_MODE = """
+
+Explain mode: the learner clicked one line of a daf (the first source) and asked what it says.
+Explain that line in plain words: what it says, where it stands in the sugya, the question it raises
+or answers, and what Rashi and Tosafot on it add, when they are among the sources. Keep to a few
+short paragraphs. Cite the line, and each commentary you use."""
+
+MAX_COMMENTARY = 6
+MODE_PROMPTS = {"chavruta": CHAVRUTA_MODE, "explain": EXPLAIN_MODE}
+
+
 class Status(StrEnum):
     ANSWERED = "answered"
     REFUSED = "refused"
@@ -205,7 +216,7 @@ def answer_request(
     return {
         "model": ANSWER_MODEL,
         "max_tokens": 8000,
-        "system": SYSTEM + (CHAVRUTA_MODE if mode == "chavruta" else ""),
+        "system": SYSTEM + MODE_PROMPTS.get(mode, ""),
         "messages": messages,
         "output_config": {"effort": "medium"},
     }
@@ -434,10 +445,42 @@ class Chavruta:
         return out
 
     def retrieve(
-        self, question: str, anchor_ref: str | None = None, anchor: Sequence[Chunk] = ()
+        self,
+        question: str,
+        anchor_ref: str | None = None,
+        anchor: Sequence[Chunk] = (),
+        mode: str = "ask",
     ) -> list[Source]:
         """The library's sources for the question; the anchored passage, if any, first. `anchor` is
-        that passage when the library does not hold it (a line of a daf read from Sefaria)."""
+        that passage when the library does not hold it (a line of a daf read from Sefaria). In
+        explain mode Rashi and Tosafot on the anchored line come right after it."""
+        sources = self._retrieve(question, anchor_ref, [c for c in anchor if c.ref == anchor_ref] or anchor)
+        if mode != "explain" or not anchor_ref or not sources:
+            return sources
+        commentary = self.commentary_on(anchor_ref, anchor)
+        if not commentary:
+            return sources
+        best = sources[0].score
+        fetched = CorpusIndex(commentary)
+        added = []
+        for ref in list(dict.fromkeys(c.ref for c in commentary))[:MAX_COMMENTARY]:
+            in_library = ref in self.index.by_ref
+            index = self.index if in_library else fetched
+            added.append(replace(index.source(0, index.by_ref[ref][0], best), fetched=not in_library))
+        rest = [s for s in sources[1:] if s.ref not in {a.ref for a in added}]
+        ordered = [sources[0], *added, *rest][: max(self.settings.sources, len(added) + 1)]
+        return [replace(s, index=i) for i, s in enumerate(ordered)]
+
+    def commentary_on(self, line: str, anchor: Sequence[Chunk] = ()) -> list[Chunk]:
+        """Rashi and Tosafot on a line of a daf, in order: from the library, or from the chunks
+        read with the line when the library does not hold it."""
+        prefixes = tuple(f"{work} on {line}:" for work in ("Rashi", "Tosafot"))
+        held = [c for ref in self.index.refs if ref.startswith(prefixes) for c in self.index.by_ref[ref]]
+        return held or [c for c in anchor if c.ref.startswith(prefixes)]
+
+    def _retrieve(
+        self, question: str, anchor_ref: str | None = None, anchor: Sequence[Chunk] = ()
+    ) -> list[Source]:
         hits = self.retriever.search(question, k=self.settings.sources)
         chunks = [(h.chunk, h.score) for h in hits]
         if anchor_ref and anchor_ref in self.index.by_ref:
@@ -585,10 +628,12 @@ class Chavruta:
         c = classification or classify(self.llm, question, context)
         query = f"{context} {question}" if context else question
         planning = None if anchor_ref else self.plan(question, context, c)
-        sources = self.retrieve(query, anchor_ref, anchor)
-        # In chavruta mode the anchored passage is always relevant: the learner is studying it.
+        sources = self.retrieve(query, anchor_ref, anchor, mode)
+        # In chavruta and explain mode the anchored passage is always relevant: the learner is
+        # studying it.
         best = sources[0].score if sources else None
-        threshold = -1e9 if anchor_ref and mode == "chavruta" else self.settings.relevance_threshold
+        anchored = anchor_ref and mode in ("chavruta", "explain")
+        threshold = -1e9 if anchored else self.settings.relevance_threshold
         decision = decide(c, question, best, self.settings.strictness, threshold)
         found = None
         may_look = decision.answer or decision.reason == "no_source"

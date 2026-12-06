@@ -28,6 +28,7 @@ from chavruta.llm import MissingRecordingError, Mode, RecordingLLM
 from chavruta.sefaria import SefariaClient
 from chavruta.services import CallLimit, Throttle, ensure_users
 from tests.test_answer import FixedReranker, ScriptedLLM, cite, classification
+from tests.test_dictionary import sefaria_words
 from tests.test_retrieval import HashEmbedder
 from tests.test_shas import GEMARA_HE, daf_texts
 
@@ -43,6 +44,8 @@ ADMIN_PW = "admin-password-12"
 
 
 def sefaria_handler(request: httpx2.Request) -> httpx2.Response:
+    if "/words/" in request.url.path or "/texts/versions/" in request.url.path:
+        return sefaria_words(request)
     if "/links/" in request.url.path:
         return httpx2.Response(
             200,
@@ -254,6 +257,41 @@ def test_chavruta_mode_on_a_passage(make: Callable[..., TestClient]) -> None:
     )
 
 
+def test_explain_a_line_sends_the_line_then_its_rashi_and_tosafot(make: Callable[..., TestClient]) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    body = client.post(
+        "/api/ask",
+        json={
+            "question": "הסבירי לי את ברכות ב׳ ע״א, שורה 1",
+            "mode": "explain",
+            "anchor_ref": "Berakhot 2a:1",
+        },
+        headers=H,
+    ).json()
+    refs = [x["ref"] for x in body["sources"]]
+    assert refs[0] == "Berakhot 2a:1"
+    commentary = [r for r in refs if r.startswith(("Rashi on Berakhot 2a:1:", "Tosafot on Berakhot 2a:1:"))]
+    assert commentary and refs[1 : 1 + len(commentary)] == commentary
+    sent = llm.answer_requests[-1]
+    assert "Explain mode" in sent["system"] and "Chavruta mode" not in sent["system"]
+    assert [x["index"] for x in body["sources"]] == list(range(len(refs)))
+    no_line = {"question": "x", "mode": "explain"}
+    assert client.post("/api/ask", json=no_line, headers=H).status_code == 422
+
+
+def test_explain_a_line_of_a_daf_read_from_sefaria(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    body = client.post(
+        "/api/ask", json={"question": "Explain", "mode": "explain", "anchor_ref": "Shabbat 2a:2"}, headers=H
+    ).json()
+    refs = [x["ref"] for x in body["sources"]]
+    assert refs[:2] == ["Shabbat 2a:2", "Rashi on Shabbat 2a:2:1"]
+    assert all(x["fetched"] for x in body["sources"][:2])
+
+
 def test_without_a_key_unrecorded_questions_get_a_clear_503(
     make: Callable[..., TestClient], tmp_path: Path
 ) -> None:
@@ -368,6 +406,18 @@ def test_links_are_grouped_and_marked_when_in_the_library(make: Callable[..., Te
     assert set(body["groups"]) == {"Commentary", "Tanakh", "Talmud"}
     assert body["groups"]["Commentary"][0]["in_library"] is True
     assert body["groups"]["Tanakh"][0]["in_library"] is False
+
+
+def test_a_word_is_looked_up_in_open_dictionaries(make: Callable[..., TestClient]) -> None:
+    client = make()
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 401
+    sign_in(client)
+    body = client.get("/api/words", params={"word": "וְאָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["letters"] == "ואמר" and body["entries"] == []  # the fixture knows only אמר
+    body = client.get("/api/words", params={"word": "אָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["entries"][0]["lexicon"] == "Jastrow Dictionary"
+    assert {"lexicon": "Klein Dictionary", "license": "CC-BY-NC"} in body["skipped"]
+    assert client.get("/api/words", params={"word": "say", "ref": "Berakhot 2a:1"}).status_code == 422
 
 
 def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
@@ -530,6 +580,7 @@ def test_sefaria_outage_is_a_502_not_a_500(loaded: sessionmaker[Session]) -> Non
     state.sefaria = SefariaClient(client=httpx2.Client(transport=httpx2.MockTransport(down)), min_interval=0)
     sign_in(client)
     assert client.get("/api/links", params={"ref": "Berakhot 2a"}).status_code == 502
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 502
     assert client.get("/api/daf-yomi").json()["ref"] is None
 
 

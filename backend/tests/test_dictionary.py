@@ -1,0 +1,116 @@
+"""The dictionary: open lexicons only, their license read from Sefaria, definitions as plain runs."""
+
+from __future__ import annotations
+
+import json
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+
+from chavruta import dictionary
+from chavruta.sefaria import SefariaClient, SefariaError
+
+WORDS = json.loads((Path(__file__).parent / "fixtures" / "words-amar.json").read_text(encoding="utf-8"))
+VERSIONS = {
+    "Jastrow": [{"versionTitle": "London, Luzac, 1903", "language": "en", "license": "Public Domain"}],
+    "BDB Aramaic": [
+        {
+            "versionTitle": "Brown, Driver & Briggs lexicon, Oxford, 1906",
+            "language": "en",
+            "license": "Public Domain",
+        }
+    ],
+    "Klein Dictionary": [
+        {"versionTitle": "Carta Jerusalem; 1st edition, 1987", "language": "en", "license": "CC-BY-NC"}
+    ],
+}
+
+
+def sefaria_words(request: httpx2.Request) -> httpx2.Response:
+    path = urllib.parse.unquote(request.url.path)
+    if "/words/" in path:
+        return httpx2.Response(200, json=WORDS if path.endswith("/אמר") else [])
+    if "/texts/versions/" in path:
+        return httpx2.Response(200, json=VERSIONS.get(path.rsplit("/", 1)[1], []))
+    return httpx2.Response(404, json={})
+
+
+def client(handler: Any = sefaria_words, cache: Path | None = None) -> SefariaClient:
+    return SefariaClient(
+        client=httpx2.Client(transport=httpx2.MockTransport(handler)), min_interval=0, cache_dir=cache
+    )
+
+
+def test_only_open_lexicons_are_shown_jastrow_first_and_the_others_are_named_with_their_license() -> None:
+    found = dictionary.lookup(client(), "אָמַר", "Berakhot 2a:1")
+    assert found["letters"] == "אמר"
+    assert [e["lexicon"] for e in found["entries"]] == ["Jastrow Dictionary", "BDB Aramaic Dictionary"]
+    assert {e["license"] for e in found["entries"]} == {"Public Domain"}
+    assert {(x["lexicon"], x["license"]) for x in found["skipped"]} == {
+        ("Klein Dictionary", "CC-BY-NC"),
+        ("BDB Augmented Strong", "unknown"),
+    }
+
+
+def test_a_definition_is_plain_runs_with_its_refs_never_markup() -> None:
+    jastrow = dictionary.lookup(client(), "אמר", "Berakhot 2a:1")["entries"][0]
+    first, nested_head, nested = jastrow["senses"]
+    assert first["runs"] == [
+        {"text": "to say", "i": True},
+        {"text": ", "},
+        {"text": "Ber. 2ᵃ", "ref": "Berakhot 2a:1"},
+        {"text": ".—& c."},
+    ]
+    assert nested_head == {"depth": 0, "grammar": "Hif."}
+    assert nested == {"depth": 1, "number": "2", "runs": [{"text": "to declare", "i": True}]}
+    assert "<" not in json.dumps(jastrow)
+
+
+def test_a_closed_lexicon_is_never_cached_with_its_text(tmp_path: Path) -> None:
+    dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")
+    cached = [json.loads(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.json")]
+    words = next(c for c in cached if isinstance(c, list) and c and "headword" in c[0])
+    klein = next(e for e in words if e["lexicon"] == "Klein Dictionary")
+    assert klein == {"headword": "אמר ᴵ", "lexicon": "Klein Dictionary"}
+    assert "to say" not in json.dumps([e for e in words if e["lexicon"] == "BDB Augmented Strong"])
+
+
+def test_a_lexicon_whose_license_turns_closed_is_not_shown() -> None:
+    closed = {**VERSIONS, "Jastrow": [{"versionTitle": "London, Luzac, 1903", "license": "CC-BY-NC"}]}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        path = urllib.parse.unquote(request.url.path)
+        if "/texts/versions/" in path:
+            return httpx2.Response(200, json=closed.get(path.rsplit("/", 1)[1], []))
+        return sefaria_words(request)
+
+    found = dictionary.lookup(client(handler), "אמר", "Berakhot 2a:1")
+    assert [e["lexicon"] for e in found["entries"]] == ["BDB Aramaic Dictionary"]
+    assert {"lexicon": "Jastrow Dictionary", "license": "CC-BY-NC"} in found["skipped"]
+
+
+def test_a_word_no_lexicon_has_is_an_empty_answer() -> None:
+    found = dictionary.lookup(client(), "דְּקָא", "Berakhot 2a:1")
+    assert found["entries"] == [] and found["skipped"] == []
+
+
+@pytest.mark.parametrize("word", ["word", "אמר<script>", "", "א" * 41, "שמע ישראל"])
+def test_only_a_hebrew_word_is_looked_up(word: str) -> None:
+    with pytest.raises(dictionary.WordError):
+        dictionary.lookup(client(), word, "Berakhot 2a:1")
+
+
+def test_niqqud_and_geresh_are_dropped_before_the_lookup() -> None:
+    assert dictionary.bare("וְאָמַר׳") == "ואמר"
+    assert dictionary.bare('ר"ע') == "רע"
+
+
+def test_sefaria_down_is_an_error_the_api_turns_into_a_502() -> None:
+    def down(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
+
+    with pytest.raises(SefariaError):
+        dictionary.lookup(client(down), "אמר", "Berakhot 2a:1")

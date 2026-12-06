@@ -212,3 +212,40 @@ What this does and does not show:
   it is counted as answered.
 - **These are 39 questions,** written for this project, like the rest.
 
+
+## Retrieval from Sefaria's links (822 questions, nobody wrote them)
+
+Every question above was written for this project. This one was not: Sefaria links each line of
+Berakhot to the Rambam and Shulchan Arukh that rule on it (*ein mishpat / ner mitsvah*), to its
+parallels in the Talmud (*mesorat hashas*), and to the mishnah it quotes. Where both ends are in the
+library, the link is a question with a known answer: the query is the line's Hebrew text, the gold
+is every place it is linked to. The line itself, and Rashi and Tosafot on it, are not counted.
+Built by [`eval_links.py`](../backend/src/chavruta/eval_links.py) from the public Sefaria export;
+the gold is [`eval/links-gold.jsonl`](../backend/eval/links-gold.jsonl). The idea is from
+[BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta), which benchmarks embeddings the
+same way. A line on an odd daf is dev, on an even daf holdout.
+
+Recall@10 for each configuration recorded so far (the reranker was not run: on 4 CPU cores it had
+not finished the dev split after 30 minutes):
+
+| Split | Link type | n | BM25 | e5-small | Hybrid (BM25 + e5-small) |
+|---|---|---:|---:|---:|---:|
+| dev | Ein mishpat (Rambam, Shulchan Arukh) | 276 | 56% | 18% | 44% |
+| dev | Mesorat hashas | 84 | 95% | 69% | 86% |
+| dev | The mishnah it quotes | 29 | 100% | 10% | 59% |
+| holdout | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 57% | 22% | 49% |
+| holdout | All link types | 433 | 67% | 28% | 59% |
+
+The full tables, with Recall@5, All gold@10 and MRR, are in the reports
+([dev](../backend/eval/links-dev.md), [holdout](../backend/eval/links-holdout.md)).
+
+Two things stand out. First, the weak spot is the one that matters most for practical questions:
+from the Gemara's Aramaic to the Hebrew of the codes, BM25 finds a ruling in the top 10 for little
+more than half the lines. Second, the embedder does not help here: e5-small alone is far below
+BM25, and mixing it in pulls the hybrid below BM25 on every link type, on both splits. These
+questions are whole Gemara lines, which share many exact words with their parallels and with the
+mishnah they quote, so exact-word matching wins; a sentence embedder built for short questions
+does not carry that over. Whether the reranker recovers it is still open:
+`python -m chavruta.eval_links run --split dev --only hybrid:e5-small+rerank20` (with the `ml` extra)
+records it.
+CI re-scores the committed rankings (`eval_links score --check`).

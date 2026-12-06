@@ -6,6 +6,11 @@ export interface AnatomyResponse {
   ref: string
   model: string
   created_at: string
+  status?: 'draft' | 'reviewed'
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  corrections?: number
+  reports?: { id: number; step: number | null; body: string; created_at: string }[]
   anatomy: {
     title: string
     lede: string
@@ -49,6 +54,13 @@ export function fromApi(r: AnatomyResponse): Anatomy {
     })),
     caveats: a.caveats,
     generated: true,
+    review: {
+      status: r.status ?? 'draft',
+      reviewedBy: r.reviewed_by ?? null,
+      reviewedAt: r.reviewed_at ?? null,
+      corrections: r.corrections ?? 0,
+      ...(r.reports ? { reports: r.reports } : {}),
+    },
     ...(m ? { figure: genericFigure(m, quotes) } : {}),
   }
 }

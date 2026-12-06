@@ -13,7 +13,8 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
   question, under the same license and grounding rules, and marked as such;
 - open any daf of the Babylonian Talmud with Rashi and Tosafot beside each line and a map of its
   connections: Berakhot from the library, the other 36 tractates read from Sefaria when you open
-  them, in openly licensed versions, and marked as such;
+  them, in openly licensed versions, and marked as such. Click a word of the Gemara, Rashi or
+  Tosafot to see it in Jastrow's dictionary;
 - see the anatomy of a sugya: a machine that runs its opinions on a case you set up, the
   give-and-take step by step with each step's words marked in the daf, and the whole amud in parts.
   Four amudim are drawn by hand; for any other, Claude writes one on request, code checks it
