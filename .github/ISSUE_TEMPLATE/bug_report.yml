@@ -1,0 +1,87 @@
+name: Bug report / דיווח על באג
+description: Something does not work, or a text, citation or reading is wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. You can write in Hebrew or English.
+        For a security problem, do not open an issue: see SECURITY.md.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Answers (ask a question)
+        - Sources, citations or licenses
+        - Sefaria lookup (texts outside the library)
+        - Daf / sugya view
+        - Anatomy of a sugya
+        - Chavruta mode
+        - Daf Yomi, plans, review cards or notes
+        - Shabbat / Yom Tov closing
+        - Installation or self-hosting
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: |
+        What you did and what you saw. For a question, paste the question. For a text, give the
+        reference (for example "Berakhot 2a:3"). Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For a wrong text or reading, what it should be, with a source if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as learner
+        2. Open ...
+        3. ...
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run it
+      options:
+        - Docker Compose
+        - Without Docker
+        - Someone else's server
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit you run (`git rev-parse --short HEAD`), or the date you last updated.
+  - type: dropdown
+    id: llm-mode
+    attributes:
+      label: CHAVRUTA_LLM_MODE
+      options:
+        - replay (default, no API key)
+        - live
+        - record
+        - Not sure
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser, and for self-hosting the Docker version and CPU or GPU.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        For a server error, the output of `docker compose logs --tail 100 api`.
+        Remove your API key, passwords and anything personal before pasting.
+      render: text

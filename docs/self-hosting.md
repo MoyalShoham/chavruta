@@ -1,0 +1,276 @@
+# Self-hosting chavruta
+
+This guide is for running your own copy: on your laptop, on a home server, or on a small VPS for a
+household or a study group. It is written from what the code needs today. If something here does
+not match what you see, please [open an issue](https://github.com/MoyalShoham/chavruta/issues/new/choose).
+
+There are two ways to run it:
+
+- **[With Docker Compose](#with-docker-compose)** (recommended). One command brings up PostgreSQL
+  with pgvector, runs the migrations, loads the library and starts the API and the web app.
+- **[Without Docker](#without-docker)**, for development or if you already run PostgreSQL.
+
+## What you need
+
+| | Minimum | Notes |
+|---|---|---|
+| Docker | Docker Engine 24+ with the Compose plugin (`docker compose`) | Compose's `env_file` with `required: false` needs Compose 2.24 or newer. |
+| Memory | 4 GB free for the API container (its `mem_limit`), plus PostgreSQL | The embedder and the 568M-parameter reranker are loaded in memory. |
+| Disk | About 10 GB | The backend image holds about 3 GB of model weights; the database and the Sefaria cache grow with use. |
+| CPU / GPU | Any x86-64 or ARM64 CPU works | On a CPU, a question takes a few seconds before the model starts answering (3 s on a 20-core desktop). The Docker image uses CPU PyTorch; see [Performance](#performance). |
+| Network | Outbound HTTPS to `sefaria.org`, `hebcal.com` and `api.anthropic.com` | The backend refuses every other host. Hugging Face is reached only when the image is built. |
+| Anthropic API key | Optional | Without one, recorded answers to the sample questions are replayed. Live answers, the Sefaria lookup and generated anatomies need one. |
+
+## With Docker Compose
+
+```bash
+git clone https://github.com/MoyalShoham/chavruta.git
+cd chavruta
+cp .env.example .env        # optional: edit it now or later
+docker compose up --build
+```
+
+What happens on the first run, in order (all services are in [`docker-compose.yml`](../docker-compose.yml)):
+
+1. **`secrets`** writes three random passwords into `./secrets/`: `db_password`,
+   `learner_password` and `admin_password`. Existing files are never overwritten.
+2. **`db`** starts PostgreSQL 17 with pgvector (`pgvector/pgvector:pg17`). Its data is in the
+   `pgdata` volume.
+3. **`migrate`** runs `alembic upgrade head`, which also runs `CREATE EXTENSION vector`.
+4. **`ingest`** loads the library from the snapshot in `backend/corpus/` with its precomputed
+   vectors, so nothing is embedded and Sefaria is not crawled. It also surveys the license of every
+   version Sefaria has, for the dashboard; if Sefaria is unreachable it skips that and goes on.
+5. **`api`** (FastAPI, uvicorn) starts once ingest has finished.
+6. **`web`** (nginx serving the React build) is up at once on
+   [http://localhost:3200](http://localhost:3200) and says the library is loading until the API
+   answers.
+
+The first `--build` downloads about 3 GB of model weights from Hugging Face into the image. Later
+starts take seconds to a minute.
+
+Sign in as `learner`, or as `admin` for the library dashboard:
+
+```bash
+cat secrets/learner_password
+cat secrets/admin_password
+```
+
+To run it in the background, use `docker compose up -d --build`, and `docker compose logs -f api`
+to follow the API.
+
+### Configuration
+
+Put settings in `.env` next to `docker-compose.yml`. Every setting is optional. Settings are read
+by [`backend/src/chavruta/config.py`](../backend/src/chavruta/config.py) with the prefix
+`CHAVRUTA_`.
+
+**Answers and the model**
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | unset | Your Anthropic API key. Needed for `live` and `record` modes. |
+| `CHAVRUTA_LLM_MODE` | `replay` | `replay` answers only questions whose model responses are recorded in `backend/eval/recordings/llm` (the sample questions). `live` calls the API. `record` calls the API and saves each response as a new recording. |
+| `CHAVRUTA_SEFARIA_LOOKUP` | `true` | Look up texts outside the library on Sefaria. Needs the key, since the planner is a model call. `false` answers from the library only. |
+| `CHAVRUTA_LLM_CALLS_PER_HOUR` | `60` | Model calls allowed per account per hour: a spend limit. |
+| `CHAVRUTA_LLM_CALLS_PER_DAY` | `300` | The same, per day. |
+
+**Library and answering**
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CHAVRUTA_CORPUS` | `full` | `full` loads all 23,507 passages. `demo` loads a smaller library (Berakhot 2a–13a, Deuteronomy, the laws of Shema), which starts faster. Read by the `ingest` service. |
+| `CHAVRUTA_STRICTNESS` | `balanced` | How strict the scope filter is: `strict`, `balanced` or `lenient`. The admin can change it in the dashboard, and that choice wins and is kept across restarts. |
+| `CHAVRUTA_RELEVANCE_THRESHOLD` | `0.05` | The reranker score below which a source is not relevant enough to answer from. Chosen on the dev set; change it only if you re-measure. |
+| `CHAVRUTA_RERANK_TOP` | `20` | Candidates the reranker scores per question. Higher is slightly better and slower. |
+| `CHAVRUTA_DEVICE` | auto | `cpu`, `cuda` or `mps`. Auto picks CUDA, then MPS, then CPU. |
+
+**Shabbat and Yom Tov.** The app closes from candle lighting to havdalah, by the API, at a location
+looked up on [Hebcal](https://www.hebcal.com/home/195/jewish-calendar-rest-api). The default is
+Jerusalem. Set your own location so the times are right where your learners are:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CHAVRUTA_GEONAMEID` | `281184` (Jerusalem) | A [GeoNames](https://www.geonames.org/) id for your city. |
+| `CHAVRUTA_ISRAEL` | `true` | `true` for the Israeli Yom Tov schedule, `false` for the diaspora one. |
+| `CHAVRUTA_TIMEZONE` | `Asia/Jerusalem` | An IANA time zone, such as `America/New_York`. |
+| `CHAVRUTA_CLOSING` | `auto` | `auto` follows Hebcal. `closed` shows the closed screen (for testing). There is deliberately no "always open" setting. |
+
+**Accounts and the web server**
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CHAVRUTA_SECRETS_DIR` | `./secrets` | Where the generated passwords are kept. |
+| `CHAVRUTA_WEB_PORT` | `3200` | The port the web app listens on, on `127.0.0.1` only. |
+| `CHAVRUTA_SESSION_HOURS` | `12` | How long a sign-in lasts. |
+| `CHAVRUTA_SECURE_COOKIES` | `false` | Set to `true` when the app is served over HTTPS. |
+| `CHAVRUTA_API_DOCS` | `false` | `true` serves FastAPI's interactive docs. Leave it off on a public server. |
+
+The passwords cannot be weak: the API refuses to start with a password shorter than 10 characters
+or a placeholder such as `change-me`. To set your own, write it into `secrets/learner_password` or
+`secrets/admin_password` before the first run, or replace the file and restart the `api` service.
+
+After you change `.env`, apply it with `docker compose up -d`.
+
+### Serving it beyond your own machine
+
+Out of the box the app is reachable only from the machine it runs on: the port is bound to
+`127.0.0.1`, and nginx drops requests whose host name is not `localhost` or `127.0.0.1` (a defense
+against DNS rebinding). To serve it to others under a domain name:
+
+1. **Put HTTPS in front of it.** Run a reverse proxy on the same machine, such as Caddy or nginx,
+   that terminates TLS and forwards to `http://127.0.0.1:3200`. With Caddy, the whole
+   configuration is:
+
+   ```
+   chavruta.example.org {
+       reverse_proxy 127.0.0.1:3200
+   }
+   ```
+
+2. **Allow your host name.** In [`frontend/nginx.conf`](../frontend/nginx.conf), add it to the second
+   server block's `server_name`, then rebuild the web image:
+
+   ```nginx
+   server_name localhost 127.0.0.1 chavruta.example.org;
+   ```
+
+   ```bash
+   docker compose up -d --build web
+   ```
+
+3. **Mark cookies secure.** Add `CHAVRUTA_SECURE_COOKIES=true` to `.env` and run
+   `docker compose up -d`.
+
+4. **Know the limits before you open it to strangers.** There are two accounts, `learner` and
+   `admin`, with no sign-up, SSO or MFA. Everyone who uses the app shares the learner account and
+   its notes, cards and plans. Model calls are limited per account, so on a shared learner account
+   the limit is shared too. This is a personal or household deployment, not a multi-tenant
+   service.
+
+Login throttling is per client address, which nginx takes from the connection. Behind another
+reverse proxy, every client arrives from that proxy's address, so failed sign-ins by one person
+also slow down the others. If that matters to you, configure nginx's
+[`real_ip` module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) in
+`frontend/nginx.conf` to trust your proxy's address.
+
+### Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+`migrate` runs on every start and applies any new migration. `ingest` runs on every start too, and
+only adds passages that are not in the database yet.
+
+### Backups
+
+What is worth keeping:
+
+- **The database** (accounts, conversations, notes, cards, plans, generated anatomies):
+  ```bash
+  docker compose exec db sh -c 'pg_dump -U chavruta chavruta' > chavruta-$(date +%F).sql
+  ```
+- **`./secrets/`**, or you will need new passwords.
+- **The `data` volume** holds caches (Sefaria responses, the Hebcal schedule) and the admin's
+  strictness choice. It can be rebuilt; losing it only costs refetching.
+
+To restore into a fresh install, start the stack once so the database exists, then:
+
+```bash
+docker compose exec -T db psql -U chavruta chavruta < chavruta-YYYY-MM-DD.sql
+```
+
+### Starting over
+
+```bash
+docker compose down -v      # removes the database and the data volume
+rm -rf secrets              # on Linux, the files belong to root: use sudo, or see scripts/smoke.sh
+```
+
+## Without Docker
+
+You need Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22, and PostgreSQL with the
+[pgvector](https://github.com/pgvector/pgvector) extension (0.5 or newer, for HNSW indexes).
+
+### 1. The database
+
+```bash
+createuser chavruta --pwprompt
+createdb chavruta --owner chavruta
+```
+
+The first migration runs `CREATE EXTENSION IF NOT EXISTS vector`. If the `chavruta` role is not
+allowed to create extensions, create it once as a superuser:
+
+```bash
+psql -d chavruta -c 'CREATE EXTENSION IF NOT EXISTS vector'
+```
+
+### 2. The backend
+
+```bash
+cd backend
+uv sync --extra ml
+
+export CHAVRUTA_DATABASE_URL='postgresql+psycopg://chavruta:YOUR_DB_PASSWORD@localhost:5432/chavruta'
+export CHAVRUTA_LEARNER_PASSWORD='at-least-10-characters'
+export CHAVRUTA_ADMIN_PASSWORD='another-10-characters'
+# optional: export ANTHROPIC_API_KEY=... CHAVRUTA_LLM_MODE=live
+
+uv run python -m chavruta.fetch_models --chosen --reranker   # once: the model weights
+uv run alembic upgrade head
+uv run python -m chavruta.ingest --preset demo --from-file corpus/chunks.jsonl.gz
+uv run uvicorn --factory chavruta.app:make --port 8000
+```
+
+Notes:
+
+- Fetch the model weights first. The running app allows outbound connections only to Sefaria,
+  Hebcal and the Anthropic API, so it cannot download them itself.
+- Outside Docker, `ingest` defaults to the `demo` library. Use `--preset full` for the whole one.
+- Instead of `..._PASSWORD`, you can point `CHAVRUTA_LEARNER_PASSWORD_FILE`,
+  `CHAVRUTA_ADMIN_PASSWORD_FILE` and `CHAVRUTA_DB_PASSWORD_FILE` at files.
+- The `.env` file is read by Docker Compose only; outside it, export the variables in your shell.
+
+### 3. The frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173, with /api proxied to http://localhost:8000
+```
+
+Set `CHAVRUTA_API` to proxy to another address. For a production build, `npm run build` writes
+static files into `frontend/dist/`; serve them with any web server that sends `/api/` to the
+backend, as [`frontend/nginx.conf`](../frontend/nginx.conf) does.
+
+## Performance
+
+The slow step is the cross-encoder reranker (`BAAI/bge-reranker-v2-m3`), which scores 20 passages
+per question. Measured times, from question to reranked sources: 0.14 s on a desktop GPU, about
+3 s on a 20-core desktop CPU, and more on a small VPS. The Docker image installs CPU PyTorch. For
+a GPU, run the backend [without Docker](#without-docker), where uv installs the CUDA wheels on
+Windows and MPS works on macOS, or adapt `backend/Dockerfile` to a CUDA base image.
+
+## Troubleshooting
+
+| What you see | Why, and what to do |
+|---|---|
+| The page keeps saying the library is loading | The API has not started yet. Run `docker compose logs -f ingest api`. On a first run, ingest takes a few minutes. |
+| `CHAVRUTA_LEARNER_PASSWORD (or _FILE) must be set (10+ characters)` | The password file is missing, empty, too short or a placeholder. Check `./secrets/`. |
+| The API container restarts, or is killed | It is probably out of memory. It needs about 4 GB. |
+| The sample questions answer, but your own questions do not | You are in `replay` mode, which answers only recorded questions. Add `ANTHROPIC_API_KEY` and set `CHAVRUTA_LLM_MODE=live`. |
+| "Make an anatomy" says it is unavailable | It needs the API key and `CHAVRUTA_LLM_MODE=live`. |
+| The app is closed when it should not be | Check `CHAVRUTA_GEONAMEID`, `CHAVRUTA_ISRAEL` and `CHAVRUTA_TIMEZONE`, and that `CHAVRUTA_CLOSING` is `auto`. |
+| A blank response, or the connection closes, from a domain name | nginx drops host names it does not know. See [Serving it beyond your own machine](#serving-it-beyond-your-own-machine). |
+| `outbound request to ... is not allowed` in the logs | The network allowlist refused a host. That is by design; see [decisions §11](decisions.md). |
+| The image build fails while downloading models | Hugging Face was unreachable or rate-limited. Run the build again. |
+
+## Texts and licenses
+
+The code is MIT. The texts are not: each comes from Sefaria under its own license, which the app
+shows next to it, and only Public Domain, CC0, CC-BY and CC-BY-SA versions are stored. If you
+serve the app to others, keep the license and attribution shown with each source. See
+[`backend/corpus/README.md`](../backend/corpus/README.md) for the snapshot's sources and
+attribution.
