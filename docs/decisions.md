@@ -682,3 +682,27 @@ an address that can be sent to a friend.
   `/notes`, `/library`, kept with `history.pushState` (a new screen or daf is a new entry, a step
   is a replacement, so Back does not walk through every step) and read back on `popstate`. nginx
   already serves `index.html` for any path. A conversation has no address yet.
+
+## 21. A word of the daf in the dictionary: Jastrow and BDB, read from Sefaria
+
+**Decision:** a click on a word of the Gemara, or of Rashi or Tosafot in Hebrew, opens a card with
+its entries in the open dictionaries Sefaria serves.
+
+- **Why:** a beginner's first wall on a daf is the Aramaic. Sefaria already serves Jastrow, and it
+  is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
+- **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
+  `lookup_ref`. The word is sent as letters only (niqqud, geresh and punctuation removed); Sefaria
+  strips prefixes itself (וְאָמַר finds אמר).
+- **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
+  license of each lexicon is read from Sefaria's version list of its index. Only Jastrow
+  (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any other lexicon in the
+  response is cut to its name before it is cached, and listed as "not shown" with its license
+  (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so no license to check,
+  and is not shown either. A candidate whose license stops being open is dropped the same way.
+- **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
+  the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
+  on Sefaria.
+- **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
+  empty answer, and the card offers a search on Sefaria instead of guessing.
+- **Not done:** keyboard access to single words (every word is a click target, not a tab stop, so a
+  daf does not take hundreds of tabs); English text and notes are not clickable.

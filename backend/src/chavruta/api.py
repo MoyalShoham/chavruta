@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, services
+from chavruta import anatomy, dictionary, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
@@ -406,6 +406,22 @@ def create_app(state: AppState) -> FastAPI:
                 }
             )
         return {"ref": ref, "groups": groups, "total": len(seen)}
+
+    @app.get("/api/words")
+    def words(
+        word: Annotated[str, Query(min_length=1, max_length=40)],
+        ref: Annotated[str, Query(pattern=REF_PATTERN)],
+        user: Me,
+        st: State,
+    ) -> dict[str, Any]:
+        """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
+        lexicons whose license is not open listed as not shown."""
+        try:
+            return dictionary.lookup(st.sefaria, word, ref)
+        except dictionary.WordError as e:
+            raise HTTPException(422, str(e)) from e
+        except SefariaError as e:
+            raise HTTPException(502, "Sefaria could not be reached for the dictionary") from e
 
     # ---- notes ----------------------------------------------------------------------------------
 

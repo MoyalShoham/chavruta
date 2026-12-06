@@ -11,7 +11,7 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
@@ -19,8 +19,9 @@ import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
-import { AnatomyPanel, Marked } from './Anatomy'
+import { AnatomyPanel } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
+import { clickedWord, WordCard, WordText } from './Dictionary'
 
 interface Props {
   initialRef: string
@@ -172,6 +173,7 @@ export function SugyaView({
   const [sugya, setSugya] = useState<Sugya | null>(null)
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
+  const [lookup, setLookup] = useState<{ word: string; ref: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
@@ -203,12 +205,14 @@ export function SugyaView({
 
   useEffect(() => {
     setLinks(null)
+    setLookup(null)
     void load(ref)
     void api<Links>(`/api/links?${query({ ref })}`)
       .then(setLinks)
       .catch(() => setLinks(null))
   }, [ref])
 
+  const closeLookup = useCallback(() => setLookup(null), [])
   const work = works.find((w) => w.title === sugya?.work)
   const tractate = shas?.tractates.find(
     (x) => ref.startsWith(`${x.title} `) && x.amudim.includes(ref.slice(x.title.length + 1)),
@@ -459,6 +463,7 @@ export function SugyaView({
               )}
             </div>
             {fromSefaria && <p className="muted small daf-source">{t('fromSefariaDaf')}</p>}
+            <p className="muted small word-hint">{t('wordHint')}</p>
             {fromSefaria && show.translation && !english && (
               <p className="muted small daf-source">{t('noTranslation')}</p>
             )}
@@ -479,12 +484,23 @@ export function SugyaView({
                   </div>
                   <div className="segment-texts">
                     {he && (
-                      <p dir="rtl" className="hebrew">
-                        {marked && seg.ref === `${sugya.ref}:${marked.line}` ? (
-                          <Marked text={he.text} mark={marked.mark} className="an-mark" />
-                        ) : (
-                          he.text
-                        )}
+                      <p
+                        dir="rtl"
+                        className="hebrew words"
+                        onClick={(e) => {
+                          const w = clickedWord(e)
+                          if (w) setLookup({ word: w, ref: seg.ref })
+                        }}
+                      >
+                        <WordText
+                          text={he.text}
+                          mark={
+                            marked && seg.ref === `${sugya.ref}:${marked.line}`
+                              ? marked.mark
+                              : undefined
+                          }
+                          markClass="an-mark"
+                        />
                       </p>
                     )}
                     {en && show.translation && <p dir="ltr">{en.text}</p>}
@@ -492,14 +508,19 @@ export function SugyaView({
                       <p
                         key={c.ref + c.language}
                         className={
-                          c.work.startsWith('Tosafot') ? 'commentary tosafot' : 'commentary'
+                          (c.work.startsWith('Tosafot') ? 'commentary tosafot' : 'commentary') +
+                          (c.language === 'he' ? ' words' : '')
                         }
                         dir={dirOf(c.language)}
+                        onClick={(e) => {
+                          const w = c.language === 'he' ? clickedWord(e) : null
+                          if (w) setLookup({ word: w, ref: c.ref })
+                        }}
                       >
                         <span className="commentary-tag">
                           {c.work.startsWith('Rashi') ? 'רש״י' : 'תוס׳'}
                         </span>
-                        {c.text}
+                        {c.language === 'he' ? <WordText text={c.text} /> : c.text}
                       </p>
                     ))}
                     {notes.map((n) => (
@@ -566,6 +587,7 @@ export function SugyaView({
               )}
             </p>
           </div>
+          {lookup && <WordCard word={lookup.word} refName={lookup.ref} onClose={closeLookup} />}
           <aside className="side card">
             <h3>
               <Network size={18} aria-hidden="true" />

@@ -259,6 +259,17 @@ class SefariaClient:
         )
         return data if isinstance(data, list) else []
 
+    def words(self, word: str, lookup_ref: str, trim: Callable[[Any], Any]) -> Any:
+        """Dictionary entries for a word as it stands in a passage (see dictionary.py, which says
+        what of them is kept). A word no lexicon has gives []."""
+        return self._lookup(
+            f"words/{urllib.parse.quote(word, safe='')}",
+            [("lookup_ref", lookup_ref)],
+            None,
+            trim,
+            cache_errors=True,
+        )
+
     def search(self, query: str, size: int = 20) -> list[dict[str, Any]]:
         """Full-text search over the whole Sefaria library: hits (ref, version, lang, categories),
         best first; one hit per version, so a ref can appear several times."""

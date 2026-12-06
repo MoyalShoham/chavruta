@@ -28,6 +28,7 @@ from chavruta.llm import MissingRecordingError, Mode, RecordingLLM
 from chavruta.sefaria import SefariaClient
 from chavruta.services import CallLimit, Throttle, ensure_users
 from tests.test_answer import FixedReranker, ScriptedLLM, cite, classification
+from tests.test_dictionary import sefaria_words
 from tests.test_retrieval import HashEmbedder
 from tests.test_shas import GEMARA_HE, daf_texts
 
@@ -43,6 +44,8 @@ ADMIN_PW = "admin-password-12"
 
 
 def sefaria_handler(request: httpx2.Request) -> httpx2.Response:
+    if "/words/" in request.url.path or "/texts/versions/" in request.url.path:
+        return sefaria_words(request)
     if "/links/" in request.url.path:
         return httpx2.Response(
             200,
@@ -370,6 +373,18 @@ def test_links_are_grouped_and_marked_when_in_the_library(make: Callable[..., Te
     assert body["groups"]["Tanakh"][0]["in_library"] is False
 
 
+def test_a_word_is_looked_up_in_open_dictionaries(make: Callable[..., TestClient]) -> None:
+    client = make()
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 401
+    sign_in(client)
+    body = client.get("/api/words", params={"word": "וְאָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["letters"] == "ואמר" and body["entries"] == []  # the fixture knows only אמר
+    body = client.get("/api/words", params={"word": "אָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["entries"][0]["lexicon"] == "Jastrow Dictionary"
+    assert {"lexicon": "Klein Dictionary", "license": "CC-BY-NC"} in body["skipped"]
+    assert client.get("/api/words", params={"word": "say", "ref": "Berakhot 2a:1"}).status_code == 422
+
+
 def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     client = make()
     sign_in(client)
@@ -530,6 +545,7 @@ def test_sefaria_outage_is_a_502_not_a_500(loaded: sessionmaker[Session]) -> Non
     state.sefaria = SefariaClient(client=httpx2.Client(transport=httpx2.MockTransport(down)), min_interval=0)
     sign_in(client)
     assert client.get("/api/links", params={"ref": "Berakhot 2a"}).status_code == 502
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 502
     assert client.get("/api/daf-yomi").json()["ref"] is None
 
 

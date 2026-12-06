@@ -71,6 +71,10 @@ function json(body: unknown, status = 200) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+/** A paragraph by its whole text, though its words are separate elements (the dictionary). */
+const paragraph = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && el.textContent === text
+
 describe('AnswerView', () => {
   it('puts "ask your rabbi" above the answer and disclaimers below it', () => {
     render(
@@ -422,13 +426,69 @@ describe('any daf of the Shas', () => {
         <SugyaView initialRef="Arakhin 14" onChavruta={() => undefined} />
       </I18nProvider>,
     )
-    expect(await screen.findByText('מלתא אגב אורחיה')).toBeInTheDocument()
+    expect(await screen.findByText(paragraph('מלתא אגב אורחיה'))).toBeInTheDocument()
     expect(screen.getByText('מספריא')).toBeInTheDocument()
     expect(screen.getByText(/אינו חלק מהספרייה שנמדדה/)).toBeInTheDocument()
     expect(screen.getByText('William Davidson Edition - English')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('סוגיה')).toHaveValue('Arakhin 14a'))
     expect(screen.getByRole('option', { name: 'י״ד ע״א' })).toBeInTheDocument()
     expect(asked).toContain('/api/sugya?ref=Arakhin+14a')
+  })
+
+  it('opens a clicked word in the dictionary, Jastrow only, and names what is not shown', async () => {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        asked.push(url)
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(daf)
+        if (url.startsWith('/api/links')) return json({ ref: daf.ref, groups: {} })
+        if (url.startsWith('/api/words'))
+          return json({
+            word: 'אגב',
+            letters: 'אגב',
+            ref: 'Arakhin 14a:1',
+            entries: [
+              {
+                headword: 'אַגַּב',
+                lexicon: 'Jastrow Dictionary',
+                version: 'London, Luzac, 1903',
+                license: 'Public Domain',
+                senses: [
+                  {
+                    depth: 0,
+                    runs: [
+                      { text: 'by the way of', i: true },
+                      { text: ', ' },
+                      { text: 'Ber. 2ᵃ', ref: 'Berakhot 2a:1' },
+                    ],
+                  },
+                ],
+              },
+            ],
+            skipped: [{ lexicon: 'Klein Dictionary', license: 'CC-BY-NC' }],
+          })
+        return json([])
+      }),
+    )
+    render(
+      <I18nProvider>
+        <SugyaView initialRef="Arakhin 14a" onChavruta={() => undefined} />
+      </I18nProvider>,
+    )
+    await screen.findByText(paragraph('מלתא אגב אורחיה'))
+    await userEvent.click(screen.getByText('אגב'))
+    const card = await screen.findByRole('region', { name: 'מילון' })
+    expect(await within(card).findByText('אַגַּב')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Ber. 2ᵃ' })).toHaveAttribute(
+      'href',
+      'https://www.sefaria.org/Berakhot_2a.1',
+    )
+    expect(within(card).getByText('Klein Dictionary')).toBeInTheDocument()
+    expect(asked).toContain('/api/words?word=%D7%90%D7%92%D7%91&ref=Arakhin+14a%3A1')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'מילון' })).not.toBeInTheDocument()
   })
 
   it('opens the Daf Yomi in the app, also when the library does not hold it', async () => {
