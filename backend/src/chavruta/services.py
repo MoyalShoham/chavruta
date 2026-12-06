@@ -238,8 +238,10 @@ def ask(
     runs before anything is stored, so a failure leaves no empty conversation."""
     if not question.strip():
         raise InvalidError("the question is empty")
-    if mode not in ("ask", "chavruta"):
-        raise InvalidError("mode must be ask or chavruta")
+    if mode not in ("ask", "chavruta", "explain"):
+        raise InvalidError("mode must be ask, chavruta or explain")
+    if mode == "explain" and not anchor_ref and conversation_id is None:
+        raise InvalidError("explain mode explains a line: anchor_ref is needed")
     existing = None
     if conversation_id is not None:
         existing = s.get(Conversation, conversation_id)

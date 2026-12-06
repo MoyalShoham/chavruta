@@ -491,6 +491,36 @@ describe('any daf of the Shas', () => {
     expect(screen.queryByRole('region', { name: 'מילון' })).not.toBeInTheDocument()
   })
 
+  it('explains a line in place, from the line and its commentary', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(daf)
+        if (url.startsWith('/api/links')) return json({ ref: daf.ref, groups: {} })
+        if (url === '/api/ask') {
+          posted.push(JSON.parse(String(init?.body)))
+          return json(answer)
+        }
+        return json([])
+      }),
+    )
+    render(
+      <I18nProvider>
+        <SugyaView initialRef="Arakhin 14a" onChavruta={() => undefined} />
+      </I18nProvider>,
+    )
+    await screen.findByText(paragraph('מלתא אגב אורחיה'))
+    const button = screen.getByRole('button', { name: 'הסבר את השורה' })
+    await userEvent.click(button)
+    expect(await screen.findByText(/exempt from the Shema/)).toBeInTheDocument()
+    expect(posted[0]).toMatchObject({ mode: 'explain', anchor_ref: 'Arakhin 14a:1' })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(button)
+    expect(screen.queryByText(/exempt from the Shema/)).not.toBeInTheDocument()
+  })
+
   it('opens the Daf Yomi in the app, also when the library does not hold it', async () => {
     vi.stubGlobal(
       'fetch',

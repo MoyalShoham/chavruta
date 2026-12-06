@@ -49,7 +49,7 @@ class Login(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
-    mode: str = Field(default="ask", pattern="^(ask|chavruta)$")
+    mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
 
 
@@ -254,7 +254,14 @@ def create_app(state: AppState) -> FastAPI:
         try:
             result: dict[str, Any] = guarded(
                 lambda: services.ask(
-                    s, st.bot, user, body.question, body.conversation_id, body.mode, anchor, reader.passage
+                    s,
+                    st.bot,
+                    user,
+                    body.question,
+                    body.conversation_id,
+                    body.mode,
+                    anchor,
+                    reader.passage_with_commentary if body.mode == "explain" else reader.passage,
                 )
             )
         except (SefariaError, DafError) as e:

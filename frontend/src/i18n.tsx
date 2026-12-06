@@ -81,6 +81,15 @@ const strings = {
     en: 'This daf has no openly licensed English translation.',
   },
   moveTypes: { he: 'סוגי המהלכים בסוגיה', en: 'Types of move in the sugya' },
+  explainLine: { he: 'הסבר את השורה', en: 'Explain this line' },
+  explainQuestion: {
+    he: 'הסבירי לי את השורה הזו, עם רש״י ותוספות עליה:',
+    en: 'Explain this line, with Rashi and Tosafot on it:',
+  },
+  explaining: {
+    he: 'קוראת את השורה ואת הפירושים עליה…',
+    en: 'Reading the line and its commentary…',
+  },
   dictionary: { he: 'מילון', en: 'Dictionary' },
   lookingUp: { he: 'מחפשת במילונים…', en: 'Looking it up…' },
   noEntry: {

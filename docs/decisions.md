@@ -725,3 +725,25 @@ chips above it counts the types and dims every other step when one is chosen.
   generated step whose term has none is drawn grey, as "other", rather than guessed.
 - **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
   needs Sefaria's topics data.
+
+## 23. "Explain this line": the line, then its Rashi and Tosafot, answered in place
+
+**Decision:** every line of a daf has an "Explain this line" button. It asks `/api/ask` in a third
+mode, `explain`, anchored on the line, and shows the answer under the line, with its citations,
+without leaving the daf.
+
+- **Why:** the chat and the daf were two screens. A learner stuck on one line had to name it in a
+  question. [PshatGPT](https://github.com/ys770/PshatGPT) showed the value of a click on the line
+  itself; its code is CC BY-NC-SA, so only the idea is taken.
+- **Sources, in order:** the line first (as in chavruta mode, decision 18), then Rashi and Tosafot
+  on that line (at most six comments, from the library or read from Sefaria with the daf), then
+  what retrieval found. The citations are the API's, as for every answer (decision 1).
+- **The anchored line is always relevant**, as in chavruta mode, so the relevance threshold does
+  not refuse it. Every other guardrail is unchanged: the classifier, the notices, the check for
+  unretrieved mentions.
+- **Prompt:** the system prompt gains an "Explain mode" paragraph: what the line says, where it
+  stands in the sugya, what it raises or answers, what Rashi and Tosafot add, in a few short
+  paragraphs. Chavruta and ask requests are byte for byte as before, so no recording changes.
+- **Cost:** each click is one answer (and one classification) and counts against the account's
+  limit of model calls. The explanation is stored as a conversation, so it is in the history.
+  With no API key, a line has no recording and the button shows the 503 that says so.

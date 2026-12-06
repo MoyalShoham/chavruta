@@ -257,6 +257,41 @@ def test_chavruta_mode_on_a_passage(make: Callable[..., TestClient]) -> None:
     )
 
 
+def test_explain_a_line_sends_the_line_then_its_rashi_and_tosafot(make: Callable[..., TestClient]) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    body = client.post(
+        "/api/ask",
+        json={
+            "question": "הסבירי לי את ברכות ב׳ ע״א, שורה 1",
+            "mode": "explain",
+            "anchor_ref": "Berakhot 2a:1",
+        },
+        headers=H,
+    ).json()
+    refs = [x["ref"] for x in body["sources"]]
+    assert refs[0] == "Berakhot 2a:1"
+    commentary = [r for r in refs if r.startswith(("Rashi on Berakhot 2a:1:", "Tosafot on Berakhot 2a:1:"))]
+    assert commentary and refs[1 : 1 + len(commentary)] == commentary
+    sent = llm.answer_requests[-1]
+    assert "Explain mode" in sent["system"] and "Chavruta mode" not in sent["system"]
+    assert [x["index"] for x in body["sources"]] == list(range(len(refs)))
+    no_line = {"question": "x", "mode": "explain"}
+    assert client.post("/api/ask", json=no_line, headers=H).status_code == 422
+
+
+def test_explain_a_line_of_a_daf_read_from_sefaria(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    body = client.post(
+        "/api/ask", json={"question": "Explain", "mode": "explain", "anchor_ref": "Shabbat 2a:2"}, headers=H
+    ).json()
+    refs = [x["ref"] for x in body["sources"]]
+    assert refs[:2] == ["Shabbat 2a:2", "Rashi on Shabbat 2a:2:1"]
+    assert all(x["fetched"] for x in body["sources"][:2])
+
+
 def test_without_a_key_unrecorded_questions_get_a_clear_503(
     make: Callable[..., TestClient], tmp_path: Path
 ) -> None:

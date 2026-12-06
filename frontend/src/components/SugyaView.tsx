@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Globe,
   Layers,
+  Lightbulb,
   MessagesSquare,
   Network,
   Pencil,
@@ -17,9 +18,10 @@ import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
-import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
+import type { Answer, Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
 import { AnatomyPanel } from './Anatomy'
+import { AnswerView } from './AnswerView'
 import { ConnectionsMap } from './ConnectionsMap'
 import { clickedWord, WordCard, WordText } from './Dictionary'
 
@@ -174,6 +176,9 @@ export function SugyaView({
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
   const [lookup, setLookup] = useState<{ word: string; ref: string } | null>(null)
+  const [explained, setExplained] = useState<
+    Record<string, { answer: Answer | null; error: string | null }>
+  >({})
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
@@ -206,6 +211,7 @@ export function SugyaView({
   useEffect(() => {
     setLinks(null)
     setLookup(null)
+    setExplained({})
     void load(ref)
     void api<Links>(`/api/links?${query({ ref })}`)
       .then(setLinks)
@@ -213,6 +219,30 @@ export function SugyaView({
   }, [ref])
 
   const closeLookup = useCallback(() => setLookup(null), [])
+  /** asks for an explanation of one line, with its Rashi and Tosafot, shown under the line */
+  const explain = (segRef: string, label: string) => {
+    if (explained[segRef]) {
+      setExplained((x) => {
+        const rest = { ...x }
+        delete rest[segRef]
+        return rest
+      })
+      return
+    }
+    setExplained((x) => ({ ...x, [segRef]: { answer: null, error: null } }))
+    post<Answer>('/api/ask', {
+      question: `${t('explainQuestion')} ${label}`,
+      mode: 'explain',
+      anchor_ref: segRef,
+    })
+      .then((answer) => setExplained((x) => ({ ...x, [segRef]: { answer, error: null } })))
+      .catch((e: unknown) =>
+        setExplained((x) => ({
+          ...x,
+          [segRef]: { answer: null, error: e instanceof ApiError ? e.message : String(e) },
+        })),
+      )
+  }
   const work = works.find((w) => w.title === sugya?.work)
   const tractate = shas?.tractates.find(
     (x) => ref.startsWith(`${x.title} `) && x.amudim.includes(ref.slice(x.title.length + 1)),
@@ -553,7 +583,29 @@ export function SugyaView({
                         </button>
                       </div>
                     ))}
+                    {explained[seg.ref] && (
+                      <div className="explained" aria-live="polite">
+                        {explained[seg.ref]!.error && (
+                          <p className="notice notice-error">{explained[seg.ref]!.error}</p>
+                        )}
+                        {!explained[seg.ref]!.answer && !explained[seg.ref]!.error && (
+                          <p className="muted small">{t('explaining')}</p>
+                        )}
+                        {explained[seg.ref]!.answer && (
+                          <AnswerView answer={explained[seg.ref]!.answer!} />
+                        )}
+                      </div>
+                    )}
                     <div className="segment-actions">
+                      <button
+                        type="button"
+                        className="ghost"
+                        aria-expanded={!!explained[seg.ref]}
+                        onClick={() => explain(seg.ref, segLabel(seg.ref))}
+                      >
+                        <Lightbulb size={15} aria-hidden="true" />
+                        {t('explainLine')}
+                      </button>
                       <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
                       <CardMaker refName={seg.ref} />
                       <button
