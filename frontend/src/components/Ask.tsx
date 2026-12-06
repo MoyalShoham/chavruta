@@ -2,6 +2,8 @@ import {
   ArrowUp,
   BadgeCheck,
   BookOpenText,
+  Cog,
+  MessageCircleQuestionMark,
   History,
   Lightbulb,
   MessageSquare,
@@ -17,6 +19,9 @@ import type { Answer, Conversation, ConversationMessage, ConversationSummary } f
 import { BrandMark } from '../ui'
 import { AnswerView } from './AnswerView'
 
+/** The daf the "see a sugya as a machine" card opens: the first hand-written anatomy. */
+const MACHINE_DAF = 'Berakhot 37b'
+
 /** Questions from the dev split, which have recorded answers: they work without an API key. */
 export const SAMPLES = {
   he: [
@@ -27,16 +32,34 @@ export const SAMPLES = {
   en: [
     "Where in the Torah is the verse 'Hear, O Israel, the Lord is our God, the Lord is one'?",
     'Who says one must pray eighteen blessings every day, and who allows an abbreviated version?',
-    'Write me a Python function that sorts a list.',
+    'May the Shema be recited in any language?',
+  ],
+}
+
+/** Ways to open a chavruta on a passage: the partner asks, the learner answers. */
+const STARTERS = {
+  he: [
+    'בואי נתחיל: שאלי אותי שאלה על הקטע',
+    'מה הקושי המרכזי בקטע הזה?',
+    'הסבירי לי בקצרה, ואז תבחני אותי',
+  ],
+  en: [
+    'Let’s begin: ask me a question on the passage',
+    'What is the main difficulty in this passage?',
+    'Explain it briefly, then test me',
   ],
 }
 
 interface Props {
   anchorRef: string | null
+  /** the passage as the learner reads its name: "ברכות ל״ז ע״ב, שורה 5" */
+  anchorLabel?: string | null
   onLeaveChavruta: () => void
+  /** open a daf on the Text screen */
+  onOpen?: (ref: string, at?: number, play?: boolean) => void
 }
 
-export function Ask({ anchorRef, onLeaveChavruta }: Props) {
+export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) {
   const { t, lang } = useI18n()
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<ConversationMessage[]>([])
@@ -164,7 +187,7 @@ export function Ask({ anchorRef, onLeaveChavruta }: Props) {
             <BookOpenText size={18} aria-hidden="true" />
             <span>
               {t('chavrutaOn')}
-              <bdi>{anchorRef}</bdi>
+              <bdi>{anchorLabel ?? anchorRef}</bdi>
             </span>
             <button
               type="button"
@@ -176,6 +199,25 @@ export function Ask({ anchorRef, onLeaveChavruta }: Props) {
             </button>
           </div>
         )}
+        {empty && anchorRef && (
+          <div className="chavruta-start">
+            <p>{t('chavrutaLead')}</p>
+            <div className="starters">
+              {STARTERS[lang].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="sample"
+                  onClick={() => void send(s)}
+                  dir="auto"
+                >
+                  <MessageSquare size={17} aria-hidden="true" />
+                  <span>{s}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {empty && !anchorRef && (
           <div className="hero">
             <span className="hero-mark">
@@ -184,6 +226,29 @@ export function Ask({ anchorRef, onLeaveChavruta }: Props) {
             <h1>{t('greeting')}</h1>
             <p>{t('greetingSub')}</p>
           </div>
+        )}
+        {empty && !anchorRef && onOpen && (
+          <section className="ways" aria-label={t('waysTitle')}>
+            <button type="button" className="way" onClick={() => input.current?.focus()}>
+              <MessageCircleQuestionMark size={22} aria-hidden="true" />
+              <strong>{t('wayAsk')}</strong>
+              <span>{t('wayAskText')}</span>
+            </button>
+            <button type="button" className="way" onClick={() => onOpen('Berakhot 2a')}>
+              <BookOpenText size={22} aria-hidden="true" />
+              <strong>{t('wayDaf')}</strong>
+              <span>{t('wayDafText')}</span>
+            </button>
+            <button
+              type="button"
+              className="way way-machine"
+              onClick={() => onOpen(MACHINE_DAF, 0, true)}
+            >
+              <Cog size={22} aria-hidden="true" />
+              <strong>{t('wayMachine')}</strong>
+              <span>{t('wayMachineText')}</span>
+            </button>
+          </section>
         )}
         {messages.map((m, i) =>
           m.role === 'user' ? (

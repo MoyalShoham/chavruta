@@ -4,8 +4,8 @@ import type { Lang } from './types'
 const strings = {
   appName: { he: 'חברותא', en: 'Chavruta' },
   tagline: {
-    he: 'שותפה ללימוד: תשובות מתוך המקורות, עם מראי מקום',
-    en: 'A study partner: answers from the sources, with citations',
+    he: 'שותפה ללימוד: שואלים, לומדים דף, ורואים את הסוגיה כמכונה',
+    en: 'A study partner: ask, learn a daf, and see the sugya as a machine',
   },
   ask: { he: 'שאלה', en: 'Ask' },
   learn: { he: 'סוגיה', en: 'Text' },
@@ -94,7 +94,62 @@ const strings = {
     he: 'נכתב בידי Claude ונבדק מול הטקסט בקוד · לא מקור · לא נסקר בידי אדם',
     en: 'Written by Claude and checked against the text by code · not a source · not reviewed by a person',
   },
-  makeAnatomy: { he: 'צור אנטומיה', en: 'Make an anatomy' },
+  makeAnatomy: { he: 'פרקו לי את הסוגיה', en: 'Map this sugya' },
+  makeAnatomyExplain: {
+    he: 'לעמוד הזה עוד אין אנטומיה. "פרקו לי את הסוגיה" מבקש מ-Claude לחלק אותו לשלבים (מימרא, קושיא, תירוץ) ולסמן כל שלב בדף. זה לוקח עד דקה, והתוצאה נשמרת לכולם.',
+    en: 'This amud has no anatomy yet. "Map this sugya" asks Claude to break it into steps (statement, challenge, answer) and mark each one in the daf. It takes up to a minute, and is kept for everyone.',
+  },
+  guideTitle: { he: 'איך קוראים את זה?', en: 'How to read this' },
+  guideClose: { he: 'הבנתי', en: 'Got it' },
+  guideMachine: { he: 'המכונה:', en: 'The machine:' },
+  guideMachineText: {
+    he: 'הסוגיה בתור מכשיר. בוחרים למטה מקרה ושיטה, והמכונה מראה מה יוצא לפי כל אמורא, ובאיזו שורה בדף זה נאמר.',
+    en: 'The sugya as a device. Choose a case and an opinion below, and the machine shows the outcome by each Amora, and the line of the daf that says so.',
+  },
+  guideFlowText: {
+    he: 'הסוגיה צעד אחר צעד: מימרא, קושיא, תירוץ, מסקנה. לחיצה על צעד מסמנת את המילים שלו בדף, ומראה מה רש"י ותוספות אומרים עליו.',
+    en: 'The sugya step by step: statement, challenge, answer, conclusion. Choosing a step marks its words in the daf, with what Rashi and Tosafot say on it.',
+  },
+  guideAmudText: {
+    he: 'איפה הסוגיה הזו יושבת בעמוד, ומה עוד יש בו. כל רצועה היא קטע, ורוחבה לפי אורך הטקסט.',
+    en: 'Where this sugya sits on the amud, and what else is on it. Each band is a part, as wide as its share of the text.',
+  },
+  playSugya: { he: 'נגנו את הסוגיה', en: 'Play the sugya' },
+  playerTitle: { he: 'הסוגיה מתנגנת', en: 'The sugya, playing' },
+  playerIntro: { he: 'על מה הסוגיה', en: 'What the sugya asks' },
+  playerEndMeta: { he: 'זה מהלך הסוגיה', en: 'That is the give-and-take' },
+  playerEnd: {
+    he: 'עכשיו נסו בעצמכם: שנו את המכונה, או לחצו על צעד במהלך הסוגיה.',
+    en: 'Now try it yourself: change the machine, or choose a step of the give-and-take.',
+  },
+  playerAgain: { he: 'שוב מההתחלה', en: 'Play again' },
+  playerPause: { he: 'השהיה', en: 'Pause' },
+  playerResume: { he: 'המשך', en: 'Resume' },
+  playerClose: { he: 'סגירת הנגן', en: 'Close the player' },
+  machineTry: {
+    he: 'נסו בעצמכם: החליפו שיטה או מקרה כאן למטה, ותראו איך התוצאה משתנה.',
+    en: 'Try it: switch the opinion or the case below, and watch the outcome change.',
+  },
+  waysTitle: { he: 'שלוש דרכים ללמוד כאן', en: 'Three ways to learn here' },
+  wayAsk: { he: 'לשאול', en: 'Ask' },
+  wayAskText: {
+    he: 'שאלה על התורה, הגמרא או ההלכה. כל משפט בתשובה מקושר למקור שלו.',
+    en: 'A question on the Torah, the Gemara or halakha. Every sentence of the answer links to its source.',
+  },
+  wayDaf: { he: 'ללמוד דף', en: 'Learn a daf' },
+  wayDafText: {
+    he: 'כל דף בש"ס, עם רש"י ותוספות ליד כל שורה ומפת הקשרים שלו.',
+    en: 'Any daf of the Shas, with Rashi and Tosafot by each line and a map of its connections.',
+  },
+  wayMachine: { he: 'לראות סוגיה כמכונה', en: 'See a sugya as a machine' },
+  wayMachineText: {
+    he: 'צפו בסוגיה מתנגנת צעד אחר צעד: מכונה שמריצה את השיטות, והמילים מסומנות בדף.',
+    en: 'Watch a sugya play step by step: a machine that runs the opinions, its words marked in the daf.',
+  },
+  chavrutaLead: {
+    he: 'במצב חברותא השותפה לא עונה במקומכם: היא שואלת אתכם שאלות על הקטע, אחת בכל פעם, ומכוונת אתכם עד שהקטע מובן. בחרו איך להתחיל:',
+    en: 'In chavruta mode the partner does not answer for you: she asks you about the passage, one question at a time, and guides you until it is clear. Choose how to begin:',
+  },
   makeAnatomyTitle: {
     he: 'Claude ימפה את העמוד: הקטעים שלו ומהלך הסוגיה המרכזית. נשמר לכולם, ונכתב פעם אחת.',
     en: 'Claude maps the amud: its parts and the give-and-take of its central sugya. Written once and kept for everyone.',
