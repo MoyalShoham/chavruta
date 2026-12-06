@@ -27,7 +27,7 @@ const steps: Step[] = [
     lane: 'c',
     kind: 'משנה',
     who: 'המשנה',
-    set: { op: 'meir', kind: 'shomer', order: 'before', can: 'yes' },
+    set: { op: 'meir', ex: 'chinam', order: 'before' },
     title: 'שומר יכול להתנות',
     short: 'מתנה שומר חנם להיות פטור משבועה',
     mark: 'מתנה שומר חנם להיות פטור משבועה והשואל להיות פטור מלשלם נושא שכר והשוכר להיות פטורין משבועה ומלשלם כל המתנה על מה שכתוב בתורה תנאו בטל',
@@ -41,7 +41,7 @@ const steps: Step[] = [
     lane: 'c',
     kind: 'משנה',
     who: 'המשנה',
-    set: { op: 'meir', kind: 'plain', order: 'before', can: 'yes' },
+    set: { op: 'meir', ex: 'gad', order: 'before' },
     title: 'שני כללים בתנאים',
     short: 'וכל תנאי שיש מעשה בתחילתו תנאו בטל',
     mark: 'וכל תנאי שיש מעשה בתחילתו תנאו בטל וכל שאפשר לו לקיימו בסופו והתנה עמו מתחילתו תנאו קיים',
@@ -68,7 +68,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'תירוץ',
     who: 'הגמרא',
-    set: { op: 'yehuda', kind: 'shomer', order: 'before', can: 'yes' },
+    set: { op: 'yehuda', ex: 'chinam', order: 'before' },
     title: 'זו שיטת ר׳ יהודה',
     short: 'הא מני ר׳ יהודה היא… בדבר שבממון תנאו קיים',
     mark: "הא מני ר' יהודה היא דאמר בדבר שבממון תנאו קיים",
@@ -82,7 +82,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'ברייתא',
     who: 'ר׳ מאיר ור׳ יהודה',
-    set: { op: 'meir', kind: 'mamon', order: 'before', can: 'yes' },
+    set: { op: 'meir', ex: 'shear', order: 'before' },
     title: 'שאר, כסות ועונה',
     short: 'על מנת שאין ליך עלי שאר כסות ועונה',
     mark: 'האומר לאשה הרי את מקודשת לי על מנת שאין ליך עלי שאר כסות ועונה הרי זו מקודשת ותנאו בטל דברי ר"מ',
@@ -109,7 +109,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'תירוץ',
     who: 'הגמרא',
-    set: { op: 'yehuda', kind: 'other', order: 'before', can: 'yes' },
+    set: { op: 'yehuda', ex: 'onah', order: 'before' },
     title: 'הסיפא בדבר שאינו ממון',
     short: 'וסיפא בדבר שאינו של ממון',
     mark: "הא לא קשיא לעולם ר' יהודה היא וסיפא בדבר שאינו של ממון",
@@ -123,7 +123,7 @@ const steps: Step[] = [
     lane: 'b',
     kind: 'קושיא',
     who: 'הגמרא',
-    set: { op: 'meir', kind: 'shomer', order: 'after', can: 'yes' },
+    set: { op: 'meir', ex: 'chinam', order: 'after' },
     title: 'מעשה לפני התנאי: זה ר׳ מאיר',
     short: 'מאן שמעת ליה דאית ליה הא סברא? ר״מ',
     mark: 'אימא סיפא כל תנאי שיש בו מעשה בתחילתו תנאו בטל מאן שמעת ליה דאית ליה הא סברא ר"מ',
@@ -138,7 +138,7 @@ const steps: Step[] = [
     lane: 'c',
     kind: 'מסקנא',
     who: 'הגמרא',
-    set: { op: 'meir', kind: 'shomer', order: 'before', can: 'yes' },
+    set: { op: 'meir', ex: 'chinam', order: 'before' },
     title: 'השומר מעולם לא התחייב',
     short: 'שאני הכא דמעיקרא לא שעבד נפשיה',
     mark: 'אלא כולה ר"מ היא ושאני הכא דמעיקרא לא שעבד נפשיה',
@@ -152,6 +152,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'מימרא',
     who: 'שמואל',
+    set: { kop: 'shmuel', ex: 'sachar', kinyan: 'no', order: 'before' },
     title: 'שומר שמחמיר על עצמו',
     short: 'מתנה שומר שכר להיות כשואל… בשקנו מידו',
     mark: 'תנא ומתנה שומר שכר להיות כשואל במאי בדברים אמר שמואל בשקנו מידו',
@@ -165,6 +166,7 @@ const steps: Step[] = [
     lane: 'b',
     kind: 'מימרא',
     who: 'ר׳ יוחנן',
+    set: { kop: 'yochanan', ex: 'sachar', kinyan: 'no', order: 'before' },
     title: 'גם בלי קניין',
     short: 'בההיא הנאה דקא נפיק ליה קלא דאיניש מהימנא הוא',
     mark: "ור' יוחנן אמר אפילו תימא בשלא קנו מידו בההיא הנאה דקא נפיק ליה קלא דאיניש מהימנא הוא גמיר ומשעבד נפשיה",
@@ -178,7 +180,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'מימרא',
     who: 'רב טבלא בשם רב',
-    set: { imp: 'ybt', kind: 'plain', order: 'before', can: 'no' },
+    set: { imp: 'ybt', ex: 'rakia', order: 'before' },
     title: 'הסיפא של המשנה היא ר׳ יהודה בן תימא',
     short: 'זו דברי רבי יהודה בן תימא',
     mark: 'אמר רב טבלא אמר רב זו דברי רבי יהודה בן תימא אבל חכמים אומרים אע"פ שאי אפשר לו לקיימו בסופו והתנה עליו מתחילתו תנאו קיים',
@@ -192,7 +194,7 @@ const steps: Step[] = [
     lane: 'b',
     kind: 'ברייתא',
     who: 'חכמים',
-    set: { imp: 'rabanan', kind: 'plain', order: 'before', can: 'no' },
+    set: { imp: 'rabanan', ex: 'rakia', order: 'before' },
     title: 'גט על מנת שתעלי לרקיע',
     short: 'הרי זה גיטך ע״מ שתעלי לרקיע',
     mark: 'הרי זה גיטך ע"מ שתעלי לרקיע על מנת שתרדי לתהום על מנת שתבלעי קנה של מאה אמה על מנת שתעברי את הים הגדול ברגליך נתקיים התנאי הרי זה גט לא נתקיים התנאי אינו גט',
@@ -206,7 +208,7 @@ const steps: Step[] = [
     lane: 'a',
     kind: 'ברייתא',
     who: 'ר׳ יהודה בן תימא',
-    set: { imp: 'ybt', kind: 'plain', order: 'before', can: 'no' },
+    set: { imp: 'ybt', ex: 'rakia', order: 'before' },
     title: 'אינו אלא כמפליגה',
     short: 'אינו אלא כמפליגה וכשר',
     mark: 'רבי יהודה בן תימא אומר כזה גט כלל א"ר יהודה בן תימא כל שאי אפשר לו לקיימו בסופו והתנה עליו מתחילתו אינו אלא כמפליגה וכשר',
@@ -220,7 +222,7 @@ const steps: Step[] = [
     lane: 'c',
     kind: 'הלכה',
     who: 'רב נחמן בשם רב',
-    set: { imp: 'ybt', kind: 'plain', order: 'before', can: 'no' },
+    set: { imp: 'ybt', ex: 'rakia', order: 'before' },
     title: 'הלכה כר׳ יהודה בן תימא',
     short: 'הלכה כרבי יהודה בן תימא',
     mark: 'אמר רב נחמן אמר רב הלכה כרבי יהודה בן תימא',
@@ -243,39 +245,198 @@ const steps: Step[] = [
   },
 ]
 
-/* The machine: a condition runs through three gates, one per question the sugya asks of it. */
+/* The machine: a condition runs through four gates, one per question the sugya asks of it. */
 
-interface Kind {
+interface Example {
   name: string
   sub: string
-  /** the example, in the words of the daf or of Rashi */
+  /** what the condition does to what the Torah says */
+  against: 'no' | 'shomer' | 'mamon' | 'other'
+  /** it adds an obligation the Torah does not put on him */
+  adds?: boolean
+  impossible?: boolean
+  /** the bailee, and what his condition does to his liability */
+  shomer?: ShomerId
+  cond?: 'ptor' | 'shoel'
+  /** the words, from the daf or from Rashi */
   ex: string
+  src: string
 }
-const KINDS: Record<string, Kind> = {
-  plain: {
-    name: 'תנאי רגיל',
-    sub: 'לא נגד מה שכתוב בתורה',
-    ex: '״הרי זה גיטך על מנת ש…״',
+type ShomerId = 'chinam' | 'sachar' | 'socher' | 'shoel'
+type EventId = 'pshia' | 'geneiva' | 'ones' | 'melacha' | 'baalim'
+const EVENTS: Record<EventId, { name: string; sub: string }> = {
+  pshia: { name: 'פשיעה', sub: 'רשלנות בשמירה' },
+  geneiva: { name: 'גניבה ואבידה', sub: '' },
+  ones: { name: 'אונס', sub: 'שבורה, שבויה, מתה' },
+  melacha: { name: 'מתה מחמת מלאכה', sub: 'מוות משימוש רגיל' },
+  baalim: { name: 'בעליו עמו', sub: 'הבעלים עבדו אצלו' },
+}
+const SHOMER_NAME: Record<ShomerId, string> = {
+  chinam: 'שומר חנם',
+  sachar: 'שומר שכר',
+  socher: 'שוכר',
+  shoel: 'שואל',
+}
+/** What each bailee owes by the Torah, as in the table of the four bailees. */
+const LAW: Record<ShomerId, Record<EventId, string>> = {
+  chinam: {
+    pshia: 'חייב',
+    geneiva: 'פטור, בשבועה',
+    ones: 'פטור, בשבועה',
+    melacha: 'חייב: שליחות יד, אסור לו להשתמש',
+    baalim: 'פטור',
   },
-  shomer: {
-    name: 'שומר שפוטר את עצמו',
-    sub: 'המשנה',
+  sachar: {
+    pshia: 'חייב',
+    geneiva: 'חייב',
+    ones: 'פטור, בשבועה',
+    melacha: 'חייב: שליחות יד, אסור לו להשתמש',
+    baalim: 'פטור',
+  },
+  socher: {
+    pshia: 'חייב',
+    geneiva: 'חייב',
+    ones: 'פטור, בשבועה',
+    melacha: 'פטור',
+    baalim: 'פטור',
+  },
+  shoel: { pshia: 'חייב', geneiva: 'חייב', ones: 'חייב', melacha: 'פטור', baalim: 'פטור' },
+}
+const lawSrc = (e: EventId): string =>
+  e === 'geneiva' || e === 'ones'
+    ? 'משנה צג ע״א'
+    : e === 'baalim'
+      ? 'שמות כב, יד'
+      : 'טבלת ארבעה שומרים'
+
+/** What he owes once the condition holds, or undefined if the daf does not say. */
+function withCondition(sh: ShomerId, cond: 'ptor' | 'shoel', e: EventId): string | undefined {
+  const law = LAW[sh][e]
+  if (e === 'baalim') return law
+  if (cond === 'shoel') return e === 'ones' ? 'חייב, כשואל' : law
+  if (e === 'melacha') return law
+  if (e === 'pshia') return undefined
+  if (sh === 'chinam') return 'פטור, בלי שבועה'
+  if (sh === 'shoel') return 'פטור'
+  return e === 'ones' ? 'פטור, בלי שבועה' : 'פטור'
+}
+
+/** Every example the amud gives, in the order it gives them. */
+const EXAMPLES: Record<string, Example> = {
+  chinam: {
+    shomer: 'chinam',
+    cond: 'ptor',
+    name: 'שומר חנם',
+    sub: 'פטור משבועה · שורה 2',
+    against: 'shomer',
     ex: 'שומר חנם: ״על מנת שאהיה פטור משבועה״',
+    src: 'שורה 2',
   },
-  mamon: {
-    name: 'שאר וכסות',
-    sub: 'נגד התורה, בדבר שבממון',
-    ex: '״הרי את מקודשת לי על מנת שאין ליך עלי שאר וכסות״',
+  shoel: {
+    shomer: 'shoel',
+    cond: 'ptor',
+    name: 'שואל',
+    sub: 'פטור מלשלם · שורה 2',
+    against: 'shomer',
+    ex: 'שואל: ״על מנת שאהיה פטור מלשלם״',
+    src: 'שורה 2',
   },
-  other: {
+  nosei: {
+    shomer: 'sachar',
+    cond: 'ptor',
+    name: 'נושא שכר',
+    sub: 'פטור משבועה ומלשלם · שורה 2',
+    against: 'shomer',
+    ex: 'נושא שכר: ״על מנת שאהיה פטור משבועה ומלשלם״',
+    src: 'שורה 2',
+  },
+  socher: {
+    shomer: 'socher',
+    cond: 'ptor',
+    name: 'שוכר',
+    sub: 'פטור משבועה ומלשלם · שורה 2',
+    against: 'shomer',
+    ex: 'שוכר: ״על מנת שאהיה פטור משבועה ומלשלם״',
+    src: 'שורה 2',
+  },
+  gad: {
+    name: 'בני גד ובני ראובן',
+    sub: 'תנאי רגיל · רש״י, שורה 3',
+    against: 'no',
+    ex: '״אם יעברו… ונתתם להם״ (רש״י)',
+    src: 'רש״י, שורה 3',
+  },
+  shear: {
+    name: 'שאר',
+    sub: 'מזונות · שורה 5',
+    against: 'mamon',
+    ex: '״הרי את מקודשת לי על מנת שאין ליך עלי שאר״',
+    src: 'שורה 5',
+  },
+  kesut: {
+    name: 'כסות',
+    sub: 'בגדים · שורה 5',
+    against: 'mamon',
+    ex: '״הרי את מקודשת לי על מנת שאין ליך עלי כסות״',
+    src: 'שורה 5',
+  },
+  onah: {
     name: 'עונה',
-    sub: 'נגד התורה, בדבר שאינו ממון',
+    sub: 'אינו ממון · שורה 5',
+    against: 'other',
     ex: '״הרי את מקודשת לי על מנת שאין ליך עלי עונה״',
+    src: 'שורה 5',
+  },
+  sachar: {
+    shomer: 'sachar',
+    cond: 'shoel',
+    name: 'שומר שכר כשואל',
+    sub: 'מחמיר על עצמו · שורה 9',
+    against: 'no',
+    adds: true,
+    ex: 'שומר שכר: ״על מנת שאהיה חייב כשואל, גם באונסים״',
+    src: 'שורה 9',
+  },
+  rakia: {
+    name: 'שתעלי לרקיע',
+    sub: 'גט · שורה 12',
+    against: 'no',
+    impossible: true,
+    ex: '״הרי זה גיטך על מנת שתעלי לרקיע״',
+    src: 'שורה 12',
+  },
+  tehom: {
+    name: 'שתרדי לתהום',
+    sub: 'גט · שורה 12',
+    against: 'no',
+    impossible: true,
+    ex: '״הרי זה גיטך על מנת שתרדי לתהום״',
+    src: 'שורה 12',
+  },
+  kaneh: {
+    name: 'שתבלעי קנה של מאה אמה',
+    sub: 'גט · שורה 12',
+    against: 'no',
+    impossible: true,
+    ex: '״הרי זה גיטך על מנת שתבלעי קנה של מאה אמה״',
+    src: 'שורה 12',
+  },
+  yam: {
+    name: 'שתעברי את הים ברגליך',
+    sub: 'גט · שורה 12',
+    against: 'no',
+    impossible: true,
+    ex: '״הרי זה גיטך על מנת שתעברי את הים הגדול ברגליך״',
+    src: 'שורה 12',
   },
 }
 const OPS: Record<string, { who: string; sub: string }> = {
   meir: { who: 'ר׳ מאיר', sub: 'כולה ר״מ · המסקנא' },
   yehuda: { who: 'ר׳ יהודה', sub: 'בדבר שבממון תנאו קיים' },
+}
+const KOPS: Record<string, { who: string; sub: string }> = {
+  shmuel: { who: 'שמואל', sub: 'רק בקניין' },
+  yochanan: { who: 'ר׳ יוחנן', sub: 'גם בדברים' },
 }
 const IMPS: Record<string, { who: string; sub: string }> = {
   ybt: { who: 'ר׳ יהודה בן תימא', sub: 'כמפליגה · הלכה' },
@@ -283,11 +444,15 @@ const IMPS: Record<string, { who: string; sub: string }> = {
 }
 
 const op = (s: FigureState): string => (s.op === 'yehuda' ? 'yehuda' : 'meir')
+const kop = (s: FigureState): string => (s.kop === 'yochanan' ? 'yochanan' : 'shmuel')
 const imp = (s: FigureState): string => (s.imp === 'rabanan' ? 'rabanan' : 'ybt')
-const kindOf = (s: FigureState): string =>
-  typeof s.kind === 'string' && s.kind in KINDS ? s.kind : 'shomer'
+const exId = (s: FigureState): string =>
+  typeof s.ex === 'string' && s.ex in EXAMPLES ? s.ex : 'chinam'
+const exOf = (s: FigureState): Example => EXAMPLES[exId(s)]!
+const evOf = (s: FigureState): EventId =>
+  typeof s.ev === 'string' && s.ev in EVENTS ? (s.ev as EventId) : 'ones'
 const after = (s: FigureState): boolean => s.order === 'after'
-const impossible = (s: FigureState): boolean => s.can === 'no'
+const kinyan = (s: FigureState): boolean => s.kinyan !== 'no'
 
 interface Gate {
   name: string
@@ -299,132 +464,104 @@ interface Gate {
   step: number
 }
 
-/** The three gates, in order, as the condition meets them. */
+/** The four gates, in order, as the condition meets them. */
 function gates(s: FigureState): Gate[] {
   const o = op(s)
-  const k = kindOf(s)
+  const e = exOf(s)
+  const torah = (pass: boolean, value: string, src: string, step: number): Gate => ({
+    name: 'נגד התורה',
+    ask: 'מתנה על מה שכתוב בתורה?',
+    pass,
+    value,
+    src,
+    step,
+  })
   const g1: Gate =
-    k === 'plain'
-      ? {
-          name: 'נגד התורה',
-          ask: 'מתנה על מה שכתוב בתורה?',
-          pass: true,
-          value: 'לא: אין כאן דבר שהתורה חייבה',
-          src: 'שורה 3',
-          step: 1,
-        }
-      : k === 'shomer'
+    e.against === 'no'
+      ? torah(
+          true,
+          e.adds ? 'לא: הוא מוסיף על עצמו, לא פוטר את עצמו' : 'לא: אין כאן דבר שהתורה חייבה',
+          e.adds ? 'שורה 9' : 'שורה 3',
+          e.adds ? 9 : 1,
+        )
+      : e.against === 'shomer'
         ? o === 'meir'
-          ? {
-              name: 'נגד התורה',
-              ask: 'מתנה על מה שכתוב בתורה?',
-              pass: true,
-              value: 'לא: מעולם לא קיבל עליו דין שומר',
-              src: 'שורה 8 · רש״י',
-              step: 8,
-            }
-          : {
-              name: 'נגד התורה',
-              ask: 'מתנה על מה שכתוב בתורה?',
-              pass: true,
-              value: 'כן, אבל בדבר שבממון: תנאו קיים',
-              src: 'שורה 5',
-              step: 3,
-            }
-        : k === 'mamon'
+          ? torah(true, 'לא: מעולם לא קיבל עליו דין שומר', 'שורה 8 · רש״י', 8)
+          : torah(true, 'כן, אבל בדבר שבממון: תנאו קיים', 'שורה 5', 3)
+        : e.against === 'mamon'
           ? o === 'meir'
-            ? {
-                name: 'נגד התורה',
-                ask: 'מתנה על מה שכתוב בתורה?',
-                pass: false,
-                value: 'כן: מקודשת, ותנאו בטל',
-                src: 'שורה 5',
-                step: 4,
-              }
-            : {
-                name: 'נגד התורה',
-                ask: 'מתנה על מה שכתוב בתורה?',
-                pass: true,
-                value: 'כן, אבל בדבר שבממון: תנאו קיים',
-                src: 'שורה 5 · רש״י: שאר וכסות',
-                step: 3,
-              }
-          : {
-              name: 'נגד התורה',
-              ask: 'מתנה על מה שכתוב בתורה?',
-              pass: false,
-              value:
-                o === 'meir'
-                  ? 'כן: מקודשת, ותנאו בטל'
-                  : 'כן, ובדבר שאינו ממון: גם ר׳ יהודה מודה שבטל',
-              src: o === 'meir' ? 'שורה 5' : 'שורה 6 · רש״י: רק שאר וכסות הם ממון',
-              step: o === 'meir' ? 4 : 6,
-            }
-  const g2: Gate = !after(s)
-    ? {
-        name: 'הסדר',
-        ask: 'המעשה נאמר לפני התנאי?',
-        pass: true,
-        value: 'לא: התנאי קודם למעשה',
-        src: 'שורה 3',
-        step: 1,
-      }
+            ? torah(false, 'כן: מקודשת, ותנאו בטל', 'שורה 5', 4)
+            : torah(true, 'כן, אבל בדבר שבממון: תנאו קיים', 'שורה 5 · רש״י: שאר וכסות', 3)
+          : o === 'meir'
+            ? torah(false, 'כן: מקודשת, ותנאו בטל', 'שורה 5', 4)
+            : torah(
+                false,
+                'כן, ובדבר שאינו ממון: גם ר׳ יהודה מודה שבטל',
+                'שורה 6 · רש״י: רק שאר וכסות הם ממון',
+                6,
+              )
+  const words = (pass: boolean, value: string, src: string, step: number): Gate => ({
+    name: 'קניין',
+    ask: 'מתחייב בדברים בלבד?',
+    pass,
+    value,
+    src,
+    step,
+  })
+  const g2: Gate = !e.adds
+    ? words(true, 'אין כאן חיוב חדש שצריך קניין', 'שורה 9', 1)
+    : kinyan(s)
+      ? words(true, 'לא: קנו מידו', 'שורה 9', 9)
+      : kop(s) === 'shmuel'
+        ? words(false, 'כן: ״בדברים?״ בתמיה, דיבור לא מחייב', 'שורה 9 · רש״י', 9)
+        : words(true, 'כן, ובכל זאת: בשביל השם של אדם נאמן', 'שורה 10', 10)
+  const order = (pass: boolean, value: string, src: string, step: number): Gate => ({
+    name: 'הסדר',
+    ask: 'המעשה נאמר לפני התנאי?',
+    pass,
+    value,
+    src,
+    step,
+  })
+  const g3: Gate = !after(s)
+    ? order(true, 'לא: התנאי קודם למעשה', 'שורה 3', 1)
     : o === 'meir'
-      ? {
-          name: 'הסדר',
-          ask: 'המעשה נאמר לפני התנאי?',
-          pass: false,
-          value: 'כן: מעשה קודם לתנאי, אינו תנאי',
-          src: 'שורה 7 · אבא חלפתא בשם ר״מ',
-          step: 7,
-        }
-      : {
-          name: 'הסדר',
-          ask: 'המעשה נאמר לפני התנאי?',
-          pass: true,
-          value: 'כן, ולר׳ יהודה זה לא מבטל',
-          src: 'משתמע משורה 7 · תוספות',
-          step: 7,
-        }
-  const g3: Gate = !impossible(s)
-    ? {
-        name: 'אפשר לקיים',
-        ask: 'אי אפשר לקיים את התנאי?',
-        pass: true,
-        value: 'לא: אפשר לקיימו בסופו',
-        src: 'שורה 3',
-        step: 1,
-      }
+      ? order(false, 'כן: מעשה קודם לתנאי, אינו תנאי', 'שורה 7 · אבא חלפתא בשם ר״מ', 7)
+      : order(true, 'כן, ולר׳ יהודה זה לא מבטל', 'משתמע משורה 7 · תוספות', 7)
+  const can = (pass: boolean, value: string, src: string, step: number): Gate => ({
+    name: 'אפשר לקיים',
+    ask: 'אי אפשר לקיים את התנאי?',
+    pass,
+    value,
+    src,
+    step,
+  })
+  const g4: Gate = !e.impossible
+    ? can(true, 'לא: אפשר לקיימו בסופו', 'שורה 3', 1)
     : imp(s) === 'ybt'
-      ? {
-          name: 'אפשר לקיים',
-          ask: 'אי אפשר לקיים את התנאי?',
-          pass: false,
-          value: 'כן: אינו אלא כמפליגה',
-          src: 'שורה 13 · הלכה, שורה 14',
-          step: 13,
-        }
-      : {
-          name: 'אפשר לקיים',
-          ask: 'אי אפשר לקיים את התנאי?',
-          pass: true,
-          value: 'כן, ולחכמים בכל זאת תנאו קיים',
-          src: 'שורות 11–12',
-          step: 12,
-        }
-  return [g1, g2, g3]
+      ? can(false, 'כן: אינו אלא כמפליגה', 'שורה 13 · הלכה, שורה 14', 13)
+      : can(true, 'כן, ולחכמים בכל זאת תנאו קיים', 'שורות 11–12', 12)
+  return [g1, g2, g3, g4]
 }
 
-/** The index of the gate that stops the condition, or -1 if it passes all three. */
+/** The index of the gate that stops the condition, or -1 if it passes them all. */
 const stopAt = (gs: Gate[]): number => gs.findIndex((g) => !g.pass)
 
 function readout(s: FigureState): Readout {
   const gs = gates(s)
   const at = stopAt(gs)
-  const k = KINDS[kindOf(s)]!
+  const e = exOf(s)
   const holds = at < 0
-  // the step that decides: the gate that stopped it, or the last gate that said something
-  const deciding = holds ? (impossible(s) ? gs[2]! : after(s) ? gs[1]! : gs[0]!) : gs[at]!
+  // the step that decides: the gate that stopped it, or the last gate that had something to say
+  const deciding = holds
+    ? e.impossible
+      ? gs[3]!
+      : after(s)
+        ? gs[2]!
+        : e.adds
+          ? gs[1]!
+          : gs[0]!
+    : gs[at]!
   const st = steps[deciding.step]!
   const rows: ReadoutRow[] = gs.map((g, i) =>
     at >= 0 && i > at
@@ -432,11 +569,32 @@ function readout(s: FigureState): Readout {
       : { label: `שער ${i + 1} · ${g.name}`, value: g.value, src: g.src },
   )
   rows.push({
-    label: 'התנאי',
-    value:
-      (impossible(s) && kindOf(s) === 'plain' ? '״הרי זה גיטך על מנת שתעלי לרקיע״' : k.ex) +
-      (after(s) ? ' · המעשה נאמר קודם, כמו ״הרי מעשה זה שלך אם תעשה…״ (רש״י)' : ''),
+    label: 'הדוגמה',
+    value: e.ex + (after(s) ? ' · המעשה נאמר קודם, כמו ״הרי מעשה זה שלך אם תעשה…״ (רש״י)' : ''),
+    src: e.src,
   })
+  if (e.shomer && e.cond) {
+    const ev = evOf(s)
+    const law = LAW[e.shomer][ev]
+    const then = holds ? withCondition(e.shomer, e.cond, ev) : law
+    rows.unshift(
+      { label: 'מה קרה', value: `${SHOMER_NAME[e.shomer]} · ${EVENTS[ev].name}` },
+      { label: 'לפי התורה', value: law, src: lawSrc(ev) },
+      then === undefined
+        ? { label: 'עם התנאי', value: 'הדף לא אומר אם התנאי פוטר גם מפשיעה', muted: true }
+        : {
+            label: 'עם התנאי',
+            value: then,
+            src: !holds
+              ? 'התנאי בטל, ודין התורה במקומו'
+              : ev === 'baalim'
+                ? 'בעליו עמו פטור בכל מקרה'
+                : then === law
+                  ? 'התנאי לא נוגע למקרה הזה'
+                  : e.src,
+          },
+    )
+  }
   return {
     outcome: holds ? 'a' : 'b',
     headLabel: 'התנאי',
@@ -448,7 +606,7 @@ function readout(s: FigureState): Readout {
   }
 }
 
-const GY = [5, 9, 13]
+const GY = [4.2, 7.4, 10.6, 13.8]
 const TZ = 1.55
 
 /** A rolled scroll lying on its side: the condition. */
@@ -481,7 +639,7 @@ function route(at: number): Vec3[] {
 
 const figure: Figure = {
   title: 'מכונת התנאים',
-  hint: 'בחרו שיטה ותנאי, והריצו אותו דרך שלושת השערים של הסוגיה',
+  hint: 'בחרו דוגמה מן הסוגיה ושיטה, והריצו את התנאי דרך ארבעת השערים',
   controls: [
     {
       kind: 'choice',
@@ -491,9 +649,15 @@ const figure: Figure = {
     },
     {
       kind: 'choice',
-      id: 'kind',
-      label: 'על מה התנאי',
-      options: Object.entries(KINDS).map(([value, k]) => ({ value, label: k.name, sub: k.sub })),
+      id: 'ex',
+      label: 'הדוגמה',
+      options: Object.entries(EXAMPLES).map(([value, e]) => ({ value, label: e.name, sub: e.sub })),
+    },
+    {
+      kind: 'choice',
+      id: 'ev',
+      label: 'מה קרה לפיקדון · לדוגמאות של שומרים',
+      options: Object.entries(EVENTS).map(([value, e]) => ({ value, label: e.name, sub: e.sub })),
     },
     {
       kind: 'choice',
@@ -506,12 +670,18 @@ const figure: Figure = {
     },
     {
       kind: 'choice',
-      id: 'can',
-      label: 'אפשר לקיים את התנאי?',
+      id: 'kinyan',
+      label: 'עשו קניין? · שומר שכר כשואל',
       options: [
-        { value: 'yes', label: 'אפשר', sub: 'כמו רוב התנאים' },
-        { value: 'no', label: 'אי אפשר', sub: 'על מנת שתעלי לרקיע' },
+        { value: 'yes', label: 'קנו מידו', sub: 'קניין' },
+        { value: 'no', label: 'בדברים', sub: 'בלי קניין' },
       ],
+    },
+    {
+      kind: 'choice',
+      id: 'kop',
+      label: 'שיטה בהתחייבות בדברים',
+      options: Object.entries(KOPS).map(([value, o]) => ({ value, label: o.who, sub: o.sub })),
     },
     {
       kind: 'choice',
@@ -520,7 +690,15 @@ const figure: Figure = {
       options: Object.entries(IMPS).map(([value, o]) => ({ value, label: o.who, sub: o.sub })),
     },
   ],
-  initial: { op: 'meir', kind: 'shomer', order: 'before', can: 'yes', imp: 'ybt' },
+  initial: {
+    op: 'meir',
+    ex: 'chinam',
+    ev: 'ones',
+    order: 'before',
+    kinyan: 'yes',
+    kop: 'shmuel',
+    imp: 'ybt',
+  },
   station: () => 'gates',
   readout,
   token: (_s, m, x, y) => scroll(x, y - 3, m),
@@ -558,10 +736,10 @@ const figure: Figure = {
     d.push(scroll(sp[0], sp[1] - 3, m, 0.8))
     // the main track, and the track for conditions that are void
     d.push(box(2.4, 2.2, 0.7, 1.2, 14.2, 0.45, m.steel))
-    d.push(box(6.8, 6.6, 0.7, 1.2, 9.8, 0.45, m.steel))
+    d.push(box(6.8, 5.8, 0.7, 1.2, 10.6, 0.45, m.steel))
     const ft = tones(m.steel)
     for (let y = 3; y < 16.4; y += 1.2) d.push(seg(P(2.4, y, 1.15), P(3.6, y, 1.15), ft.edge, 0.5))
-    for (let y = 7.2; y < 16.4; y += 1.2) d.push(seg(P(6.8, y, 1.15), P(8, y, 1.15), ft.edge, 0.5))
+    for (let y = 6.4; y < 16.4; y += 1.2) d.push(seg(P(6.8, y, 1.15), P(8, y, 1.15), ft.edge, 0.5))
     // the gates
     GY.forEach((gy, i) => {
       const state = at >= 0 && i > at ? 'idle' : !gs[i]!.pass ? 'stop' : 'open'
@@ -602,7 +780,7 @@ const figure: Figure = {
       L.push(callout(an, an[0] - 78, an[1] - 22, `${i + 1}. ${g.ask}`, verdict))
     })
     const src = P(4.1, 0.5, 1.8)
-    L.push(callout(src, src[0] + 40, src[1] - 40, KINDS[kindOf(s)]!.name, 'התנאי'))
+    L.push(callout(src, src[0] + 40, src[1] - 40, exOf(s).name, 'הדוגמה'))
     const ba = P(1.0, 16.8, 2.7)
     const bb = P(9.4, 20.8, 0.7)
     L.push(
@@ -619,7 +797,7 @@ const figure: Figure = {
       scene: d.join(''),
       labels: L.join(''),
       route: route(at),
-      aria: `${KINDS[kindOf(s)]!.name}, לפי ${OPS[op(s)]!.who}${impossible(s) ? ` ו${IMPS[imp(s)]!.who}` : ''}: ${holds ? 'התנאי עובר את שלושת השערים, והוא קיים' : `התנאי נעצר בשער ${at + 1}, והוא בטל`}. ${r.headSrc}.`,
+      aria: `${exOf(s).name}, לפי ${OPS[op(s)]!.who}${exOf(s).adds ? ` ו${KOPS[kop(s)]!.who}` : ''}${exOf(s).impossible ? ` ו${IMPS[imp(s)]!.who}` : ''}: ${holds ? 'התנאי עובר את ארבעת השערים, והוא קיים' : `התנאי נעצר בשער ${at + 1}, והוא בטל`}. ${r.headSrc}.`,
     }
   },
 }
@@ -634,7 +812,7 @@ export const bavaMetzia94a: Anatomy = {
   focus: 1,
   caveats: [
     'הדף לא אומר מה דעת ר׳ יהודה בתנאי שהמעשה נאמר לפניו. המכונה הולכת לפי מה שמשתמע מהקושיא ״מאן שמעת ליה… ר״מ״, וכך כתבו תוספות (שורה 7), אף שרש״י בגיטין עה ע״א פירש שגם חכמים מודים לר׳ מאיר בזה.',
-    'המחלוקת בתנאי שאי אפשר לקיים מורצת בנפרד ממחלוקת ר׳ מאיר ור׳ יהודה. המכונה לא מריצה את שורות 9–10, שומר שכר שמחמיר על עצמו להיות כשואל.',
+    'שלוש המחלוקות (ר׳ מאיר ור׳ יהודה; שמואל ור׳ יוחנן; חכמים ור׳ יהודה בן תימא) מורצות כל אחת בשער שלה, בלי תלות זו בזו. הדף לא אומר אם שומר שפוטר את עצמו צריך קניין; המכונה לא דורשת.',
   ],
   parts: [
     {
