@@ -706,3 +706,22 @@ its entries in the open dictionaries Sefaria serves.
   empty answer, and the card offers a search on Sefaria instead of guessing.
 - **Not done:** keyboard access to single words (every word is a click target, not a tab stop, so a
   daf does not take hundreds of tabs); English text and notes are not clickable.
+
+## 22. A type for every move of the give-and-take, read from its term
+
+**Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
+app reads from it one of seven types: source, statement, question, challenge, answer, proof,
+conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row of
+chips above it counts the types and dims every other step when one is chosen.
+
+- **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
+  are the challenges, and what answers each one" now sees it at a glance. The idea is from
+  [BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta)'s typed sugya moves and
+  [gemara-clarity](https://github.com/dksherizen/gemara-clarity)'s step classification.
+- **Read from the term, not a new field:** the model already writes the term from a list in its
+  prompt (decision 19), so a type field would change the prompt and every recording for no new
+  information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
+- **Checked:** a test fails if a step of a hand-written anatomy has a term with no type. A
+  generated step whose term has none is drawn grey, as "other", rather than guessed.
+- **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
+  needs Sefaria's topics data.

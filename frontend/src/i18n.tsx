@@ -80,6 +80,7 @@ const strings = {
     he: 'לדף הזה אין תרגום אנגלי ברישיון פתוח.',
     en: 'This daf has no openly licensed English translation.',
   },
+  moveTypes: { he: 'סוגי המהלכים בסוגיה', en: 'Types of move in the sugya' },
   dictionary: { he: 'מילון', en: 'Dictionary' },
   lookingUp: { he: 'מחפשת במילונים…', en: 'Looking it up…' },
   noEntry: {

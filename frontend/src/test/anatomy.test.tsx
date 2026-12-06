@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
 import { fromApi } from '../anatomy/generated'
+import { moveOf } from '../anatomy/moves'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
 import { AnatomyPanel } from '../components/Anatomy'
@@ -76,6 +77,10 @@ function sugyaOf(a: Anatomy): Sugya {
 describe.each(anatomies.map((a) => [a.ref, a] as const))('the anatomy of %s', (ref, a) => {
   const d = DAF[ref]
 
+  it('gives every step a move type the map can colour and filter', () => {
+    expect(a.steps.filter((x) => moveOf(x.kind) === null).map((x) => x.kind)).toEqual([])
+  })
+
   it('points only at words that are in the daf, and at commentary that exists', () => {
     expect(d, `run scripts/anatomy-fixture.py "${ref}"`).toBeDefined()
     for (const s of a.steps) {
@@ -136,7 +141,8 @@ describe('the anatomy panel', () => {
     const { rerender } = render(view(0))
     expect(screen.getByRole('heading', { name: a.title })).toBeInTheDocument()
     expect(screen.getByText('נוצר בידי Claude · לא מקור')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /ראיה/ }))
+    const map = document.querySelector<HTMLElement>('.an-flow')!
+    fireEvent.click(within(map).getByRole('button', { name: /ראיה/ }))
     expect(step).toBe(1)
     rerender(view(1))
     expect(screen.getByRole('heading', { name: 'ראיה מן המנחות' })).toBeInTheDocument()
@@ -161,6 +167,41 @@ describe('the anatomy panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /הפעל במכונה/ }))
     expect(document.getElementById('an-op-rava')).toBeChecked()
     expect(screen.getByText('המוציא לחם מן הארץ', { selector: 'strong' })).toBeInTheDocument()
+  })
+})
+
+describe('the move types', () => {
+  it('reads the type from the first part of the term, then from any part', () => {
+    expect(moveOf('קושיא · מיתיבי')?.id).toBe('challenge')
+    expect(moveOf('וכי תימא · ברייתא')?.id).toBe('challenge')
+    expect(moveOf('תירוץ · מסקנה')?.id).toBe('answer')
+    expect(moveOf('מסקנה · מאי הוה עלה')?.id).toBe('ruling')
+    expect(moveOf('תיקו')?.id).toBe('ruling')
+    expect(moveOf('אוקימתא')?.id).toBe('answer')
+    expect(moveOf('לשון')).toBeNull()
+  })
+
+  it('filters the map to one type of move, and back', () => {
+    const a = anatomyOf('Berakhot 37b')!
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={0}
+          onStep={() => undefined}
+          onShowInDaf={() => undefined}
+        />
+      </I18nProvider>,
+    )
+    const chips = screen.getByRole('group', { name: 'סוגי המהלכים בסוגיה' })
+    const challenges = a.steps.filter((x) => moveOf(x.kind)?.id === 'challenge').length
+    const chip = within(chips).getByRole('button', { name: new RegExp(`קושיא ${challenges}`) })
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(document.querySelectorAll('.an-node:not(.an-dim)')).toHaveLength(challenges)
+    fireEvent.click(chip)
+    expect(document.querySelectorAll('.an-node.an-dim')).toHaveLength(0)
   })
 })
 

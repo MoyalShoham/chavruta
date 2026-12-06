@@ -3461,3 +3461,90 @@ tr.disabled {
   color: var(--ink-3);
   font-weight: 600;
 }
+
+/* ---- the type of each move in the give-and-take ---- */
+
+.move-source {
+  --move: #7a5c2e;
+}
+.move-statement {
+  --move: var(--accent-text);
+}
+.move-question {
+  --move: #8a5cb8;
+}
+.move-challenge {
+  --move: var(--danger);
+}
+.move-answer {
+  --move: var(--success);
+}
+.move-proof {
+  --move: var(--gold);
+}
+.move-ruling {
+  --move: var(--ink);
+}
+.move-other {
+  --move: var(--ink-3);
+}
+
+.move-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--move);
+  align-self: center;
+}
+
+.an-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-block-end: var(--s-3);
+}
+
+.an-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.an-move:hover {
+  border-color: var(--move);
+}
+
+.an-move[aria-pressed='true'] {
+  border-color: var(--move);
+  background: color-mix(in srgb, var(--move) 14%, var(--surface));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.an-move-n {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-flow .an-node {
+  border-inline-start: 4px solid var(--move, var(--border-strong));
+}
+
+.an-node.an-dim {
+  opacity: 0.35;
+}
+
+.an-node[aria-current='true'] .move-dot {
+  box-shadow: 0 0 0 2px var(--accent-ink);
+}
