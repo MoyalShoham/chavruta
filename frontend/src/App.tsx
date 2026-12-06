@@ -43,6 +43,8 @@ export function App() {
   const [tab, setTabState] = useState<Tab>(initial.tab)
   const [sugyaRef, setSugyaRef] = useState(initial.ref ?? FIRST_DAF)
   const [step, setStep] = useState(initial.step ?? 0)
+  // a link with ?play=1 plays the sugya once; the address then drops it
+  const [play, setPlay] = useState(initial.play ?? false)
   const [anchor, setAnchor] = useState<{ ref: string; label: string } | null>(null)
 
   // Back and Forward move between the screens and dafs the address bar has seen.
@@ -52,6 +54,7 @@ export function App() {
       setTabState(r.tab)
       if (r.ref) setSugyaRef(r.ref)
       setStep(r.step ?? 0)
+      setPlay(r.play ?? false)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -96,9 +99,10 @@ export function App() {
   if (status?.closed) return <Closed status={status} />
   if (starting && status === null) return <Starting />
 
-  const open = (ref: string, at = 0) => {
+  const open = (ref: string, at = 0, andPlay = false) => {
     setSugyaRef(ref)
     setStep(at)
+    setPlay(andPlay)
     setTabState('learn')
     goTo({ tab: 'learn', ref, step: at })
   }
@@ -191,7 +195,9 @@ export function App() {
           <SugyaView
             initialRef={sugyaRef}
             initialStep={step}
+            autoplay={play}
             onNavigate={(ref, at) => {
+              setPlay(false)
               // a new daf is a new entry in the history; a step within it replaces the entry
               const how = ref === sugyaRef ? 'replace' : 'push'
               setSugyaRef(ref)

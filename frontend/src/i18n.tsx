@@ -114,6 +114,18 @@ const strings = {
     he: 'איפה הסוגיה הזו יושבת בעמוד, ומה עוד יש בו. כל רצועה היא קטע, ורוחבה לפי אורך הטקסט.',
     en: 'Where this sugya sits on the amud, and what else is on it. Each band is a part, as wide as its share of the text.',
   },
+  playSugya: { he: 'נגנו את הסוגיה', en: 'Play the sugya' },
+  playerTitle: { he: 'הסוגיה מתנגנת', en: 'The sugya, playing' },
+  playerIntro: { he: 'על מה הסוגיה', en: 'What the sugya asks' },
+  playerEndMeta: { he: 'זה מהלך הסוגיה', en: 'That is the give-and-take' },
+  playerEnd: {
+    he: 'עכשיו נסו בעצמכם: שנו את המכונה, או לחצו על צעד במהלך הסוגיה.',
+    en: 'Now try it yourself: change the machine, or choose a step of the give-and-take.',
+  },
+  playerAgain: { he: 'שוב מההתחלה', en: 'Play again' },
+  playerPause: { he: 'השהיה', en: 'Pause' },
+  playerResume: { he: 'המשך', en: 'Resume' },
+  playerClose: { he: 'סגירת הנגן', en: 'Close the player' },
   machineTry: {
     he: 'נסו בעצמכם: החליפו שיטה או מקרה כאן למטה, ותראו איך התוצאה משתנה.',
     en: 'Try it: switch the opinion or the case below, and watch the outcome change.',
@@ -131,8 +143,8 @@ const strings = {
   },
   wayMachine: { he: 'לראות סוגיה כמכונה', en: 'See a sugya as a machine' },
   wayMachineText: {
-    he: 'הסוגיה מפורקת לשלבים, ומכונה שמריצה את השיטות על מקרה שאתם בוחרים.',
-    en: 'The sugya in steps, and a machine that runs the opinions on a case you choose.',
+    he: 'צפו בסוגיה מתנגנת צעד אחר צעד: מכונה שמריצה את השיטות, והמילים מסומנות בדף.',
+    en: 'Watch a sugya play step by step: a machine that runs the opinions, its words marked in the daf.',
   },
   chavrutaLead: {
     he: 'במצב חברותא השותפה לא עונה במקומכם: היא שואלת אתכם שאלות על הקטע, אחת בכל פעם, ומכוונת אתכם עד שהקטע מובן. בחרו איך להתחיל:',

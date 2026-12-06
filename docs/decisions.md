@@ -665,6 +665,13 @@ an address that can be sent to a friend.
   machine), and the Text tab opens on Berakhot 37b. A list of the amudim with a hand-written
   anatomy was tried and dropped: it added a list where the learner needed a picture. An amud with none says what "Map this sugya" does and what it
   costs in time, in a line rather than a tooltip.
+- **The sugya plays:** "Play the sugya" tells it as a sequence: what it asks, then each step in
+  turn with its gloss and the words it quotes, while the machine switches to the state the step
+  names and the daf marks the words; then it hands over ("now try it yourself"). Each step stays
+  for 4.5 to 11 seconds, by the length of its gloss. Using the machine or choosing a step pauses
+  it. It is built from the anatomy's own steps, so every anatomy plays, the generated ones too; a
+  rendered video was the alternative, but it would cover one sugya and age with the code. The
+  home card and a link with `?play=1` start it on arrival.
 - **The anatomy explains itself** once: a "how to read this" box over the panel, and a hint over
   the machine's controls until they are first used. Both are remembered in the browser
   (localStorage), so they do not return on every visit; the box can be opened again.

@@ -1,4 +1,15 @@
-import { CircleHelp, Cog, MousePointerClick, Sparkles, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Cog,
+  MousePointerClick,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -542,6 +553,152 @@ function Amud({ anatomy, sugya }: { anatomy: Anatomy; sugya: Sugya }) {
   )
 }
 
+/** How long a step stays on screen while the sugya plays: long enough to read its gloss. */
+export function stepDuration(s: Step): number {
+  return Math.max(4500, Math.min(11000, 2500 + s.gloss.length * 45))
+}
+
+const INTRO_MS = 6000
+
+type Phase = 'intro' | 'step' | 'end'
+
+/** The caption that tells the sugya while it plays, held at the bottom of the screen. */
+function Player({
+  anatomy,
+  phase,
+  step,
+  playing,
+  onToggle,
+  onPrev,
+  onNext,
+  onRestart,
+  onClose,
+}: {
+  anatomy: Anatomy
+  phase: Phase
+  step: number
+  playing: boolean
+  onToggle: () => void
+  onPrev: () => void
+  onNext: () => void
+  onRestart: () => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const s = anatomy.steps[step]
+  const n = anatomy.steps.length
+  // the bar fills over the time the current caption is shown
+  const ms = phase === 'intro' ? INTRO_MS : s ? stepDuration(s) : 0
+  return (
+    <aside className="an-player" aria-label={t('playerTitle')} aria-live="polite">
+      <div className="an-player-progress" aria-hidden="true">
+        {anatomy.steps.map((x, i) => (
+          <span
+            key={`${x.line}-${x.kind}`}
+            className={
+              phase === 'end' || (phase === 'step' && i < step)
+                ? 'done'
+                : phase === 'step' && i === step
+                  ? 'now'
+                  : undefined
+            }
+          >
+            {phase === 'step' && i === step && (
+              <i
+                key={`${step}-${playing}`}
+                style={{
+                  animationDuration: `${ms}ms`,
+                  animationPlayState: playing ? 'running' : 'paused',
+                }}
+              />
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="an-player-body">
+        {phase === 'intro' && (
+          <>
+            <span className="an-player-meta">{t('playerIntro')}</span>
+            <strong>{anatomy.title}</strong>
+            <p>{anatomy.lede}</p>
+          </>
+        )}
+        {phase === 'step' && s && (
+          <>
+            <span className="an-player-meta">
+              <b>{s.kind}</b> · {s.who} · {t('line')} {s.line} ·{' '}
+              <span className="an-mono">
+                {step + 1}/{n}
+              </span>
+            </span>
+            <strong>{s.title}</strong>
+            <p>{s.gloss}</p>
+            <q className="an-player-quote">{s.mark}</q>
+          </>
+        )}
+        {phase === 'end' && (
+          <>
+            <span className="an-player-meta">{t('playerEndMeta')}</span>
+            <strong>{t('playerEnd')}</strong>
+          </>
+        )}
+      </div>
+      <div className="an-player-ctl">
+        {phase === 'end' ? (
+          <button type="button" className="btn" onClick={onRestart}>
+            <RotateCcw size={16} aria-hidden="true" />
+            {t('playerAgain')}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="icon-btn bordered"
+              aria-label={t('previous')}
+              title={t('previous')}
+              disabled={phase === 'intro'}
+              onClick={onPrev}
+            >
+              <ChevronRight size={18} className="flip-rtl" />
+            </button>
+            <button
+              type="button"
+              className="btn"
+              aria-label={playing ? t('playerPause') : t('playerResume')}
+              onClick={onToggle}
+            >
+              {playing ? (
+                <Pause size={16} aria-hidden="true" />
+              ) : (
+                <Play size={16} aria-hidden="true" />
+              )}
+              {playing ? t('playerPause') : t('playerResume')}
+            </button>
+            <button
+              type="button"
+              className="icon-btn bordered"
+              aria-label={t('next')}
+              title={t('next')}
+              onClick={onNext}
+            >
+              <ChevronLeft size={18} className="flip-rtl" />
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('playerClose')}
+          title={t('playerClose')}
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+      </div>
+    </aside>
+  )
+}
+
 /** The anatomy of the amud on the page: the machine, the give-and-take, and the whole amud. */
 export function AnatomyPanel({
   anatomy,
@@ -549,12 +706,15 @@ export function AnatomyPanel({
   step,
   onStep,
   onShowInDaf,
+  autoplay = false,
 }: {
   anatomy: Anatomy
   sugya: Sugya
   step: number
   onStep: (i: number) => void
   onShowInDaf: (ref: string) => void
+  /** start playing the sugya as soon as it is shown */
+  autoplay?: boolean
 }) {
   const { t } = useI18n()
   const figure = anatomy.figure
@@ -566,7 +726,56 @@ export function AnatomyPanel({
     remember('chavruta-anatomy-guide')
     setGuide(false)
   }
+  // Playing the sugya: an introduction, then each step in turn, each driving the machine and
+  // marking its words in the daf, then an invitation to try it by hand.
+  const [player, setPlayer] = useState<{ phase: Phase; playing: boolean } | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const show = (i: number) => {
+    onStep(i)
+    const set = anatomy.steps[i]?.set
+    if (set) setFigState((f) => ({ ...f, ...set }))
+  }
+  const play = () => {
+    setPlayer({ phase: 'intro', playing: true })
+    ;(machineRef.current ?? panelRef.current)?.scrollIntoView?.({
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }
+  const advance = () => {
+    if (!player) return
+    if (player.phase === 'intro') {
+      show(0)
+      setPlayer({ ...player, phase: 'step' })
+    } else if (player.phase === 'step') {
+      if (step < anatomy.steps.length - 1) show(step + 1)
+      else setPlayer({ phase: 'end', playing: false })
+    }
+  }
+  const back = () => {
+    if (!player || player.phase !== 'step') return
+    if (step > 0) show(step - 1)
+    else setPlayer({ ...player, phase: 'intro' })
+  }
+  useEffect(() => {
+    if (!player?.playing || player.phase === 'end') return
+    const s = anatomy.steps[step]
+    const ms = player.phase === 'intro' ? INTRO_MS : s ? stepDuration(s) : INTRO_MS
+    const id = window.setTimeout(advance, ms)
+    return () => window.clearTimeout(id)
+  }, [player, step])
+  // play once on arrival, when asked to
+  const autoplayed = useRef(false)
+  useEffect(() => {
+    if (autoplay && !autoplayed.current) {
+      autoplayed.current = true
+      play()
+    }
+  })
+  /** the learner took over: playing stops where they are */
+  const pause = () => setPlayer((p) => (p && p.phase !== 'end' ? { ...p, playing: false } : p))
   const onMachine = (s: FigureState) => {
+    pause()
     if (!tried) {
       remember('chavruta-machine-tried')
       setTried(true)
@@ -574,7 +783,7 @@ export function AnatomyPanel({
     setFigState(s)
   }
   return (
-    <section className="an-panel card" dir="rtl" lang="he" aria-label={t('anatomy')}>
+    <section className="an-panel card" dir="rtl" lang="he" aria-label={t('anatomy')} ref={panelRef}>
       <header className="an-head">
         <span className="an-badge">
           <Sparkles size={13} aria-hidden="true" />
@@ -582,6 +791,10 @@ export function AnatomyPanel({
         </span>
         <h3>{anatomy.title}</h3>
         <p className="an-lede">{anatomy.lede}</p>
+        <button type="button" className="btn an-play" onClick={play}>
+          <Play size={17} aria-hidden="true" />
+          {t('playSugya')}
+        </button>
         {anatomy.caveats && anatomy.caveats.length > 0 && (
           <ul className="an-caveats">
             {anatomy.caveats.map((c) => (
@@ -642,7 +855,7 @@ export function AnatomyPanel({
             state={figState}
             onChange={onMachine}
             hint={
-              tried ? undefined : (
+              tried || player ? undefined : (
                 <p className="an-try" role="note">
                   <MousePointerClick size={16} aria-hidden="true" />
                   {t('machineTry')}
@@ -662,9 +875,13 @@ export function AnatomyPanel({
           anatomy={anatomy}
           sugya={sugya}
           step={step}
-          onStep={onStep}
+          onStep={(i) => {
+            pause()
+            onStep(i)
+          }}
           onShowInDaf={onShowInDaf}
           onRun={(set) => {
+            pause()
             setFigState((s) => ({ ...s, ...set }))
             machineRef.current?.scrollIntoView?.({
               behavior: reducedMotion() ? 'auto' : 'smooth',
@@ -682,6 +899,19 @@ export function AnatomyPanel({
         <Amud anatomy={anatomy} sugya={sugya} />
       </section>
       <p className="an-foot muted small">{t('anatomyCheck')}</p>
+      {player && (
+        <Player
+          anatomy={anatomy}
+          phase={player.phase}
+          step={step}
+          playing={player.playing}
+          onToggle={() => setPlayer({ ...player, playing: !player.playing })}
+          onPrev={back}
+          onNext={advance}
+          onRestart={play}
+          onClose={() => setPlayer(null)}
+        />
+      )}
     </section>
   )
 }

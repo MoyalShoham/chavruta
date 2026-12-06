@@ -28,6 +28,8 @@ interface Props {
   initialStep?: number
   /** the daf and step on the page changed: the address follows */
   onNavigate?: (ref: string, step: number) => void
+  /** play the anatomy's sugya once it is shown */
+  autoplay?: boolean
   /** learn a passage in chavruta: its ref, and its name as the learner reads it */
   onChavruta: (ref: string, label: string) => void
 }
@@ -147,7 +149,13 @@ function CardMaker({ refName }: { refName: string }) {
   )
 }
 
-export function SugyaView({ initialRef, initialStep = 0, onNavigate, onChavruta }: Props) {
+export function SugyaView({
+  initialRef,
+  initialStep = 0,
+  onNavigate,
+  autoplay = false,
+  onChavruta,
+}: Props) {
   const { t, lang } = useI18n()
   const [works, setWorks] = useState<WorkInfo[]>([])
   const [shas, setShas] = useState<Shas | null>(null)
@@ -421,6 +429,7 @@ export function SugyaView({ initialRef, initialStep = 0, onNavigate, onChavruta 
           sugya={sugya}
           step={at}
           onStep={setStep}
+          autoplay={autoplay && sugya.ref === sectionOf(initialRef)}
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
           }}

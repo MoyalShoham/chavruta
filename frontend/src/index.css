@@ -3266,3 +3266,102 @@ tr.disabled {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--s-3);
 }
+
+/* Playing the sugya: a caption held at the bottom of the screen. */
+.an-play {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: var(--s-5);
+  font-size: var(--fs-md);
+}
+.an-player {
+  position: sticky;
+  bottom: var(--s-3);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+}
+.an-player-progress {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+}
+.an-player-progress span {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.an-player-progress span.done {
+  background: var(--gold);
+}
+.an-player-progress span i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  background: var(--gold);
+  animation-name: an-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes an-fill {
+  to {
+    width: 100%;
+  }
+}
+.an-player-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.an-player-meta {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.an-player-meta b {
+  color: var(--gold);
+}
+.an-player-body strong {
+  font: 700 var(--fs-xl) / 1.25 var(--text);
+}
+.an-player-body p {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 80ch;
+}
+.an-player-quote {
+  font-family: var(--text);
+  font-size: var(--fs-lg);
+  background: var(--gold-soft);
+  border-radius: 4px;
+  padding: 0 4px;
+  justify-self: start;
+}
+.an-player-ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 720px) {
+  .an-player {
+    grid-template-columns: 1fr;
+    bottom: calc(var(--s-2) + 64px);
+  }
+}
+/* clear of the sticky header and daf bar when scrolled to */
+.an-panel,
+.an-fig {
+  scroll-margin-top: calc(var(--header-h) + 96px);
+}

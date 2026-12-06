@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { berakhot37b } from '../anatomy/berakhot37b'
 import { App } from '../App'
+import { stepDuration } from '../components/Anatomy'
 import { Ask } from '../components/Ask'
 import { SugyaView } from '../components/SugyaView'
 import { I18nProvider } from '../i18n'
@@ -86,7 +87,7 @@ describe('a first visit', () => {
     )
     expect(screen.getByText('לראות סוגיה כמכונה')).toBeInTheDocument()
     await userEvent.click(screen.getByText('לראות סוגיה כמכונה'))
-    expect(onOpen).toHaveBeenLastCalledWith('Berakhot 37b')
+    expect(onOpen).toHaveBeenLastCalledWith('Berakhot 37b', 0, true)
     expect(screen.queryByText('סוגיות עם מכונה')).not.toBeInTheDocument()
   })
 
@@ -240,5 +241,81 @@ describe('a link to a daf', () => {
       await screen.findByRole('heading', { name: berakhot37b.steps[2]!.title }),
     ).toBeInTheDocument()
     expect(window.location.search).toBe('?step=3')
+  })
+})
+
+describe('playing the sugya', () => {
+  const stub = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(sugya)
+        if (url.startsWith('/api/links')) return json({ ref: sugya.ref, groups: {}, total: 0 })
+        return json([])
+      }),
+    )
+  const player = () => screen.getByRole('complementary', { name: 'הסוגיה מתנגנת' })
+
+  it('tells the sugya step by step, running the machine with it', async () => {
+    stub()
+    render(
+      <I18nProvider>
+        <SugyaView initialRef="Berakhot 37b" onChavruta={() => undefined} />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'נגנו את הסוגיה' }))
+    expect(within(player()).getByText(berakhot37b.lede)).toBeInTheDocument()
+    await userEvent.click(within(player()).getByRole('button', { name: 'הבא' }))
+    expect(within(player()).getByText(berakhot37b.steps[0]!.title)).toBeInTheDocument()
+    // a step that names a state of the machine sets it
+    const i = berakhot37b.steps.findIndex((s) => s.set?.op === 'sheshet')
+    const op = String(berakhot37b.steps[i]!.set!.op)
+    for (let k = 0; k < i; k++)
+      await userEvent.click(within(player()).getByRole('button', { name: 'הבא' }))
+    expect(within(player()).getByText(berakhot37b.steps[i]!.title)).toBeInTheDocument()
+    expect(document.querySelector(`input[name="an-op"][value="${op}"]`)).toBeChecked()
+    // choosing a step by hand pauses it
+    await userEvent.click(document.getElementById('an-step-0')!)
+    expect(within(player()).getByRole('button', { name: 'המשך' })).toBeInTheDocument()
+    await userEvent.click(within(player()).getByRole('button', { name: 'סגירת הנגן' }))
+    expect(screen.queryByRole('complementary', { name: 'הסוגיה מתנגנת' })).not.toBeInTheDocument()
+  })
+
+  it('moves on by itself, and plays on arrival from a link', async () => {
+    stub()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(
+        <I18nProvider>
+          <SugyaView initialRef="Berakhot 37b" autoplay onChavruta={() => undefined} />
+        </I18nProvider>,
+      )
+      expect(
+        await screen.findByRole('complementary', { name: 'הסוגיה מתנגנת' }),
+      ).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(6100))
+      expect(within(player()).getByText(berakhot37b.steps[0]!.title)).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(stepDuration(berakhot37b.steps[0]!) + 100))
+      expect(within(player()).getByText(berakhot37b.steps[1]!.title)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives each step time to read its gloss', () => {
+    expect(stepDuration({ ...berakhot37b.steps[0]!, gloss: 'קצר' })).toBe(4500)
+    expect(stepDuration({ ...berakhot37b.steps[0]!, gloss: 'א'.repeat(1000) })).toBe(11000)
+  })
+
+  it('keeps ?play=1 in a link', () => {
+    expect(parseRoute('/daf/Berakhot_37b', '?play=1')).toEqual({
+      tab: 'learn',
+      ref: 'Berakhot 37b',
+      play: true,
+    })
+    expect(formatRoute({ tab: 'learn', ref: 'Berakhot 37b', step: 2, play: true })).toBe(
+      '/daf/Berakhot_37b?step=3&play=1',
+    )
   })
 })

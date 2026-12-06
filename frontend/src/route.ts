@@ -11,6 +11,8 @@ export interface Route {
   ref?: string
   /** the step of the anatomy's give-and-take, counted from 0 (from 1 in the address) */
   step?: number
+  /** play the sugya on arrival: a link that shows it working */
+  play?: boolean
 }
 
 const PATHS: Record<Tab, string> = {
@@ -39,7 +41,13 @@ export function parseRoute(pathname: string, search = ''): Route {
   }
   const n = Number(new URLSearchParams(search).get('step'))
   const step = Number.isInteger(n) && n >= 1 ? n - 1 : undefined
-  return { tab, ...(ref ? { ref } : {}), ...(step !== undefined ? { step } : {}) }
+  const play = new URLSearchParams(search).get('play') === '1'
+  return {
+    tab,
+    ...(ref ? { ref } : {}),
+    ...(step !== undefined ? { step } : {}),
+    ...(play ? { play } : {}),
+  }
 }
 
 /** { tab: 'learn', ref: 'Berakhot 37b', step: 2 } -> "/daf/Berakhot_37b?step=3" */
@@ -47,7 +55,10 @@ export function formatRoute(route: Route): string {
   const base = `/${PATHS[route.tab]}`
   if (route.tab !== 'learn' || !route.ref) return base
   const path = `${base}/${encodeURIComponent(route.ref.replace(/ /g, '_'))}`
-  return route.step !== undefined && route.step > 0 ? `${path}?step=${route.step + 1}` : path
+  const q = new URLSearchParams()
+  if (route.step !== undefined && route.step > 0) q.set('step', String(route.step + 1))
+  if (route.play) q.set('play', '1')
+  return q.size ? `${path}?${q.toString()}` : path
 }
 
 export function currentRoute(): Route {

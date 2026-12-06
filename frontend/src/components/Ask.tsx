@@ -56,7 +56,7 @@ interface Props {
   anchorLabel?: string | null
   onLeaveChavruta: () => void
   /** open a daf on the Text screen */
-  onOpen?: (ref: string) => void
+  onOpen?: (ref: string, at?: number, play?: boolean) => void
 }
 
 export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) {
@@ -239,7 +239,11 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
               <strong>{t('wayDaf')}</strong>
               <span>{t('wayDafText')}</span>
             </button>
-            <button type="button" className="way way-machine" onClick={() => onOpen(MACHINE_DAF)}>
+            <button
+              type="button"
+              className="way way-machine"
+              onClick={() => onOpen(MACHINE_DAF, 0, true)}
+            >
               <Cog size={22} aria-hidden="true" />
               <strong>{t('wayMachine')}</strong>
               <span>{t('wayMachineText')}</span>
