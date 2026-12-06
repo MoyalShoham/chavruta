@@ -772,3 +772,20 @@ and marks the anatomy **checked against the daf**. The panel says which it is, a
   `anatomies`, and a table `anatomy_reports`. Existing anatomies become drafts.
 - **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no
   draft state; a visual editor for the parts and the machine.
+
+## 25. A retrieval benchmark nobody wrote: Sefaria's own links
+
+**Decision:** besides the hand-written questions (decision 14), retrieval is measured on 822
+questions made from Sefaria's links out of Berakhot: ein mishpat (to the Rambam and the Shulchan
+Arukh), mesorat hashas (parallels) and the mishnah quoted. See `docs/evaluation.md`.
+
+- **Why:** the hand-written set is small and written by the people who built the retriever. The
+  links were made by others, for another purpose, and cover every line, so a change to retrieval
+  gets a number it could not have been tuned to.
+- **Built once, committed:** `eval_links gold` reads the public export's link files (or rows of them
+  filtered to Berakhot) and keeps links whose other end the library holds. Nothing in the app or CI
+  fetches them.
+- **The query is the line, so the line is not counted:** a line finds itself and its Rashi and
+  Tosafot by its own words. Rankings skip them before the top 10.
+- **Only BM25 is recorded yet:** the container that built this could not download the embedder and
+  the reranker. The command that records them is the same, with the `ml` extra.

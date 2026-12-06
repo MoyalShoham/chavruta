@@ -212,3 +212,34 @@ What this does and does not show:
   it is counted as answered.
 - **These are 39 questions,** written for this project, like the rest.
 
+
+## Retrieval from Sefaria's links (822 questions, nobody wrote them)
+
+Every question above was written for this project. This one was not: Sefaria links each line of
+Berakhot to the Rambam and Shulchan Arukh that rule on it (*ein mishpat / ner mitsvah*), to its
+parallels in the Talmud (*mesorat hashas*), and to the mishnah it quotes. Where both ends are in the
+library, the link is a question with a known answer: the query is the line's Hebrew text, the gold
+is every place it is linked to. The line itself, and Rashi and Tosafot on it, are not counted.
+Built by [`eval_links.py`](../backend/src/chavruta/eval_links.py) from the public Sefaria export;
+the gold is [`eval/links-gold.jsonl`](../backend/eval/links-gold.jsonl). The idea is from
+[BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta), which benchmarks embeddings the
+same way. A line on an odd daf is dev, on an even daf holdout.
+
+BM25 alone, the only configuration recorded so far (the embedder and reranker could not be
+downloaded where this was built):
+
+| Split | Link type | n | Recall@5 | Recall@10 | All gold@10 | MRR@10 |
+|---|---|---:|---:|---:|---:|---:|
+| dev | Ein mishpat (Rambam, Shulchan Arukh) | 276 | 42% | 56% | 41% | 0.29 |
+| dev | Mesorat hashas | 84 | 85% | 95% | 86% | 0.68 |
+| dev | The mishnah it quotes | 29 | 93% | 100% | 100% | 0.81 |
+| holdout | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 46% | 57% | 41% | 0.32 |
+| holdout | Mesorat hashas | 85 | 84% | 87% | 79% | 0.64 |
+| holdout | The mishnah it quotes | 40 | 98% | 100% | 100% | 0.87 |
+
+The weak spot is the one that matters most for practical questions: from the Gemara's Aramaic to
+the Hebrew of the codes, BM25 finds a ruling in the top 10 for little more than half the lines.
+That is what the embedder and reranker are for; `python -m chavruta.eval_links run --split dev`
+with the `ml` extra records them, and the reports
+([dev](../backend/eval/links-dev.md), [holdout](../backend/eval/links-holdout.md)) gain their rows.
+CI re-scores the committed rankings (`eval_links score --check`).
