@@ -94,16 +94,50 @@ request**: model, system prompt, messages and every source sent
 
 If your change does not touch answering, retrieval or the lookup, none of this applies.
 
-## Adding a hand-written anatomy of a sugya
+## A good first contribution: the anatomy of a new amud
 
-1. Add a module for the amud in `frontend/src/anatomy/`, following an existing one such as
-   `bavaBatra6b.ts`, and register it in `index.ts`.
-2. Add the amud to the test fixture, so the test checks every quoted phrase against the text as
-   Sefaria serves it:
+The anatomy of a sugya is the app's map of an amud: the amud in parts, and the give-and-take of its
+central sugya step by step, each step pointing at its exact words in the daf. Three amudim have one
+written by hand (Berakhot 37b, Bava Batra 6a and 6b); every other amud can only get one written by
+the model. A hand-written one for a new amud is the best first contribution: it needs knowledge of
+the sugya more than knowledge of the code, it is one file, and a test tells you whether every quote
+is right. Issues labelled
+[`good first issue`](https://github.com/MoyalShoham/chavruta/labels/good%20first%20issue) suggest
+amudim, but any amud you know well is welcome.
+
+**Start without the machine.** The machine (`figure`) is optional, and the app shows the map and
+the steps without it. Write the steps and parts first; a machine can come in a later pull request.
+
+1. **Get the text the test checks against.** From `backend/`:
    ```bash
-   cd backend && uv run python ../scripts/anatomy-fixture.py "Bava Batra 7a"
+   uv run python ../scripts/anatomy-fixture.py "Shabbat 21b"
    ```
-3. In the pull request, say what sources you followed for the reading.
+   It adds the amud's Hebrew lines, numbered as the app numbers them, and the refs of Rashi and
+   Tosafot on each line to `frontend/src/test/anatomy-daf.json`. It needs to reach Sefaria. If you
+   cannot run it, say so in the pull request and a maintainer will.
+2. **Copy the model.** Use [`frontend/src/anatomy/berakhot37b.ts`](frontend/src/anatomy/berakhot37b.ts)
+   as the model, and [`types.ts`](frontend/src/anatomy/types.ts) for what each field means. Create
+   `frontend/src/anatomy/shabbat21b.ts` exporting an `Anatomy` with:
+   - `ref` exactly as the app names the amud (`"Shabbat 21b"`), a `title` and a `lede` of a line or
+     two in plain Hebrew;
+   - `steps`: one per move of the sugya (a statement, a proof, a challenge, an answer, the
+     conclusion). Each has its `line`, a `lane` (`a` the claim and what defends it, `b` the
+     challenges, `c` the conclusion), and `mark`, **the exact words of that line**, character for
+     character as in the fixture, which the daf highlights. `rashi` and `tosafot` list the
+     commentaries on the step by the end of their refs (`"6:7"` for `Rashi on Shabbat 21b:6:7`);
+   - `parts`: the whole amud, first line to last, in order, and `focus`, the index of the part
+     the steps are in.
+3. **Register it** in [`frontend/src/anatomy/index.ts`](frontend/src/anatomy/index.ts), in `ALL`.
+4. **Run the tests** in `frontend/`: `npm test -- anatomy`. They check every `mark` against its
+   line, every commentary ref, and that the parts cover the amud. Then
+   `npm run lint && npm run typecheck && npm run format:check`.
+5. **Look at it** with `npm run dev` (see [Setting up](#setting-up)), on the amud's page.
+6. **In the pull request,** say what you followed for the reading (Rashi, Tosafot, a shiur, a
+   commentary), and anything you were unsure of. Points you are unsure of can go in `caveats`,
+   which the page shows above the anatomy.
+
+Write the glosses in plain Hebrew, as you would explain the step to a chavruta. Do not copy text
+from a copyrighted translation or commentary.
 
 ## Pull requests
 
