@@ -1,9 +1,33 @@
-import { Cog, Sparkles } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { CircleHelp, Cog, MousePointerClick, Sparkles, X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
 import type { Sugya } from '../types'
+
+/** A flag kept in the browser, for hints a learner has already seen. */
+function remembered(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+function remember(key: string) {
+  try {
+    localStorage.setItem(key, '1')
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 const reducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
@@ -48,10 +72,13 @@ export function Machine({
   figure,
   state,
   onChange,
+  hint,
 }: {
   figure: Figure
   state: FigureState
   onChange: (s: FigureState) => void
+  /** shown over the controls until the learner first uses them */
+  hint?: ReactNode
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const defsRef = useRef<SVGDefsElement>(null)
@@ -245,7 +272,8 @@ export function Machine({
           <p className="an-cite">{r.cite}</p>
         </aside>
       </div>
-      <div className="an-controls">
+      {hint}
+      <div className={hint ? 'an-controls an-controls-new' : 'an-controls'}>
         {figure.controls.map((c) => {
           if (c.kind === 'choice')
             return (
@@ -532,6 +560,19 @@ export function AnatomyPanel({
   const figure = anatomy.figure
   const [figState, setFigState] = useState<FigureState>(figure?.initial ?? {})
   const machineRef = useRef<HTMLElement>(null)
+  const [guide, setGuide] = useState(() => !remembered('chavruta-anatomy-guide'))
+  const [tried, setTried] = useState(() => remembered('chavruta-machine-tried'))
+  const closeGuide = () => {
+    remember('chavruta-anatomy-guide')
+    setGuide(false)
+  }
+  const onMachine = (s: FigureState) => {
+    if (!tried) {
+      remember('chavruta-machine-tried')
+      setTried(true)
+    }
+    setFigState(s)
+  }
   return (
     <section className="an-panel card" dir="rtl" lang="he" aria-label={t('anatomy')}>
       <header className="an-head">
@@ -548,6 +589,46 @@ export function AnatomyPanel({
             ))}
           </ul>
         )}
+        {guide ? (
+          <aside className="an-guide" aria-label={t('guideTitle')}>
+            <div className="an-guide-head">
+              <strong>
+                <CircleHelp size={16} aria-hidden="true" />
+                {t('guideTitle')}
+              </strong>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('guideClose')}
+                title={t('guideClose')}
+                onClick={closeGuide}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <ol>
+              {figure && (
+                <li>
+                  <b>{t('guideMachine')}</b> {t('guideMachineText')}
+                </li>
+              )}
+              <li>
+                <b>{t('theFlow')}</b> {t('guideFlowText')}
+              </li>
+              <li>
+                <b>{t('theAmud')}</b> {t('guideAmudText')}
+              </li>
+            </ol>
+            <button type="button" className="btn soft" onClick={closeGuide}>
+              {t('guideClose')}
+            </button>
+          </aside>
+        ) : (
+          <button type="button" className="ghost an-guide-open" onClick={() => setGuide(true)}>
+            <CircleHelp size={15} aria-hidden="true" />
+            {t('guideTitle')}
+          </button>
+        )}
       </header>
       {figure && (
         <section className="an-fig" ref={machineRef}>
@@ -556,7 +637,19 @@ export function AnatomyPanel({
             <h4>{figure.title}</h4>
             <span className="an-hint">{figure.hint}</span>
           </div>
-          <Machine figure={figure} state={figState} onChange={setFigState} />
+          <Machine
+            figure={figure}
+            state={figState}
+            onChange={onMachine}
+            hint={
+              tried ? undefined : (
+                <p className="an-try" role="note">
+                  <MousePointerClick size={16} aria-hidden="true" />
+                  {t('machineTry')}
+                </p>
+              )
+            }
+          />
         </section>
       )}
       <section className="an-fig">

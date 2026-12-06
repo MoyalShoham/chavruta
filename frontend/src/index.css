@@ -3111,3 +3111,252 @@ tr.disabled {
     transition: none;
   }
 }
+
+/* The three ways in, on the empty Ask screen. */
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s-3);
+}
+.way {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: start;
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  line-height: 1.5;
+  box-shadow: var(--shadow-1);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+.way svg {
+  color: var(--accent-text);
+  margin-block-end: var(--s-1);
+}
+.way strong {
+  font-size: var(--fs-lg);
+}
+.way span {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.way:hover {
+  border-color: var(--gold-line);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-1px);
+}
+.way-machine {
+  border-color: var(--gold-line);
+  background: linear-gradient(160deg, var(--surface), var(--gold-soft));
+}
+.way-machine svg {
+  color: var(--gold);
+}
+
+/* The amudim with a hand-written anatomy. */
+.gallery {
+  display: grid;
+  gap: var(--s-3);
+}
+.gallery-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.gallery-head h3 svg {
+  color: var(--gold);
+}
+.gallery-head p {
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-sm);
+  max-width: 64ch;
+}
+.gallery ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gallery-card {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  width: 100%;
+  height: 100%;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  line-height: 1.4;
+}
+.gallery-card:hover {
+  border-color: var(--gold-line);
+  box-shadow: var(--shadow-2);
+}
+.gallery-card.current {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.gallery-ref {
+  font-size: var(--fs-xs);
+  color: var(--gold);
+  font-weight: 600;
+}
+.gallery-card strong {
+  font-family: var(--text);
+  font-size: var(--fs-lg);
+}
+.gallery-machine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.gallery.compact {
+  margin-block-end: var(--s-4);
+}
+.gallery.compact .gallery-head h3 {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.gallery.compact ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.gallery.compact li {
+  flex: 0 1 auto;
+}
+.gallery.compact .gallery-card {
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  grid-auto-flow: column;
+  align-items: baseline;
+  gap: 8px;
+}
+.gallery.compact .gallery-card strong {
+  font-family: var(--ui);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+/* What the "map this sugya" button does, said out loud. */
+.an-offer {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0 0 var(--s-4);
+  max-width: 80ch;
+}
+.an-offer svg {
+  flex: none;
+  margin-block-start: 3px;
+  color: var(--gold);
+}
+
+/* How to read the anatomy. */
+.an-guide {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  padding: var(--s-4);
+  border: 1px solid var(--accent-soft);
+  border-inline-start: 3px solid var(--accent-text);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  max-width: 760px;
+}
+.an-guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.an-guide-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+}
+.an-guide ol {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding-inline-start: 1.3em;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.an-guide b {
+  color: var(--ink);
+}
+.an-guide-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  font-size: var(--fs-sm);
+  color: var(--accent-text);
+}
+
+/* The machine's first hint, until its controls are used once. */
+.an-try {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.an-try svg {
+  flex: none;
+  color: var(--gold);
+}
+.an-controls-new {
+  border-radius: var(--r-md);
+  outline: 2px dashed var(--gold-line);
+  outline-offset: 8px;
+  animation: an-nudge 2.4s var(--ease) 3;
+}
+@keyframes an-nudge {
+  50% {
+    outline-color: var(--gold);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .an-controls-new {
+    animation: none;
+  }
+}
+
+/* Chavruta mode, before the first message. */
+.chavruta-start {
+  display: grid;
+  gap: var(--s-3);
+}
+.chavruta-start p {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 64ch;
+}
+.starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s-3);
+}

@@ -261,7 +261,7 @@ Windows and MPS works on macOS, or adapt `backend/Dockerfile` to a CUDA base ima
 | `CHAVRUTA_LEARNER_PASSWORD (or _FILE) must be set (10+ characters)` | The password file is missing, empty, too short or a placeholder. Check `./secrets/`. |
 | The API container restarts, or is killed | It is probably out of memory. It needs about 4 GB. |
 | The sample questions answer, but your own questions do not | You are in `replay` mode, which answers only recorded questions. Add `ANTHROPIC_API_KEY` and set `CHAVRUTA_LLM_MODE=live`. |
-| "Make an anatomy" says it is unavailable | It needs the API key and `CHAVRUTA_LLM_MODE=live`. |
+| "Map this sugya" says it is unavailable | It needs the API key and `CHAVRUTA_LLM_MODE=live`. |
 | The app is closed when it should not be | Check `CHAVRUTA_GEONAMEID`, `CHAVRUTA_ISRAEL` and `CHAVRUTA_TIMEZONE`, and that `CHAVRUTA_CLOSING` is `auto`. |
 | A blank response, or the connection closes, from a domain name | nginx drops host names it does not know. See [Serving it beyond your own machine](#serving-it-beyond-your-own-machine). |
 | `outbound request to ... is not allowed` in the logs | The network allowlist refused a host. That is by design; see [decisions §11](decisions.md). |

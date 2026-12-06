@@ -16,7 +16,7 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
   them, in openly licensed versions, and marked as such;
 - see the anatomy of a sugya: a machine that runs its opinions on a case you set up, the
   give-and-take step by step with each step's words marked in the daf, and the whole amud in parts.
-  Three amudim are drawn by hand; for any other, Claude writes one on request, code checks it
+  Four amudim are drawn by hand; for any other, Claude writes one on request, code checks it
   against the text before it is shown, and it is marked as not a source;
 - study in chavruta mode, where the partner asks you questions about a passage;
 - follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards and
@@ -77,8 +77,8 @@ Configuration (see `.env.example`):
 - **Library size:** `CHAVRUTA_CORPUS=demo` loads a smaller library.
 - **Sefaria lookup:** on by default, and needs the API key (the planner is a model call).
   `CHAVRUTA_SEFARIA_LOOKUP=false` answers from the library only.
-- **Anatomy of a sugya:** Berakhot 37b and Bava Batra 6a and 6b open with theirs, with no key.
-  "Make an anatomy" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
+- **Anatomy of a sugya:** Berakhot 37b, Bava Batra 6a and 6b and Bava Metzia 94a open with theirs,
+  with no key. "Map this sugya" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
   it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
 
 Development (see [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute):
@@ -226,7 +226,7 @@ flowchart LR
     give-and-take in two lanes, where each step marks its exact words in the daf, shows the Rashi
     and Tosafot on it, and, when it is about a case, runs that case in the machine; and the amud in
     parts, each as wide as its share of the text;
-  - drawn by hand for Berakhot 37b and Bava Batra 6a and 6b, each machine built for its sugya (a
+  - drawn by hand for Berakhot 37b, Bava Batra 6a and 6b and Bava Metzia 94a, each machine built for its sugya (a
     sieve with an olive-sized hole, a wall with the neighbour's lean-to, a roof wall tested by a
     line of sight, a thief and a kid). A test checks each against the amud as Sefaria serves it;
   - for any other amud of the Bavli, Claude Opus writes one on request from the numbered lines,
@@ -254,8 +254,8 @@ Design choices and what was rejected: [docs/decisions.md](docs/decisions.md).
 
 ## Limitations and next steps
 
-- **The anatomy of a sugya is hand-written for three amudim, and written by the model for the
-  rest on request.** Berakhot 37b and Bava Batra 6a and 6b have a hand-written map and a machine
+- **The anatomy of a sugya is hand-written for four amudim, and written by the model for the
+  rest on request.** Berakhot 37b, Bava Batra 6a and 6b and Bava Metzia 94a have a hand-written map and a machine
   that runs the opinions. Any other amud can get a map and a machine specified by Claude and
   checked by code: every quoted phrase and commentary id must exist, and every rule and state of
   the machine must hold together (decisions §19). Neither is

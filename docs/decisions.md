@@ -653,3 +653,25 @@ and drawn in development sessions, with no API call from the app.
 
 **Not measured yet:** the checks prove that every step points at real words, not that the reading
 is right. A review of generated anatomies against hand-written ones is the next step.
+
+## 20. A first visit: the way in to the anatomy, and an address for every screen
+
+**Decision:** the app explains itself on the screens a first-time learner sees, and every daf has
+an address that can be sent to a friend.
+
+- **Why:** a learner shown the app did not find the anatomy. It sat behind the Text tab, on four
+  amudim that nothing named, and its words ("anatomy", "machine", "FIG. 1") were not explained.
+- **The empty Ask screen** names the three ways to learn (ask, learn a daf, see a sugya as a
+  machine) and lists the amudim with a hand-written anatomy; the Text tab lists them above the
+  daf and opens on Berakhot 37b. An amud with none says what "Map this sugya" does and what it
+  costs in time, in a line rather than a tooltip.
+- **The anatomy explains itself** once: a "how to read this" box over the panel, and a hint over
+  the machine's controls until they are first used. Both are remembered in the browser
+  (localStorage), so they do not return on every visit; the box can be opened again.
+- **Chavruta mode** says what it does (the partner asks, the learner answers) and offers three
+  ways to begin, so it never opens as an empty box. It sends nothing until the learner picks one,
+  so it costs no model call by itself.
+- **Addresses, without a router library:** `/` (Ask), `/daf/Berakhot_37b?step=3`, `/study`,
+  `/notes`, `/library`, kept with `history.pushState` (a new screen or daf is a new entry, a step
+  is a replacement, so Back does not walk through every step) and read back on `popstate`. nginx
+  already serves `index.html` for any path. A conversation has no address yet.

@@ -11,7 +11,7 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
@@ -21,10 +21,16 @@ import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
 import { AnatomyPanel, Marked } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
+import { AnatomyGallery } from './Gallery'
 
 interface Props {
   initialRef: string
-  onChavruta: (ref: string) => void
+  /** the step of the anatomy to open on, from the address */
+  initialStep?: number
+  /** the daf and step on the page changed: the address follows */
+  onNavigate?: (ref: string, step: number) => void
+  /** learn a passage in chavruta: its ref, and its name as the learner reads it */
+  onChavruta: (ref: string, label: string) => void
 }
 
 /** The section a segment ref belongs to: "Berakhot 2a:3" -> "Berakhot 2a". */
@@ -142,18 +148,27 @@ function CardMaker({ refName }: { refName: string }) {
   )
 }
 
-export function SugyaView({ initialRef, onChavruta }: Props) {
+export function SugyaView({ initialRef, initialStep = 0, onNavigate, onChavruta }: Props) {
   const { t, lang } = useI18n()
   const [works, setWorks] = useState<WorkInfo[]>([])
   const [shas, setShas] = useState<Shas | null>(null)
-  const [ref, setRef] = useState(sectionOf(initialRef))
+  const [ref, setRefState] = useState(sectionOf(initialRef))
+  // the step to open on once the daf is read: from the address, else the first
+  const pendingStep = useRef<number | null>(initialStep)
+  // what the address was last told, to tell Back and Forward apart from this page's own changes
+  const reported = useRef({ ref: sectionOf(initialRef), step: initialStep })
+  const setRef = (r: string) => {
+    pendingStep.current = 0
+    setStep(0)
+    setRefState(r)
+  }
   const [sugya, setSugya] = useState<Sugya | null>(null)
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(initialStep)
   const [written, setWritten] = useState<Anatomy | null>(null)
   const [writing, setWriting] = useState(false)
   const [anatomyError, setAnatomyError] = useState<string | null>(null)
@@ -197,13 +212,45 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
   const english = sugya?.segments.some((s) => s.texts.some((x) => x.language === 'en')) ?? false
   const handMade = anatomyOf(sugya?.ref)
   const anatomy = handMade ?? (written?.ref === sugya?.ref ? written : null) ?? undefined
-  const marked = anatomy && anatomyOn ? anatomy.steps[step] : undefined
+  // a step from the address may be past the end of the anatomy
+  const at = anatomy ? Math.max(0, Math.min(step, anatomy.steps.length - 1)) : 0
+  const marked = anatomy && anatomyOn ? anatomy.steps[at] : undefined
+  const tractateHe =
+    shown && sugya
+      ? `${shown.he_title} ${amudLabel(sugya.ref.slice(shown.title.length + 1), 'he')}`
+      : null
+  /** a segment as a learner names it: "ברכות ל״ז ע״ב, שורה 5" */
+  const segLabel = (segRef: string) => {
+    const line = segRef.split(':').slice(-1)[0]
+    return lang === 'he' && tractateHe ? `${tractateHe}, ${t('line')} ${line}` : segRef
+  }
+
+  // Back or Forward (or a link) changed the address: follow it.
+  useEffect(() => {
+    const r = sectionOf(initialRef)
+    if (r === reported.current.ref && initialStep === reported.current.step) return
+    reported.current = { ref: r, step: initialStep }
+    pendingStep.current = initialStep
+    setStep(initialStep)
+    if (r !== ref) setRefState(r)
+  }, [initialRef, initialStep])
+
+  // The address follows the daf and the step on the page, once the daf is read.
+  useEffect(() => {
+    if (!sugya || sugya.ref !== ref) return
+    const now = { ref: sugya.ref, step: anatomy ? at : 0 }
+    if (now.ref === reported.current.ref && now.step === reported.current.step) return
+    reported.current = now
+    onNavigate?.(now.ref, now.step)
+  }, [sugya?.ref, ref, at, !!anatomy])
   const canWrite = !!sugya && !handMade && !!shas && !!tractate && sugya.ref === ref
 
   useEffect(() => {
-    setStep(0)
+    if (!sugya) return
+    setStep(pendingStep.current ?? 0)
+    pendingStep.current = null
     setAnatomyError(null)
-    if (!sugya || anatomyOf(sugya.ref)) return
+    if (anatomyOf(sugya.ref)) return
     // an anatomy written earlier for this amud, by anyone
     void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
       .then((r) => setWritten(fromApi(r)))
@@ -349,6 +396,13 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
           )}
         </span>
       </div>
+      <AnatomyGallery compact current={sugya?.ref} onOpen={setRef} />
+      {canWrite && !anatomy && !writing && (
+        <p className="muted small an-offer">
+          <Sparkles size={14} aria-hidden="true" />
+          {t('makeAnatomyExplain')}
+        </p>
+      )}
       {error && <div className="notice notice-error">{error}</div>}
       {writing && (
         <p className="muted small an-writing" role="status">
@@ -367,7 +421,7 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
           key={anatomy.ref}
           anatomy={anatomy}
           sugya={sugya}
-          step={step}
+          step={at}
           onStep={setStep}
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
@@ -379,13 +433,11 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
           <div className="segments">
             <div className="sugya-title">
               <h2>
-                <bdi>{sugya.ref}</bdi>
+                <bdi>{lang === 'he' && tractateHe ? tractateHe : sugya.ref}</bdi>
               </h2>
               {shown ? (
                 <span className="eyebrow">
-                  {lang === 'he'
-                    ? `${shown.he_title} ${amudLabel(sugya.ref.slice(shown.title.length + 1), lang)}`
-                    : shown.title}
+                  <bdi>{lang === 'he' ? sugya.ref : shown.title}</bdi>
                 </span>
               ) : (
                 work && (
@@ -476,7 +528,11 @@ export function SugyaView({ initialRef, onChavruta }: Props) {
                     <div className="segment-actions">
                       <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
                       <CardMaker refName={seg.ref} />
-                      <button type="button" className="ghost" onClick={() => onChavruta(seg.ref)}>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => onChavruta(seg.ref, segLabel(seg.ref))}
+                      >
                         <MessagesSquare size={15} aria-hidden="true" />
                         {t('learnThis')}
                       </button>

@@ -19,10 +19,12 @@ import { Closed, Login, Notes, Starting } from './components/Simple'
 import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
 import { useI18n } from './i18n'
+import { currentRoute, goTo, type Tab } from './route'
 import type { ClosedStatus, User } from './types'
 import { BrandMark, useTheme } from './ui'
 
-type Tab = 'ask' | 'learn' | 'study' | 'notes' | 'corpus'
+/** The amud the Text screen opens on: one with a hand-written anatomy, the app's clearest feature. */
+export const FIRST_DAF = 'Berakhot 37b'
 
 const ICONS: Record<Tab, LucideIcon> = {
   ask: MessageCircleQuestionMark,
@@ -37,9 +39,28 @@ export function App() {
   const [theme, toggleTheme] = useTheme()
   const [status, setStatus] = useState<ClosedStatus | null>(null)
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  const [tab, setTab] = useState<Tab>('ask')
-  const [sugyaRef, setSugyaRef] = useState('Berakhot 2a')
-  const [anchor, setAnchor] = useState<string | null>(null)
+  const [initial] = useState(currentRoute)
+  const [tab, setTabState] = useState<Tab>(initial.tab)
+  const [sugyaRef, setSugyaRef] = useState(initial.ref ?? FIRST_DAF)
+  const [step, setStep] = useState(initial.step ?? 0)
+  const [anchor, setAnchor] = useState<{ ref: string; label: string } | null>(null)
+
+  // Back and Forward move between the screens and dafs the address bar has seen.
+  useEffect(() => {
+    const onPop = () => {
+      const r = currentRoute()
+      setTabState(r.tab)
+      if (r.ref) setSugyaRef(r.ref)
+      setStep(r.step ?? 0)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const setTab = (k: Tab) => {
+    setTabState(k)
+    goTo(k === 'learn' ? { tab: k, ref: sugyaRef, step } : { tab: k })
+  }
 
   const [starting, setStarting] = useState(false)
 
@@ -75,9 +96,11 @@ export function App() {
   if (status?.closed) return <Closed status={status} />
   if (starting && status === null) return <Starting />
 
-  const open = (ref: string) => {
+  const open = (ref: string, at = 0) => {
     setSugyaRef(ref)
-    setTab('learn')
+    setStep(at)
+    setTabState('learn')
+    goTo({ tab: 'learn', ref, step: at })
   }
   const tabs: Tab[] =
     user?.role === 'ADMIN'
@@ -157,13 +180,26 @@ export function App() {
           </div>
         )}
         {user && tab === 'ask' && (
-          <Ask anchorRef={anchor} onLeaveChavruta={() => setAnchor(null)} />
+          <Ask
+            anchorRef={anchor?.ref ?? null}
+            anchorLabel={anchor?.label ?? null}
+            onLeaveChavruta={() => setAnchor(null)}
+            onOpen={open}
+          />
         )}
         {user && tab === 'learn' && (
           <SugyaView
             initialRef={sugyaRef}
-            onChavruta={(ref) => {
-              setAnchor(ref)
+            initialStep={step}
+            onNavigate={(ref, at) => {
+              // a new daf is a new entry in the history; a step within it replaces the entry
+              const how = ref === sugyaRef ? 'replace' : 'push'
+              setSugyaRef(ref)
+              setStep(at)
+              goTo({ tab: 'learn', ref, step: at }, how)
+            }}
+            onChavruta={(ref, label) => {
+              setAnchor({ ref, label })
               setTab('ask')
             }}
           />
