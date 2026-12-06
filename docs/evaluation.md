@@ -225,21 +225,27 @@ the gold is [`eval/links-gold.jsonl`](../backend/eval/links-gold.jsonl). The ide
 [BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta), which benchmarks embeddings the
 same way. A line on an odd daf is dev, on an even daf holdout.
 
-BM25 alone, the only configuration recorded so far (the embedder and reranker could not be
-downloaded where this was built):
+Recall@10 for each configuration recorded so far (the reranker was not run: on 4 CPU cores it had
+not finished the dev split after 30 minutes):
 
-| Split | Link type | n | Recall@5 | Recall@10 | All gold@10 | MRR@10 |
-|---|---|---:|---:|---:|---:|---:|
-| dev | Ein mishpat (Rambam, Shulchan Arukh) | 276 | 42% | 56% | 41% | 0.29 |
-| dev | Mesorat hashas | 84 | 85% | 95% | 86% | 0.68 |
-| dev | The mishnah it quotes | 29 | 93% | 100% | 100% | 0.81 |
-| holdout | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 46% | 57% | 41% | 0.32 |
-| holdout | Mesorat hashas | 85 | 84% | 87% | 79% | 0.64 |
-| holdout | The mishnah it quotes | 40 | 98% | 100% | 100% | 0.87 |
+| Split | Link type | n | BM25 | e5-small | Hybrid (BM25 + e5-small) |
+|---|---|---:|---:|---:|---:|
+| dev | Ein mishpat (Rambam, Shulchan Arukh) | 276 | 56% | 18% | 44% |
+| dev | Mesorat hashas | 84 | 95% | 69% | 86% |
+| dev | The mishnah it quotes | 29 | 100% | 10% | 59% |
+| holdout | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 57% | 22% | 49% |
+| holdout | All link types | 433 | 67% | 28% | 59% |
 
-The weak spot is the one that matters most for practical questions: from the Gemara's Aramaic to
-the Hebrew of the codes, BM25 finds a ruling in the top 10 for little more than half the lines.
-That is what the embedder and reranker are for; `python -m chavruta.eval_links run --split dev`
-with the `ml` extra records them, and the reports
-([dev](../backend/eval/links-dev.md), [holdout](../backend/eval/links-holdout.md)) gain their rows.
+The full tables, with Recall@5, All gold@10 and MRR, are in the reports
+([dev](../backend/eval/links-dev.md), [holdout](../backend/eval/links-holdout.md)).
+
+Two things stand out. First, the weak spot is the one that matters most for practical questions:
+from the Gemara's Aramaic to the Hebrew of the codes, BM25 finds a ruling in the top 10 for little
+more than half the lines. Second, the embedder does not help here: e5-small alone is far below
+BM25, and mixing it in pulls the hybrid below BM25 on every link type, on both splits. These
+questions are whole Gemara lines, which share many exact words with their parallels and with the
+mishnah they quote, so exact-word matching wins; a sentence embedder built for short questions
+does not carry that over. Whether the reranker recovers it is still open:
+`python -m chavruta.eval_links run --split dev --only hybrid:e5-small+rerank20` (with the `ml` extra)
+records it.
 CI re-scores the committed rankings (`eval_links score --check`).

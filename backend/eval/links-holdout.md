@@ -12,7 +12,11 @@ Questions: Ein mishpat (Rambam, Shulchan Arukh) 308, Mesorat hashas (parallels) 
 | bm25 | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 46% | 57% | 41% | 0.32 |
 | bm25 | Mesorat hashas (parallels) | 85 | 84% | 87% | 79% | 0.64 |
 | bm25 | The mishnah it quotes | 40 | 98% | 100% | 100% | 0.87 |
-
-Only BM25 is recorded so far: the embedder and the reranker need the `ml` extra and their
-weights. Run `python -m chavruta.eval_links run --split holdout` where they are installed,
-then `score` again.
+| e5-small | all | 433 | 24% | 28% | 18% | 0.20 |
+| e5-small | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 17% | 22% | 11% | 0.14 |
+| e5-small | Mesorat hashas (parallels) | 85 | 54% | 55% | 46% | 0.50 |
+| e5-small | The mishnah it quotes | 40 | 10% | 12% | 12% | 0.03 |
+| hybrid:e5-small | all | 433 | 44% | 59% | 46% | 0.32 |
+| hybrid:e5-small | Ein mishpat (Rambam, Shulchan Arukh) | 308 | 35% | 49% | 33% | 0.26 |
+| hybrid:e5-small | Mesorat hashas (parallels) | 85 | 71% | 82% | 72% | 0.58 |
+| hybrid:e5-small | The mishnah it quotes | 40 | 55% | 82% | 82% | 0.30 |

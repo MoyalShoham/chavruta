@@ -787,5 +787,8 @@ Arukh), mesorat hashas (parallels) and the mishnah quoted. See `docs/evaluation.
   fetches them.
 - **The query is the line, so the line is not counted:** a line finds itself and its Rashi and
   Tosafot by its own words. Rankings skip them before the top 10.
-- **Only BM25 is recorded yet:** the container that built this could not download the embedder and
-  the reranker. The command that records them is the same, with the `ml` extra.
+- **The embedder loses to BM25 on this benchmark:** e5-small alone finds a ruling in the top 10
+  for 18–22% of lines (BM25: 56–57%), and the hybrid lands between them (44–49%). It does not
+  change the choice in decision 7, which was made on written questions, but it is the first
+  outside evidence against it for whole-line queries. The reranker is not recorded yet: on CPU it
+  is too slow for 800 questions in one sitting.
