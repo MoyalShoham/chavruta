@@ -95,9 +95,11 @@ What this does and does not show:
 
 - **Faithfulness is judged by a model.** The judge is a different model from the answerer and sees
   only the sources sent. It is still a model, so
-  [a 30-segment manual review sheet](../backend/eval/manual-review-holdout.md) is its check. Claude
-  has pre-read it (a note under each segment), but the verdicts are a person's to give and are not
-  in yet; until they are, the 89% is the judge's number alone.
+  [a 30-segment manual review sheet](../backend/eval/manual-review-holdout.md) is its check. All 30
+  segments, drawn at random from 634, were judged supported. Claude read each first and proposed a
+  verdict, checking the quote against the source and its context in the answer; the maintainer
+  reviewed and approved them. It is one reviewer and a small sample: it checks that cited segments
+  say what their source says, not the 89% itself.
 - **About half of the answer text is outside cited segments (48% is cited).** That part is mostly
   questions back to the learner, transitions and the disclaimer: the judge labels 27% of segments
   "no claim". The integrity check covers only what is cited.

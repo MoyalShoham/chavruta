@@ -116,8 +116,8 @@ every choice was made) and **holdout** (run once, afterwards). The numbers below
 | Sefaria lookup: gold passage sent, named places and topics (19) | 19 of 19 |
 | Sefaria lookup: gold passage sent, how the Sages read a Torah story (20) | 13 of 20 |
 
-The judge is a model; a [30-segment manual review](backend/eval/manual-review-holdout.md) is its
-check, and is not finished yet. Methods, every table, what each number does and does not show, and
+The judge is a model; a [manual review of 30 cited segments](backend/eval/manual-review-holdout.md),
+drawn at random, is its check: all 30 supported. Methods, every table, what each number does and does not show, and
 the latency on CPU and GPU: [docs/evaluation.md](docs/evaluation.md).
 
 ## Why it is hard
