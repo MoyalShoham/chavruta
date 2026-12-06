@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { berakhot37b } from '../anatomy/berakhot37b'
 import { App } from '../App'
 import { Ask } from '../components/Ask'
-import { refLabel } from '../components/Gallery'
 import { SugyaView } from '../components/SugyaView'
 import { I18nProvider } from '../i18n'
 import { formatRoute, parseRoute } from '../route'
@@ -71,15 +70,10 @@ describe('the address of a screen', () => {
     expect(parseRoute('/daf/Berakhot_2a', '?step=x')).toEqual({ tab: 'learn', ref: 'Berakhot 2a' })
     expect(parseRoute('/daf/%E0%A4%A')).toEqual({ tab: 'learn' })
   })
-
-  it('names an amud in Hebrew for the learner', () => {
-    expect(refLabel('Berakhot 37b', 'he')).toBe('ברכות ל״ז ע״ב')
-    expect(refLabel('Berakhot 37b', 'en')).toBe('Berakhot 37b')
-  })
 })
 
 describe('a first visit', () => {
-  it('shows the three ways in and the amudim that have a machine', async () => {
+  it('shows the three ways in', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => json([])),
@@ -93,9 +87,7 @@ describe('a first visit', () => {
     expect(screen.getByText('לראות סוגיה כמכונה')).toBeInTheDocument()
     await userEvent.click(screen.getByText('לראות סוגיה כמכונה'))
     expect(onOpen).toHaveBeenLastCalledWith('Berakhot 37b')
-    expect(screen.getByRole('heading', { name: 'סוגיות עם מכונה' })).toBeInTheDocument()
-    await userEvent.click(screen.getByText('כמה גבוה המעקה, ובשביל מה'))
-    expect(onOpen).toHaveBeenLastCalledWith('Bava Batra 6b')
+    expect(screen.queryByText('סוגיות עם מכונה')).not.toBeInTheDocument()
   })
 
   it('opens chavruta mode with ways to begin, and names the passage in Hebrew', async () => {

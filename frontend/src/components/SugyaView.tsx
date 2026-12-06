@@ -21,7 +21,6 @@ import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
 import { AnatomyPanel, Marked } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
-import { AnatomyGallery } from './Gallery'
 
 interface Props {
   initialRef: string
@@ -396,7 +395,6 @@ export function SugyaView({ initialRef, initialStep = 0, onNavigate, onChavruta 
           )}
         </span>
       </div>
-      <AnatomyGallery compact current={sugya?.ref} onOpen={setRef} />
       {canWrite && !anatomy && !writing && (
         <p className="muted small an-offer">
           <Sparkles size={14} aria-hidden="true" />

@@ -662,8 +662,8 @@ an address that can be sent to a friend.
 - **Why:** a learner shown the app did not find the anatomy. It sat behind the Text tab, on four
   amudim that nothing named, and its words ("anatomy", "machine", "FIG. 1") were not explained.
 - **The empty Ask screen** names the three ways to learn (ask, learn a daf, see a sugya as a
-  machine) and lists the amudim with a hand-written anatomy; the Text tab lists them above the
-  daf and opens on Berakhot 37b. An amud with none says what "Map this sugya" does and what it
+  machine), and the Text tab opens on Berakhot 37b. A list of the amudim with a hand-written
+  anatomy was tried and dropped: it added a list where the learner needed a picture. An amud with none says what "Map this sugya" does and what it
   costs in time, in a line rather than a tooltip.
 - **The anatomy explains itself** once: a "how to read this" box over the panel, and a hint over
   the machine's controls until they are first used. Both are remembered in the browser

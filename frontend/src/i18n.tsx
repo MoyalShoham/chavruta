@@ -99,11 +99,6 @@ const strings = {
     he: 'לעמוד הזה עוד אין אנטומיה. "פרקו לי את הסוגיה" מבקש מ-Claude לחלק אותו לשלבים (מימרא, קושיא, תירוץ) ולסמן כל שלב בדף. זה לוקח עד דקה, והתוצאה נשמרת לכולם.',
     en: 'This amud has no anatomy yet. "Map this sugya" asks Claude to break it into steps (statement, challenge, answer) and mark each one in the daf. It takes up to a minute, and is kept for everyone.',
   },
-  galleryTitle: { he: 'סוגיות עם מכונה', en: 'Sugyot with a machine' },
-  galleryLead: {
-    he: 'בעמודים האלה הסוגיה פורקה ביד: מכונה שמריצה את שיטות האמוראים על מקרה שאתם בוחרים, והמהלך צעד אחר צעד בתוך הדף.',
-    en: 'On these amudim the sugya was mapped by hand: a machine that runs the Amoraim’s opinions on a case you choose, and the give-and-take step by step in the daf.',
-  },
   guideTitle: { he: 'איך קוראים את זה?', en: 'How to read this' },
   guideClose: { he: 'הבנתי', en: 'Got it' },
   guideMachine: { he: 'המכונה:', en: 'The machine:' },

@@ -18,7 +18,6 @@ import { useI18n } from '../i18n'
 import type { Answer, Conversation, ConversationMessage, ConversationSummary } from '../types'
 import { BrandMark } from '../ui'
 import { AnswerView } from './AnswerView'
-import { AnatomyGallery } from './Gallery'
 
 /** The daf the "see a sugya as a machine" card opens: the first hand-written anatomy. */
 const MACHINE_DAF = 'Berakhot 37b'
@@ -347,7 +346,6 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
                 {t('trustNotPosek')}
               </span>
             </div>
-            {onOpen && <AnatomyGallery onOpen={onOpen} />}
           </>
         )}
       </section>
