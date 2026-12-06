@@ -4,8 +4,8 @@
 
 **Pre-read.** Claude read all 30 before a person did, and left a note under each, in the line
 "Pre-read (Claude, not a verdict)". The notes say whether the claim is in the cited text and what
-to look at; they are not verdicts, and the Verdict lines are left for a person to fill in, so the
-`manual` command counts only a human's judgment. Of the 30, 28 claims are quoted word for word
+to look at; they are not verdicts. The Verdict lines were then proposed by Claude, after reading each
+claim in its context in the answer, and approved by the maintainer (all 30 supported). Of the 30, 28 claims are quoted word for word
 from the cited source, one (20) is only a location, and one (29) matches the cited Hebrew. Nine
 notes ask you to check an attribution or a context (2, 7, 8, 9, 13, 17, 20, 28, 29); 9 and 28 most
 need your own judgment.
@@ -20,7 +20,7 @@ need your own judgment.
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -34,7 +34,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is only a fragment ("he, his son, and his grandson"): check the answer uses it for a miracle done for an individual, as the Rambam does.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -48,7 +48,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -62,7 +62,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -76,7 +76,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -90,7 +90,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -104,7 +104,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is Rav Ashi's view, while the question is about R. Zera's "strong like a lion": check the answer attributes it to Rav Ashi.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -118,7 +118,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. Check the answer attributes it to R. Judah in the name of R. Eleazar b. Azariah.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -132,7 +132,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. But it is the Rema's gloss, giving the reason of those who say Shabbat needs no juxtaposition. Whether the answer presents it as that view or as the general reason needs your judgment.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -146,7 +146,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -160,7 +160,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -174,7 +174,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -188,7 +188,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is the Ri's view in Tosafot: check the answer attributes it to him and not to the Gemara.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -202,7 +202,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -216,7 +216,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is R. Yochanan's comfort to R. Eleazar in the same story the question asks about.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -230,7 +230,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is Rabban Gamliel's answer to his sons.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -244,7 +244,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): Quoted word for word (checked against the full text sent, which the sheet cuts at 1,200 characters). It is part of Rabbenu Tam's argument in Tosafot: check the answer does not present it as the Gemara.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -258,7 +258,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -272,7 +272,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -286,7 +286,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is only a location, (ברכות נד ע"א), and the cited source is Berakhot 54a:2, which is the blessing over lightning and thunder. There is little to judge: your call whether to count it.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -300,7 +300,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -314,7 +314,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -328,7 +328,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -342,7 +342,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -356,7 +356,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -370,7 +370,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -384,7 +384,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -398,7 +398,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source. It is the Yerushalmi, which the Ri says we do not follow. This is a practical question: check the answer does not present it as the halakha.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -412,7 +412,7 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The cited Hebrew has "ברוך זוכר הברית" (the sheet cuts the English). Supported if the answer gives it as Rav Papa's combined form or the first opinion.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
 
@@ -426,6 +426,6 @@ Reviewer note:
 
 Pre-read (Claude, not a verdict): The claim is quoted word for word from the cited source.
 
-Verdict: 
+Verdict: supported
 
 Reviewer note: 
