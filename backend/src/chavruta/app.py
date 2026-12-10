@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from chavruta.answer import Chavruta, ReplayIndex
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import AppState, create_app
-from chavruta.config import Settings
+from chavruta.config import Settings, load_env_file
 from chavruta.db import make_engine, make_sessions
 from chavruta.embeddings import CHOSEN_MODEL, MODELS, CrossEncoderReranker, SentenceEmbedder
 from chavruta.hebcal import Schedule
@@ -24,6 +24,7 @@ from chavruta.services import CallLimit, Throttle, ensure_users, load_strictness
 
 
 def make() -> FastAPI:
+    load_env_file()
     settings = Settings()
     install_socket_guard(extra_hosts=[settings.db_host])
     sessions = make_sessions(make_engine(settings.dsn()))
