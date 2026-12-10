@@ -59,6 +59,29 @@ docker compose up --build
 3. בלי מפתח API של Anthropic, התשובות לשאלות הדוגמה מוצגות מהקלטות. לתשובות חיות לכל שאלה צריך
    מפתח: ראו [מדריך האירוח](docs/self-hosting.md) (באנגלית).
 
+### על מק
+
+**הדרך הקלה, עם Docker.** מתקינים את [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+ונותנים לו לפחות 6 GB זיכרון (Settings ← Resources). ואז:
+
+```bash
+git clone https://github.com/MoyalShoham/chavruta.git
+cd chavruta
+cp .env.example .env
+open -e .env          # שמים את המפתח ב-ANTHROPIC_API_KEY, וקובעים CHAVRUTA_LLM_MODE=live
+docker compose up --build
+```
+
+פותחים את http://localhost:3200 ונכנסים בשם `learner` עם הסיסמה שבקובץ `secrets/learner_password`.
+
+**בלי Docker, על כרטיס המסך של המק.** במעבדי Apple (M1 ואילך) המודלים רצים על ה-GPU, וזה מהיר
+בהרבה. השלבים המלאים, עם [Homebrew](https://brew.sh), נמצאים ב-[README באנגלית](README.md#on-a-mac).
+בקצרה: מתקינים `uv node@22 postgresql@17 pgvector`, יוצרים מסד נתונים, ממלאים ב-`.env` את המפתח,
+את `CHAVRUTA_DATABASE_URL` ואת שתי הסיסמאות, ומריצים את ה-backend ב-`uv run uvicorn` ואת ה-frontend
+ב-`npm run dev`. ה-backend קורא את `.env` בעצמו.
+
+הקובץ `.env` נמצא ב-`.gitignore`, כך שהמפתח שלכם לעולם לא נכנס ל-git.
+
 ## רוצים לעזור?
 
 הדרך הכי טובה להתחיל היא **לכתוב אנטומיה ביד לעמוד שאתם מכירים טוב**: לחלק את הסוגיה לצעדים

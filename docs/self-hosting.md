@@ -217,6 +217,7 @@ export CHAVRUTA_DATABASE_URL='postgresql+psycopg://chavruta:YOUR_DB_PASSWORD@loc
 export CHAVRUTA_LEARNER_PASSWORD='at-least-10-characters'
 export CHAVRUTA_ADMIN_PASSWORD='another-10-characters'
 # optional: export ANTHROPIC_API_KEY=... CHAVRUTA_LLM_MODE=live
+# (or put all of these in the repository's .env, which the backend reads)
 
 uv run python -m chavruta.fetch_models --chosen --reranker   # once: the model weights
 uv run alembic upgrade head
@@ -231,7 +232,8 @@ Notes:
 - Outside Docker, `ingest` defaults to the `demo` library. Use `--preset full` for the whole one.
 - Instead of `..._PASSWORD`, you can point `CHAVRUTA_LEARNER_PASSWORD_FILE`,
   `CHAVRUTA_ADMIN_PASSWORD_FILE` and `CHAVRUTA_DB_PASSWORD_FILE` at files.
-- The `.env` file is read by Docker Compose only; outside it, export the variables in your shell.
+- The backend reads the `.env` at the root of the repository by itself, so the variables above can
+  go there instead of being exported. A variable already set in the shell wins over `.env`.
 
 ### 3. The frontend
 

@@ -81,7 +81,69 @@ Configuration (see `.env.example`):
   with no key. "Map this sugya" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
   it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
 
-Development (see [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute):
+### On a Mac
+
+**The easy way, with Docker.** Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+and give it at least 6 GB of memory (Settings → Resources). Then:
+
+```bash
+git clone https://github.com/MoyalShoham/chavruta.git
+cd chavruta
+cp .env.example .env
+open -e .env          # put your key in ANTHROPIC_API_KEY, and set CHAVRUTA_LLM_MODE=live
+docker compose up --build
+```
+
+Open http://localhost:3200 and sign in as `learner` with the password in
+`secrets/learner_password`. Docker runs PyTorch on the CPU, so a question waits a few seconds for
+its sources.
+
+**Without Docker, on the Mac's own GPU.** On Apple silicon the reranker runs on the GPU (MPS),
+which is much faster. With [Homebrew](https://brew.sh):
+
+```bash
+brew install uv node@22 postgresql@17 pgvector
+brew services start postgresql@17
+export PATH="$(brew --prefix postgresql@17)/bin:$(brew --prefix node@22)/bin:$PATH"
+
+createuser chavruta --pwprompt          # choose a database password
+createdb chavruta --owner chavruta
+psql -d chavruta -c 'CREATE EXTENSION IF NOT EXISTS vector'
+
+git clone https://github.com/MoyalShoham/chavruta.git
+cd chavruta
+cp .env.example .env
+open -e .env
+```
+
+In `.env`, set your key and `CHAVRUTA_LLM_MODE=live`, and uncomment the "Without Docker" lines:
+`CHAVRUTA_DATABASE_URL` with the database password you chose, and the two sign-in passwords.
+The backend reads `.env` itself, so nothing has to be exported. Then, in one terminal:
+
+```bash
+cd backend
+uv sync --extra ml
+uv run python -m chavruta.fetch_models --chosen --reranker   # once: about 3 GB of weights
+uv run alembic upgrade head
+uv run python -m chavruta.ingest --preset demo --from-file corpus/chunks.jsonl.gz
+uv run uvicorn --factory chavruta.app:make --port 8000
+```
+
+and in another:
+
+```bash
+cd frontend
+npm ci
+npm run dev           # http://localhost:5173
+```
+
+Sign in as `learner` with the `CHAVRUTA_LEARNER_PASSWORD` from `.env`. Use `--preset full` in the
+ingest step for the whole library. After the first time, only the two last commands are needed
+(`uv run uvicorn ...` and `npm run dev`). `.env` is in `.gitignore`: your key never goes into git.
+
+### Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute.
 
 ```bash
 cd backend

@@ -198,9 +198,10 @@ def load_file(path: Path) -> dict[str, list[Chunk]]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    from chavruta.config import Settings
+    from chavruta.config import Settings, load_env_file
     from chavruta.net import install_socket_guard
 
+    load_env_file()
     parser = argparse.ArgumentParser(prog="python -m chavruta.ingest")
     parser.add_argument(
         "--preset", choices=("demo", "full"), default=os.environ.get("CHAVRUTA_CORPUS", "demo")

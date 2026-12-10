@@ -14,6 +14,8 @@ from chavruta.llm import Mode
 from chavruta.scope import Strictness
 
 BACKEND = Path(__file__).resolve().parents[2]
+#: The .env next to docker-compose.yml, at the root of the repository.
+ENV_FILE = BACKEND.parent / ".env"
 _PLACEHOLDERS = {"change-me", "changeme", "secret", "password", "replace-me"}
 
 
@@ -22,6 +24,15 @@ def read_secret(value: str | None, file: str | None) -> str | None:
     if file:
         return Path(file).read_text(encoding="utf-8").strip()
     return value
+
+
+def load_env_file(path: Path = ENV_FILE) -> bool:
+    """Outside Docker, read the repository's .env into the environment, so the same file serves
+    both ways of running. A variable that is already set wins: what the shell exports, or what
+    Docker Compose passes, is never overwritten. Returns whether a file was read."""
+    from dotenv import load_dotenv
+
+    return path.is_file() and load_dotenv(path, override=False)
 
 
 class Settings(BaseSettings):
