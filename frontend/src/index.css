@@ -3365,3 +3365,38 @@ tr.disabled {
 .an-fig {
   scroll-margin-top: calc(var(--header-h) + 96px);
 }
+
+/* ---- subscriptions ----------------------------------------------------------------------------- */
+
+.notice.upgrade {
+  background: var(--gold-soft);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--ink);
+}
+
+.notice.upgrade > svg {
+  color: var(--accent);
+}
+
+.notice.upgrade p {
+  margin: 0 0 var(--s-2);
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  text-decoration: underline;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  font-weight: 500;
+}
+
+.composer .quota {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}

@@ -53,24 +53,42 @@ export function Starting() {
   )
 }
 
-export function Login({ onSignedIn }: { onSignedIn: (u: User) => void }) {
+export function Login({
+  onSignedIn,
+  canSignUp = false,
+}: {
+  onSignedIn: (u: User) => void
+  /** the server lets anyone open an account */
+  canSignUp?: boolean
+}) {
   const { t } = useI18n()
-  const [username, setUsername] = useState('learner')
+  const [creating, setCreating] = useState(false)
+  // on a server where anyone signs up, the built-in learner account is not the one to suggest
+  const [username, setUsername] = useState(canSignUp ? '' : 'learner')
+  const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    post<User>('/api/session', { username, password })
+    const request = creating
+      ? post<User>('/api/signup', {
+          username: username.trim().toLowerCase(),
+          password,
+          display_name: displayName,
+        })
+      : post<User>('/api/session', { username, password })
+    request
       .then(onSignedIn)
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : String(err)))
   }
+  const title = creating ? t('signUp') : t('signIn')
   return (
     <form className="login panel" onSubmit={submit}>
       <div className="login-head">
         <span className="hero-mark">
           <BrandMark size={32} />
         </span>
-        <h2>{t('signIn')}</h2>
+        <h2>{title}</h2>
         <p className="lead">{t('loginLead')}</p>
       </div>
       <label>
@@ -81,21 +99,45 @@ export function Login({ onSignedIn }: { onSignedIn: (u: User) => void }) {
           autoComplete="username"
         />
       </label>
+      {creating && (
+        <label>
+          {t('displayName')}
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="name"
+          />
+        </label>
+      )}
       <label>
         {t('password')}
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          minLength={creating ? 10 : undefined}
         />
       </label>
+      {creating && <p className="muted small">{t('signUpHint')}</p>}
       {error && (
         <div className="notice notice-error" role="alert">
           {error}
         </div>
       )}
-      <button type="submit">{t('signIn')}</button>
+      <button type="submit">{title}</button>
+      {canSignUp && (
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => {
+            setCreating(!creating)
+            setError(null)
+          }}
+        >
+          {creating ? t('haveAccount') : t('noAccount')}
+        </button>
+      )}
     </form>
   )
 }

@@ -21,6 +21,7 @@ import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
 import { AnatomyPanel, Marked } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
+import { Upgrade } from './Plan'
 
 interface Props {
   initialRef: string
@@ -179,6 +180,7 @@ export function SugyaView({
   const [written, setWritten] = useState<Anatomy | null>(null)
   const [writing, setWriting] = useState(false)
   const [anatomyError, setAnatomyError] = useState<string | null>(null)
+  const [anatomyNeedsPlan, setAnatomyNeedsPlan] = useState(false)
 
   useEffect(() => {
     void api<WorkInfo[]>('/api/works')
@@ -257,6 +259,7 @@ export function SugyaView({
     setStep(pendingStep.current ?? 0)
     pendingStep.current = null
     setAnatomyError(null)
+    setAnatomyNeedsPlan(false)
     if (anatomyOf(sugya.ref)) return
     // an anatomy written earlier for this amud, by anyone
     void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
@@ -273,7 +276,10 @@ export function SugyaView({
         setWritten(fromApi(r))
         setAnatomyOn(true)
       })
-      .catch((e: unknown) => setAnatomyError(e instanceof ApiError ? e.message : String(e)))
+      .catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 402) setAnatomyNeedsPlan(true)
+        else setAnatomyError(e instanceof ApiError ? e.message : String(e))
+      })
       .finally(() => setWriting(false))
   }
 
@@ -417,6 +423,7 @@ export function SugyaView({
         </p>
       )}
       {anatomyError && <div className="notice notice-error">{anatomyError}</div>}
+      {anatomyNeedsPlan && <Upgrade reason="anatomy" />}
       {loading && tractate && !shas?.library.includes(tractate.title) && (
         <p className="muted small" role="status">
           {t('readingDaf')}

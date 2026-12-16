@@ -14,10 +14,12 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, post } from '../api'
+import { useAccount } from '../account'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation, ConversationMessage, ConversationSummary } from '../types'
 import { BrandMark } from '../ui'
 import { AnswerView } from './AnswerView'
+import { QuotaLine, Upgrade } from './Plan'
 
 /** The daf the "see a sugya as a machine" card opens: the first hand-written anatomy. */
 const MACHINE_DAF = 'Berakhot 37b'
@@ -66,6 +68,8 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsPlan, setNeedsPlan] = useState(false)
+  const { refresh } = useAccount()
   const [history, setHistory] = useState<ConversationSummary[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const bottom = useRef<HTMLDivElement>(null)
@@ -102,6 +106,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     if (!q || busy) return
     setBusy(true)
     setError(null)
+    setNeedsPlan(false)
     setMessages((m) => [...m, { role: 'user', text: q, answer: null }])
     setQuestion('')
     try {
@@ -115,9 +120,11 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       setMessages((m) => [...m, { role: 'assistant', text: '', answer }])
       void loadHistory()
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e))
+      if (e instanceof ApiError && e.status === 402) setNeedsPlan(true)
+      else setError(e instanceof ApiError ? e.message : String(e))
     } finally {
       setBusy(false)
+      refresh() // the free questions left
     }
   }
 
@@ -294,6 +301,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             {error}
           </div>
         )}
+        {needsPlan && <Upgrade reason="quota" />}
         <div ref={bottom} />
         <div className="composer">
           <form className="ask-form" onSubmit={submit}>
@@ -318,6 +326,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             </button>
           </form>
           <p className="hint">{t('enterHint')}</p>
+          <QuotaLine />
         </div>
         {empty && !anchorRef && (
           <>

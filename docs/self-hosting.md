@@ -141,11 +141,53 @@ against DNS rebinding). To serve it to others under a domain name:
 3. **Mark cookies secure.** Add `CHAVRUTA_SECURE_COOKIES=true` to `.env` and run
    `docker compose up -d`.
 
-4. **Know the limits before you open it to strangers.** There are two accounts, `learner` and
-   `admin`, with no sign-up, SSO or MFA. Everyone who uses the app shares the learner account and
-   its notes, cards and plans. Model calls are limited per account, so on a shared learner account
-   the limit is shared too. This is a personal or household deployment, not a multi-tenant
-   service.
+4. **Know the limits before you open it to strangers.** By default there are two accounts,
+   `learner` and `admin`, and everyone who uses the app shares the learner account and its notes,
+   cards and plans. With `CHAVRUTA_SIGNUP=true` anyone may open an account of their own, with a
+   username and a password; there is no email, password reset, SSO or MFA yet. Model calls cost
+   money: to open it to the public, turn on subscriptions (below).
+
+### Subscriptions
+
+Reading is cheap to serve; the model is what costs. With `CHAVRUTA_BILLING=true`:
+
+| | Free account | Subscriber (and the admin) |
+|---|---|---|
+| Every daf, with Rashi, Tosafot and its connections | yes | yes |
+| The hand-drawn anatomies, and every anatomy already written | yes | yes |
+| Questions, chavruta mode, card suggestions | `CHAVRUTA_FREE_CALLS_PER_DAY` (3) a day, `CHAVRUTA_FREE_CALLS_PER_MONTH` (20) a month | up to the spend limit, `CHAVRUTA_LLM_CALLS_PER_HOUR` / `_PER_DAY` |
+| Mapping a new sugya (about $0.15 each) | no | yes |
+
+The free quota is counted in the database, by day in `CHAVRUTA_TIMEZONE`; a call that fails is not
+counted. The admin can give an account a plan by hand:
+
+```bash
+curl -X POST https://chavruta.example.org/api/accounts/USERNAME/plan \
+  -H 'X-Chavruta-Client: admin' -H 'Content-Type: application/json' \
+  -b 'chavruta_session=…' -d '{"plan": "pro"}'
+```
+
+**Payments** go through [Paddle Billing](https://www.paddle.com/billing), a merchant of record: it
+charges the card, collects VAT and pays out to an Israeli bank account. (Stripe does not open
+accounts for Israeli businesses, and Lemon Squeezy takes no new sellers and closes in March 2027.)
+The app never sees a card. To set it up, in a Paddle sandbox account first:
+
+1. Create a product with a monthly price, and copy the price id (`pri_…`) to
+   `CHAVRUTA_PADDLE_PRICE_ID`.
+2. Under Developer tools, create an API key (`CHAVRUTA_PADDLE_API_KEY`) and a client-side token
+   (`CHAVRUTA_PADDLE_CLIENT_TOKEN`).
+3. Under Checkout settings, set the default payment link to `https://your-domain/pay.html`, and
+   approve your domain.
+4. Under Notifications, add a destination `https://your-domain/api/billing/paddle` for the
+   `subscription.*` events, and copy its secret key to `CHAVRUTA_PADDLE_WEBHOOK_SECRET`.
+5. Set `CHAVRUTA_BILLING=true` and `docker compose up -d`. Subscribe with a
+   [test card](https://developer.paddle.com/concepts/payment-methods/credit-debit-card#test-payment-method);
+   the account's plan turns to `pro` when the webhook arrives. When it works, switch to a live
+   account's keys and set `CHAVRUTA_PADDLE_SANDBOX=false`.
+
+The webhook is checked against its signature and its time before anything in it is read, and is
+answered on Shabbat too (it is Paddle's request, not a learner's). Each secret can also be given as a
+file, as `CHAVRUTA_PADDLE_API_KEY_FILE` and `CHAVRUTA_PADDLE_WEBHOOK_SECRET_FILE`.
 
 Login throttling is per client address, which nginx takes from the connection. Behind another
 reverse proxy, every client arrives from that proxy's address, so failed sign-ins by one person

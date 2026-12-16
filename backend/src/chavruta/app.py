@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from chavruta.answer import Chavruta, ReplayIndex
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import AppState, create_app
+from chavruta.billing import Paddle
 from chavruta.config import Settings, load_env_file
 from chavruta.db import make_engine, make_sessions
 from chavruta.embeddings import CHOSEN_MODEL, MODELS, CrossEncoderReranker, SentenceEmbedder
@@ -52,6 +53,12 @@ def make() -> FastAPI:
         ReplayIndex.load(settings.recordings_dir) if settings.llm_mode == Mode.REPLAY else None,
         SefariaLookup(sefaria, llm) if settings.sefaria_lookup else None,
     )
+    paddle_key = settings.secret("paddle_api_key")
+    paddle = (
+        Paddle(paddle_key, settings.paddle_price_id, settings.paddle_sandbox)
+        if settings.billing and paddle_key and settings.paddle_price_id
+        else None
+    )
     state = AppState(
         settings=settings,
         sessions=sessions,
@@ -70,5 +77,6 @@ def make() -> FastAPI:
         limits=CallLimit(settings.llm_calls_per_hour, settings.llm_calls_per_day),
         now=lambda: datetime.now(tz),
         lock=threading.Lock(),
+        paddle=paddle,
     )
     return create_app(state)

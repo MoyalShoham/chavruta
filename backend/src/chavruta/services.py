@@ -80,6 +80,38 @@ def ensure_users(s: Session, learner_password: str, admin_password: str) -> None
     s.commit()
 
 
+USERNAME_PATTERN = r"^[a-z0-9][a-z0-9_.\-]{2,39}$"
+
+
+def signup(s: Session, username: str, password: str, display_name: str, hours: int) -> tuple[User, str]:
+    """Opens a learner account (on the free plan) and signs it in. The two built-in names stay theirs."""
+    username = username.strip().lower()
+    if username in ("learner", "admin"):
+        raise InvalidError("that username is taken")
+    if len(password) < 10:
+        raise InvalidError("the password needs at least 10 characters")
+    stmt = pg_insert(User).values(
+        username=username,
+        display_name=display_name.strip() or username,
+        role=Role.LEARNER.value,
+        password_hash=_hasher.hash(password),
+    )
+    created = s.execute(stmt.on_conflict_do_nothing(index_elements=["username"]).returning(User.id))
+    if created.scalar_one_or_none() is None:
+        raise InvalidError("that username is taken")
+    s.commit()
+    result = login(s, username, password, hours)
+    assert result is not None
+    return result
+
+
+def account(s: Session, username: str) -> User:
+    user = s.scalars(select(User).where(User.username == username.strip().lower())).first()
+    if user is None:
+        raise NotFoundError("no such account")
+    return user
+
+
 class Throttle:
     """Failed logins per (client address, username), bounded in memory: 5 failures lock that pair
     for a minute. Keyed by address too, so a stranger cannot lock the real user out everywhere."""

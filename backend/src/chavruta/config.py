@@ -56,6 +56,25 @@ class Settings(BaseSettings):
     #: Model calls (ask, card suggestions) per account: a spend limit.
     llm_calls_per_hour: int = 60
     llm_calls_per_day: int = 300
+    #: Subscriptions (billing.py). Off, as when you run it for yourself, every account may use the
+    #: model up to the spend limit above. On, an account without a subscription can read every daf
+    #: and open every anatomy already written, and has a small quota of model calls: questions and
+    #: card suggestions. Writing a new anatomy needs a subscription.
+    billing: bool = False
+    free_calls_per_day: int = 3
+    free_calls_per_month: int = 20
+    #: Anyone may open an account (a free one, when billing is on).
+    signup: bool = False
+    #: Paddle Billing, the payment provider: it is a merchant of record that pays out to Israel.
+    #: Without these, the subscribe button says that payments are not set up yet.
+    paddle_api_key: str | None = None
+    paddle_api_key_file: str | None = None
+    paddle_webhook_secret: str | None = None
+    paddle_webhook_secret_file: str | None = None
+    paddle_price_id: str | None = None
+    #: Paddle.js on the checkout page (frontend/public/pay.html): a client-side token, public by design.
+    paddle_client_token: str | None = None
+    paddle_sandbox: bool = True
     #: Read the client address from X-Forwarded-For. Only behind the bundled nginx, which sets it.
     trust_proxy: bool = False
     session_hours: int = 12
@@ -93,6 +112,10 @@ class Settings(BaseSettings):
     @property
     def db_host(self) -> str:
         return urlparse(self.database_url.replace("+psycopg", "")).hostname or "localhost"
+
+    def secret(self, name: str) -> str | None:
+        """A secret setting from CHAVRUTA_<NAME> or CHAVRUTA_<NAME>_FILE; None when unset."""
+        return read_secret(getattr(self, name), getattr(self, f"{name}_file")) or None
 
     def password(self, role: str) -> str:
         value = read_secret(getattr(self, f"{role}_password"), getattr(self, f"{role}_password_file"))
