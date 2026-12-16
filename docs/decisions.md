@@ -683,7 +683,7 @@ an address that can be sent to a friend.
   is a replacement, so Back does not walk through every step) and read back on `popstate`. nginx
   already serves `index.html` for any path. A conversation has no address yet.
 
-## Subscriptions
+## 21. Subscriptions: reading is free, the model is paid for
 
 - **Reading is free, the model is paid for.** With `CHAVRUTA_BILLING=true`, an account without a
   subscription reads every daf and opens every anatomy already written (they cost no model call),
