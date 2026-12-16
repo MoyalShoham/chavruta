@@ -5,6 +5,21 @@ export interface User {
   username: string
   display_name: string
   role: 'LEARNER' | 'ADMIN'
+  /** with billing off every account is a subscriber, and usage is null */
+  plan?: 'free' | 'pro'
+  plan_until?: string | null
+  subscriber?: boolean
+  can_manage?: boolean
+  usage?: Usage | null
+}
+
+/** The free plan's model calls: questions and card suggestions. */
+export interface Usage {
+  today: number
+  month: number
+  per_day: number
+  per_month: number
+  left: number
 }
 
 export interface ClosedStatus {
@@ -13,6 +28,10 @@ export interface ClosedStatus {
   reason: string | null
   reason_he: string | null
   source: string
+  /** anyone may open an account */
+  signup?: boolean
+  /** a subscription is needed beyond the free quota */
+  billing?: boolean
 }
 
 export interface Citation {

@@ -248,6 +248,33 @@ const strings = {
     en: 'No plans yet. Pick a work and a pace, and the plan suggests what to learn each day.',
   },
   skipToContent: { he: 'דילוג לתוכן', en: 'Skip to content' },
+  signUp: { he: 'פתיחת חשבון', en: 'Create an account' },
+  haveAccount: { he: 'כבר יש לי חשבון', en: 'I have an account' },
+  noAccount: { he: 'אין לי חשבון עדיין', en: "I don't have an account yet" },
+  displayName: { he: 'שם (לא חובה)', en: 'Name (optional)' },
+  signUpHint: {
+    he: 'שם משתמש באותיות לטיניות קטנות או ספרות, וסיסמה של 10 תווים לפחות.',
+    en: 'A username of lowercase letters or digits, and a password of at least 10 characters.',
+  },
+  subscribe: { he: 'הצטרפות למנוי', en: 'Subscribe' },
+  manageSubscription: { he: 'ניהול המנוי', en: 'Manage subscription' },
+  paymentsSoon: { he: 'המנויים ייפתחו בקרוב', en: 'Subscriptions open soon' },
+  quotaUsedUp: {
+    he: 'השאלות החינמיות לתקופה הזו נוצלו. מנוי פותח שאלות בלי הגבלה, חברותא על כל קטע ומיפוי של כל סוגיה.',
+    en: 'The free questions for now are used up. A subscription opens unlimited questions, chavruta on any passage and a map of any sugya.',
+  },
+  anatomyForSubscribers: {
+    he: 'מיפוי סוגיה חדשה נכתב על ידי Claude, והוא חלק מהמנוי.',
+    en: 'Mapping a new sugya is written by Claude, and is part of the subscription.',
+  },
+  freeIncludes: {
+    he: 'בלי מנוי אפשר לקרוא כל דף עם רש״י ותוספות, ולצפות בכל אנטומיה שכבר נכתבה.',
+    en: 'Without one you can read every daf with Rashi and Tosafot, and open every anatomy already written.',
+  },
+  freeLeft: {
+    he: 'נותרו {left} מתוך {total} שאלות חינם',
+    en: '{left} of {total} free questions left',
+  },
 } satisfies Record<string, Record<Lang, string>>
 
 export type Key = keyof typeof strings

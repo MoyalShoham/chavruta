@@ -1,6 +1,7 @@
 """Outbound network allowlist.
 
-The backend may talk to Sefaria, Hebcal and the Anthropic API, and to nothing else. This is
+The backend may talk to Sefaria, Hebcal, the Anthropic API and Paddle's API (subscriptions, used
+only when billing is configured), and to nothing else. This is
 enforced twice:
 
 1. Every HTTP client in the code is built by `http_client()`, whose transport refuses any other host
@@ -23,7 +24,15 @@ from typing import Any
 import httpx2 as httpx
 
 ALLOWED_HOSTS: frozenset[str] = frozenset(
-    {"sefaria.org", "www.sefaria.org", "hebcal.com", "www.hebcal.com", "api.anthropic.com"}
+    {
+        "sefaria.org",
+        "www.sefaria.org",
+        "hebcal.com",
+        "www.hebcal.com",
+        "api.anthropic.com",
+        "api.paddle.com",
+        "sandbox-api.paddle.com",
+    }
 )
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 

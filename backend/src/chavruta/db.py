@@ -44,6 +44,11 @@ class Role(StrEnum):
     ADMIN = "ADMIN"
 
 
+class Tier(StrEnum):
+    FREE = "free"
+    PRO = "pro"
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -52,6 +57,24 @@ class User(Base):
     role: Mapped[Role] = mapped_column(String(10))
     password_hash: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    #: free | pro. A pro plan with plan_until in the past is free again (billing.py).
+    plan: Mapped[str] = mapped_column(String(10), default=Tier.FREE.value, server_default=Tier.FREE.value)
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The payment provider's customer and subscription, and the time of the last event applied,
+    #: so an event that arrives late does not undo a newer one.
+    billing_customer_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    billing_subscription_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    billing_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AiUsage(Base):
+    """Model calls an account made on a day (in the app's time zone): the free plan's quota, kept in
+    the database so a restart does not reset it."""
+
+    __tablename__ = "ai_usage"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    calls: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class LoginSession(Base):

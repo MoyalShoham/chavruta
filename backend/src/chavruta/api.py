@@ -3,11 +3,16 @@
 - Sign-in sets an HttpOnly, SameSite=Strict cookie holding a random token; the server keeps its hash
   and revokes it on sign-out. State-changing requests must also send X-Chavruta-Client (CSRF).
 - From candle lighting to havdalah every endpoint except /api/status and /api/health answers 423:
-  the app is closed on Shabbat and Yom Tov in the backend, not only on screen.
+  the app is closed on Shabbat and Yom Tov in the backend, not only on screen. (The payment
+  provider's webhook is not a learner's request, and is answered then too.)
+- With billing on, a model call by an account without a subscription is counted against the free
+  plan's quota, and answered 402 when it is spent (billing.py).
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
@@ -23,11 +28,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, services
+from chavruta import anatomy, billing, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
-from chavruta.db import Role, User
+from chavruta.db import Role, Tier, User
 from chavruta.hebcal import Schedule, Status
 from chavruta.library import Library
 from chavruta.llm import LLM, MissingRecordingError
@@ -38,12 +43,25 @@ from chavruta.shas import DafError, DafReader, Shas
 COOKIE = "chavruta_session"
 CLIENT_HEADER = "X-Chavruta-Client"
 REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
-OPEN_PATHS = ("/api/status", "/api/health")
+WEBHOOK_PATH = "/api/billing/paddle"
+OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
+log = logging.getLogger(__name__)
 
 
 class Login(BaseModel):
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
+
+
+class SignupIn(BaseModel):
+    username: str = Field(pattern=services.USERNAME_PATTERN)
+    password: str = Field(min_length=10, max_length=200)
+    display_name: str = Field(default="", max_length=120)
+
+
+class AccountPlanIn(BaseModel):
+    plan: Tier
+    until: datetime | None = None
 
 
 class AskIn(BaseModel):
@@ -107,12 +125,20 @@ class AppState:
     now: Callable[[], datetime]
     lock: threading.Lock
     shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
+    paddle: billing.Paddle | None = None  # None until Paddle's key and price are configured
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         unsafe = request.method not in ("GET", "HEAD", "OPTIONS")
-        if unsafe and request.url.path.startswith("/api/") and not request.headers.get(CLIENT_HEADER):
+        path = request.url.path
+        # The webhook comes from Paddle, not from a browser: its signature stands in for the header.
+        if (
+            unsafe
+            and path.startswith("/api/")
+            and path != WEBHOOK_PATH
+            and not request.headers.get(CLIENT_HEADER)
+        ):
             return JSONResponse({"detail": f"missing {CLIENT_HEADER} header"}, status_code=403)
         return await call_next(request)
 
@@ -203,7 +229,11 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.get("/api/status")
     def status(st: State) -> dict[str, Any]:
-        return _status_json(status_of(st))
+        return {
+            **_status_json(status_of(st)),
+            "signup": st.settings.signup,
+            "billing": st.settings.billing,
+        }
 
     @app.post("/api/session")
     def login(body: Login, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
@@ -216,15 +246,24 @@ def create_app(state: AppState) -> FastAPI:
             raise HTTPException(401, "wrong username or password")
         st.throttle.clear(key)
         user, token = result
-        response.set_cookie(
-            COOKIE,
-            token,
-            max_age=st.settings.session_hours * 3600,
-            httponly=True,
-            samesite="strict",
-            secure=st.settings.secure_cookies,
+        set_session_cookie(response, token, st)
+        return account_json(st, s, user)
+
+    @app.post("/api/signup")
+    def signup(body: SignupIn, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
+        if not st.settings.signup:
+            raise HTTPException(404, "accounts are opened by the admin here")
+        key = (client_address(request, st.settings.trust_proxy), "signup")
+        if st.throttle.blocked(key):
+            raise HTTPException(429, "too many new accounts from here; wait a minute")
+        st.throttle.fail(key)  # every attempt counts: 5 a minute from one address
+        user, token = guarded(
+            lambda: services.signup(
+                s, body.username, body.password, body.display_name, st.settings.session_hours
+            )
         )
-        return _user(user)
+        set_session_cookie(response, token, st)
+        return account_json(st, s, user)
 
     @app.delete("/api/session")
     def logout(request: Request, response: Response, s: Db) -> dict[str, str]:
@@ -235,21 +274,99 @@ def create_app(state: AppState) -> FastAPI:
         return {"status": "signed out"}
 
     @app.get("/api/me")
-    def me(user: Me) -> dict[str, Any]:
-        return _user(user)
+    def me(user: Me, s: Db, st: State) -> dict[str, Any]:
+        return account_json(st, s, user)
 
-    # ---- asking ---------------------------------------------------------------------------------
+    # ---- subscriptions --------------------------------------------------------------------------
 
-    def spend(st: AppState, user: User) -> None:
+    def free_plan(st: AppState, user: User) -> bool:
+        return st.settings.billing and not billing.is_subscriber(user, st.now())
+
+    def spend(st: AppState, s: Session, user: User) -> bool:
+        """Checks that the account may make a model call now. Returns whether the call counts against
+        the free plan's quota, so the caller records it once it succeeded."""
+        free = free_plan(st, user)
+        if free:
+            try:
+                billing.check_quota(
+                    s, user, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
+                )
+            except billing.QuotaExceededError as e:
+                raise HTTPException(402, f"{e}; a subscription removes the limit") from e
         if not st.limits.take(user.id):
             raise HTTPException(429, "this account has reached its limit of model calls; try again later")
+        return free
+
+    def spent(st: AppState, s: Session, user: User, free: bool) -> None:
+        if free:
+            billing.record_call(s, user, today_of(st))
+
+    def paddle_of(st: AppState) -> billing.Paddle:
+        if not st.settings.billing or st.paddle is None:
+            raise HTTPException(503, "payments are not set up on this server yet")
+        return st.paddle
+
+    @app.post("/api/billing/checkout")
+    def checkout(user: Me, st: State) -> dict[str, str]:
+        paddle = paddle_of(st)
+        if billing.is_subscriber(user, st.now()):
+            raise HTTPException(409, "this account already has a subscription")
+        try:
+            return {"url": paddle.checkout_url(user)}
+        except billing.BillingError as e:
+            raise HTTPException(502, str(e)) from e
+
+    @app.get("/api/billing/client")
+    def paddle_client(st: State) -> dict[str, Any]:
+        """For the checkout page, which needs no sign-in: Paddle's client-side token is public."""
+        if not st.settings.billing or not st.settings.paddle_client_token:
+            raise HTTPException(503, "payments are not set up on this server yet")
+        return {"token": st.settings.paddle_client_token, "sandbox": st.settings.paddle_sandbox}
+
+    @app.post("/api/billing/portal")
+    def portal(user: Me, st: State) -> dict[str, str]:
+        paddle = paddle_of(st)
+        try:
+            return {"url": paddle.portal_url(user)}
+        except billing.BillingError as e:
+            raise HTTPException(502, str(e)) from e
+
+    @app.post(WEBHOOK_PATH)
+    async def paddle_webhook(request: Request) -> dict[str, str]:
+        st = get_state(request)
+        secret = st.settings.secret("paddle_webhook_secret")
+        body = await request.body()
+        if not secret or not billing.verify_signature(request.headers.get("Paddle-Signature"), body, secret):
+            raise HTTPException(401, "bad signature")
+        try:
+            event = json.loads(body)
+        except ValueError as e:
+            raise HTTPException(400, "not JSON") from e
+
+        def apply() -> str:
+            with st.sessions() as s:
+                return billing.apply_event(s, event)
+
+        result = await run_in_threadpool(apply)
+        log.info("paddle %s %s: %s", event.get("event_type"), event.get("event_id"), result)
+        return {"status": result}
+
+    @app.post("/api/accounts/{username}/plan")
+    def grant(username: str, body: AccountPlanIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """The admin gives an account a plan by hand: a gift, a teacher, a test."""
+        guarded(lambda: services.require_admin(user))
+        account = guarded(lambda: services.account(s, username))
+        billing.set_plan(s, account, body.plan, body.until)
+        return account_json(st, s, account)
+
+    # ---- asking ---------------------------------------------------------------------------------
 
     @app.post("/api/ask")
     def ask(body: AskIn, user: Me, s: Db, st: State) -> dict[str, Any]:
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise HTTPException(422, "that passage is not in the library")
-        spend(st, user)
+        free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
             result: dict[str, Any] = guarded(
@@ -265,6 +382,7 @@ def create_app(state: AppState) -> FastAPI:
                 "No API key is configured and this question has no recorded answer. "
                 "Try one of the sample questions, or set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
             ) from e
+        spent(st, s, user, free)
         return result
 
     @app.get("/api/conversations")
@@ -359,14 +477,17 @@ def create_app(state: AppState) -> FastAPI:
     @app.post("/api/anatomy")
     def write_anatomy(body: AnatomyIn, user: Me, s: Db, st: State) -> dict[str, Any]:
         """Writes the anatomy of an amud of the Bavli with the model, once: an amud already written is
-        returned as it is. Counts against the account's limit of model calls."""
+        returned as it is, to anyone. Writing one needs a subscription when billing is on, and counts
+        against the account's limit of model calls."""
         ref = st.shas.normalize(body.ref)
         if ref is None:
             raise HTTPException(422, "an anatomy is written for an amud of the Babylonian Talmud")
         row = services.stored_anatomy(s, ref)
         if row is None:
+            if free_plan(st, user):
+                raise HTTPException(402, "writing a new anatomy needs a subscription")
             _, _, chunks, commentary, _ = _daf_text(st, ref)
-            spend(st, user)
+            spend(st, s, user)
             try:
                 written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
             except MissingRecordingError as e:
@@ -449,8 +570,8 @@ def create_app(state: AppState) -> FastAPI:
         return result
 
     @app.post("/api/cards/suggest")
-    def suggest(body: ProgressIn, user: Me, st: State) -> list[dict[str, str]]:
-        spend(st, user)
+    def suggest(body: ProgressIn, user: Me, s: Db, st: State) -> list[dict[str, str]]:
+        free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)
         try:
             result: list[dict[str, str]] = guarded(
@@ -460,6 +581,7 @@ def create_app(state: AppState) -> FastAPI:
             raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
             raise HTTPException(503, "No API key is configured, so cards cannot be suggested.") from e
+        spent(st, s, user, free)
         return result
 
     @app.post("/api/cards/{card_id}/review")
@@ -583,6 +705,40 @@ def _id(value: int) -> int:
 
 def _user(u: User) -> dict[str, Any]:
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "role": Role(u.role).value}
+
+
+def today_of(st: AppState) -> date:
+    return st.now().astimezone(st.tz).date()
+
+
+def account_json(st: AppState, s: Session, u: User) -> dict[str, Any]:
+    """The account, with its plan: `usage` is the free plan's quota, null for a subscriber or when
+    billing is off."""
+    subscriber = billing.is_subscriber(u, st.now())
+    free = st.settings.billing and not subscriber
+    return {
+        **_user(u),
+        "plan": Tier.PRO.value if subscriber and st.settings.billing else Tier(u.plan).value,
+        "plan_until": u.plan_until.isoformat() if u.plan_until else None,
+        "subscriber": subscriber or not st.settings.billing,
+        "can_manage": bool(u.billing_customer_id),
+        "usage": billing.usage(
+            s, u, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
+        ).json()
+        if free
+        else None,
+    }
+
+
+def set_session_cookie(response: Response, token: str, st: AppState) -> None:
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=st.settings.session_hours * 3600,
+        httponly=True,
+        samesite="strict",
+        secure=st.settings.secure_cookies,
+    )
 
 
 def _daf_text(st: AppState, ref: str) -> tuple[str, str, list[Chunk], list[Chunk], list[dict[str, str]]]:

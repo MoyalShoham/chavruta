@@ -682,3 +682,21 @@ an address that can be sent to a friend.
   `/notes`, `/library`, kept with `history.pushState` (a new screen or daf is a new entry, a step
   is a replacement, so Back does not walk through every step) and read back on `popstate`. nginx
   already serves `index.html` for any path. A conversation has no address yet.
+
+## Subscriptions
+
+- **Reading is free, the model is paid for.** With `CHAVRUTA_BILLING=true`, an account without a
+  subscription reads every daf and opens every anatomy already written (they cost no model call),
+  and has a small quota of questions: 3 a day and 20 a month by default. Writing a new anatomy, the
+  dearest call, is for subscribers only. Off by default, so running it for yourself is unchanged.
+- **The quota is in the database** (`ai_usage`, one row per account and day), not in memory like
+  the spend limit, so a restart does not refill it. A call is counted after it succeeds: a missing
+  key or a Sefaria outage does not cost a question. The spend limit still applies to everyone.
+- **Paddle, not Stripe.** Stripe does not open accounts for Israeli businesses, and Lemon Squeezy
+  stopped taking sellers and closes in March 2027. Paddle is a merchant of record that pays out to
+  Israel and handles VAT, and the app never sees a card. The backend creates the transaction
+  (tied to the account by `custom_data`) and Paddle's webhook, signed and time-checked, sets the
+  plan; an event older than the last one applied is ignored, since Paddle does not promise order.
+  A plan stays for three days past its period while Paddle retries a failed renewal.
+- **Sign-up is a username and a password**, with the same hashing and sessions as the built-in
+  accounts, throttled per address. Email, password reset and Google sign-in are not built yet.

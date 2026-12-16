@@ -75,8 +75,10 @@ def build(
     closing: str = "auto",
     per_hour: int = 1000,
     data_dir: Path | None = None,
+    paddle: Any = None,
+    **options: Any,
 ) -> TestClient:
-    settings = Settings(learner_password=LEARNER_PW, admin_password=ADMIN_PW, closing=closing)
+    settings = Settings(learner_password=LEARNER_PW, admin_password=ADMIN_PW, closing=closing, **options)
     if data_dir is not None:
         settings.data_dir = data_dir
     with sessions() as s:
@@ -101,6 +103,7 @@ def build(
         limits=CallLimit(per_hour, per_hour * 5),
         now=lambda: now,
         lock=threading.Lock(),
+        paddle=paddle,
     )
     return TestClient(create_app(state))
 

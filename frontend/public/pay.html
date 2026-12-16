@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>חברותא · מנוי</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body style="font-family: system-ui, sans-serif; text-align: center; padding: 3rem 1rem">
+    <!--
+      Paddle's "default payment link": the checkout link the API returns is this page with ?_ptxn=,
+      and Paddle.js opens the checkout for that transaction by itself. Set this page's address
+      (https://your-domain/pay.html) as the default payment link in Paddle's dashboard.
+    -->
+    <p id="status">פותחים את התשלום… · Opening the checkout…</p>
+    <p><a href="/">חזרה לחברותא · Back to Chavruta</a></p>
+    <script src="/pay.js"></script>
+  </body>
+</html>

@@ -1,0 +1,127 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AccountContext } from '../account'
+import { App } from '../App'
+import { Ask } from '../components/Ask'
+import { I18nProvider } from '../i18n'
+import type { User } from '../types'
+
+function json(body: unknown, status = 200) {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+  )
+}
+
+const open = { closed: false, until: null, reason: null, reason_he: null, source: 'hebcal' }
+
+const free: User = {
+  id: 5,
+  username: 'sara',
+  display_name: 'Sara',
+  role: 'LEARNER',
+  plan: 'free',
+  subscriber: false,
+  can_manage: false,
+  usage: { today: 2, month: 2, per_day: 3, per_month: 20, left: 1 },
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the free plan', () => {
+  it('says how many free questions are left, and offers a subscription when they run out', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const fetch = vi.fn((url: string) => {
+      if (url === '/api/ask')
+        return json(
+          { detail: "today's free questions are used up; a subscription removes the limit" },
+          402,
+        )
+      if (url === '/api/billing/checkout')
+        return json({ detail: 'payments are not set up on this server yet' }, 503)
+      return json([])
+    })
+    vi.stubGlobal('fetch', fetch)
+    render(
+      <I18nProvider>
+        <AccountContext.Provider value={{ user: free, refresh: () => undefined }}>
+          <Ask anchorRef={null} onLeaveChavruta={() => undefined} />
+        </AccountContext.Provider>
+      </I18nProvider>,
+    )
+    expect(screen.getByText('נותרו 1 מתוך 3 שאלות חינם')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('מאימתי קורין את שמע בערבית?'))
+    expect(await screen.findByText(/השאלות החינמיות לתקופה הזו נוצלו/)).toBeInTheDocument()
+    // reading stays free, and the notice says so
+    expect(screen.getByText(/לצפות בכל אנטומיה שכבר נכתבה/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'הצטרפות למנוי' }))
+    expect(await screen.findByText('המנויים ייפתחו בקרוב')).toBeInTheDocument()
+  })
+
+  it('shows no quota to a subscriber', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json([])),
+    )
+    render(
+      <I18nProvider>
+        <AccountContext.Provider
+          value={{
+            user: { ...free, plan: 'pro', subscriber: true, usage: null },
+            refresh: () => undefined,
+          }}
+        >
+          <Ask anchorRef={null} onLeaveChavruta={() => undefined} />
+        </AccountContext.Provider>
+      </I18nProvider>,
+    )
+    expect(screen.queryByText(/שאלות חינם/)).not.toBeInTheDocument()
+  })
+})
+
+describe('sign-up', () => {
+  it('opens an account where the server allows it', async () => {
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/status') return json({ ...open, signup: true, billing: true })
+      if (url === '/api/me') return json({ detail: 'sign in first' }, 401)
+      if (url === '/api/signup') {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          username: 'sara',
+          password: 'a-good-password',
+          display_name: 'Sara',
+        })
+        return json(free)
+      }
+      return json([])
+    })
+    vi.stubGlobal('fetch', fetch)
+    Element.prototype.scrollIntoView = vi.fn()
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'אין לי חשבון עדיין' }))
+    await userEvent.type(screen.getByLabelText('שם משתמש'), 'Sara')
+    await userEvent.type(screen.getByLabelText('שם (לא חובה)'), 'Sara')
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'a-good-password')
+    await userEvent.click(screen.getByRole('button', { name: 'פתיחת חשבון' }))
+    expect(await screen.findByRole('button', { name: 'הצטרפות למנוי' })).toBeInTheDocument()
+  })
+
+  it('offers no sign-up where the server does not', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/status' ? json(open) : json({ detail: 'sign in first' }, 401),
+      ),
+    )
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    )
+    await screen.findByRole('heading', { name: 'כניסה' })
+    expect(screen.queryByRole('button', { name: 'אין לי חשבון עדיין' })).not.toBeInTheDocument()
+  })
+})
