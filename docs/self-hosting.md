@@ -115,7 +115,8 @@ After you change `.env`, apply it with `docker compose up -d`.
 
 Out of the box the app is reachable only from the machine it runs on: the port is bound to
 `127.0.0.1`, and nginx drops requests whose host name is not `localhost` or `127.0.0.1` (a defense
-against DNS rebinding). To serve it to others under a domain name:
+against DNS rebinding). To serve it to a few people you invite, use the ready-made setup in
+[A closed pilot](#a-closed-pilot). To do it your own way, under a domain name:
 
 1. **Put HTTPS in front of it.** Run a reverse proxy on the same machine, such as Caddy or nginx,
    that terminates TLS and forwards to `http://127.0.0.1:3200`. With Caddy, the whole
@@ -127,16 +128,7 @@ against DNS rebinding). To serve it to others under a domain name:
    }
    ```
 
-2. **Allow your host name.** In [`frontend/nginx.conf`](../frontend/nginx.conf), add it to the second
-   server block's `server_name`, then rebuild the web image:
-
-   ```nginx
-   server_name localhost 127.0.0.1 chavruta.example.org;
-   ```
-
-   ```bash
-   docker compose up -d --build web
-   ```
+2. **Allow your host name.** Add `CHAVRUTA_HOST=chavruta.example.org` to `.env`.
 
 3. **Mark cookies secure.** Add `CHAVRUTA_SECURE_COOKIES=true` to `.env` and run
    `docker compose up -d`.
@@ -191,9 +183,56 @@ file, as `CHAVRUTA_PADDLE_API_KEY_FILE` and `CHAVRUTA_PADDLE_WEBHOOK_SECRET_FILE
 
 Login throttling is per client address, which nginx takes from the connection. Behind another
 reverse proxy, every client arrives from that proxy's address, so failed sign-ins by one person
-also slow down the others. If that matters to you, configure nginx's
-[`real_ip` module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) in
-`frontend/nginx.conf` to trust your proxy's address.
+also slow down the others. If that matters to you, set `CHAVRUTA_PROXY` on the `web` service to your
+proxy's address as nginx sees it, and nginx takes the client from its `X-Forwarded-For`; the pilot
+setup below does.
+
+### A closed pilot
+
+[`docker-compose.pilot.yml`](../docker-compose.pilot.yml) adds what a small group on a public server
+needs, on top of the usual stack:
+
+- **HTTPS** for your domain: Caddy gets and renews the certificate by itself.
+- **Invite only:** opening an account needs `CHAVRUTA_SIGNUP_CODE`.
+- **The free quota for every account, and no payments:** billing is on with no Paddle keys, so the
+  quota above holds, mapping a new sugya is left to the admin, and the subscribe button says that
+  subscriptions open soon. (With billing off, every account could use the model freely.)
+- **A monthly budget for the model, over all accounts:** at `CHAVRUTA_MODEL_BUDGET_PER_MONTH` dollars,
+  questions stop until the next month, and reading goes on.
+- **A backup of the database every day** in `./backups`, two weeks of them.
+
+You need a server with Docker, at least 8 GB of memory and 40 GB of disk, ports 80 and 443 open, and a
+domain whose DNS A record points to it. The answers are written by Claude's API, but the search that
+finds their sources runs on the server's CPU, so more cores mean shorter waits
+([Performance](#performance)).
+
+```bash
+git clone https://github.com/MoyalShoham/chavruta && cd chavruta
+cp deploy/pilot.env.example .env && chmod 600 .env
+nano .env                     # the API key, the domain, the invite code and the budget
+docker compose up -d --build  # `.env` names both compose files
+```
+
+Make a key for this server alone, in a workspace of its own in the
+[Claude Console](https://platform.claude.com/), with a spend limit there a little above the budget: the
+app adds up the calls that answered, and the Console's limit holds whatever happens in the app.
+
+To see what the model cost this month, in dollars:
+
+```bash
+docker compose exec db psql -U chavruta -c \
+  "select sum(micro_usd) / 1e6 as usd from model_spend where day >= date_trunc('month', now())"
+```
+
+There is no password reset yet. The backups are on the same disk as the database, so copy them
+elsewhere now and then (`scp`), or turn on your provider's backups. To restore one, stop the API, load
+it, and start again; it replaces what is in the database:
+
+```bash
+docker compose stop api
+gzip -dc backups/chavruta-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -q -U chavruta chavruta
+docker compose up -d
+```
 
 ### Updating
 

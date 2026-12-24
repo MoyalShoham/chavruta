@@ -1,0 +1,60 @@
+# A closed pilot on a public server, on top of docker-compose.yml: HTTPS for your domain (Caddy gets
+# the certificate by itself), accounts by invite code only, the free quota for each, a monthly model
+# budget for all of them together, and a database backup every day. No payments.
+#
+#   cp deploy/pilot.env.example .env     # fill in the four values
+#   docker compose up -d --build
+#
+# See "A closed pilot" in docs/self-hosting.md.
+
+services:
+  api:
+    environment:
+      CHAVRUTA_LLM_MODE: ${CHAVRUTA_LLM_MODE:-live}
+      CHAVRUTA_SECURE_COOKIES: "true"
+      # With billing on and no Paddle keys, the quota holds and nobody can pay.
+      CHAVRUTA_BILLING: "true"
+      CHAVRUTA_SIGNUP: "true"
+      CHAVRUTA_SIGNUP_CODE: ${CHAVRUTA_SIGNUP_CODE:?set an invite code in .env}
+      CHAVRUTA_MODEL_BUDGET_PER_MONTH: ${CHAVRUTA_MODEL_BUDGET_PER_MONTH:?set a monthly budget in US dollars in .env}
+
+  web:
+    environment:
+      CHAVRUTA_HOST: ${CHAVRUTA_HOST:?set your domain in .env}
+      CHAVRUTA_PROXY: 172.30.99.2 # caddy, below: the one address whose X-Forwarded-For is believed
+    networks: [default, edge]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CHAVRUTA_HOST: ${CHAVRUTA_HOST:?set your domain in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data # the certificates
+    networks:
+      edge:
+        ipv4_address: 172.30.99.2
+
+  backup:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+      - ${CHAVRUTA_SECRETS_DIR:-./secrets}:/secrets:ro
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.99.0/24
+
+volumes:
+  caddy:

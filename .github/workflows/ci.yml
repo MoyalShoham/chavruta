@@ -80,3 +80,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Boot the stack with the demo library and check it through nginx
         run: scripts/smoke.sh
+      - name: Boot it as a closed pilot (HTTPS, invite code, quota, backup)
+        run: scripts/smoke-pilot.sh
