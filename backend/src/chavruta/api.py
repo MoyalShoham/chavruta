@@ -15,6 +15,7 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
@@ -30,7 +31,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, services
+from chavruta import anatomy, billing, dictionary, services
 from chavruta.answer import Chavruta
 from chavruta.budget import BudgetExceededError
 from chavruta.config import Settings
@@ -539,6 +540,26 @@ def create_app(state: AppState) -> FastAPI:
                 }
             )
         return {"ref": ref, "groups": groups, "total": len(seen)}
+
+    @app.get("/api/words")
+    def words(
+        word: Annotated[str, Query(min_length=1, max_length=40)],
+        ref: Annotated[str, Query(pattern=REF_PATTERN)],
+        user: Me,
+        st: State,
+    ) -> dict[str, Any]:
+        """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
+        lexicons whose license is not open listed as not shown. No model, so it is free. The passage
+        has to be one the app can open, so this is not a way to send Sefaria anything else."""
+        section = re.sub(r"^(Rashi|Tosafot) on ", "", ref).split(":")[0]
+        if ref not in st.library.index.by_ref and st.shas.normalize(section) is None:
+            raise HTTPException(422, "a word is looked up in a passage of the library or a daf")
+        try:
+            return dictionary.lookup(st.sefaria, word, ref)
+        except dictionary.WordError as e:
+            raise HTTPException(422, str(e)) from e
+        except SefariaError as e:
+            raise HTTPException(502, "Sefaria could not be reached for the dictionary") from e
 
     # ---- notes ----------------------------------------------------------------------------------
 

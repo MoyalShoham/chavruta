@@ -49,6 +49,7 @@ const strings = {
   addNote: { he: 'הוספת הערה', en: 'Add a note' },
   save: { he: 'שמירה', en: 'Save' },
   cancel: { he: 'ביטול', en: 'Cancel' },
+  close: { he: 'סגירה', en: 'Close' },
   delete: { he: 'מחיקה', en: 'Delete' },
   edit: { he: 'עריכה', en: 'Edit' },
   makeCards: { he: 'כרטיסי חזרה', en: 'Review cards' },
@@ -79,6 +80,33 @@ const strings = {
     he: 'לדף הזה אין תרגום אנגלי ברישיון פתוח.',
     en: 'This daf has no openly licensed English translation.',
   },
+  dictionary: { he: 'מילון', en: 'Dictionary' },
+  lookingUp: { he: 'רגע, מחפשים במילון…', en: 'Looking it up…' },
+  noEntry: {
+    he: 'המילה לא נמצאה במילונים. אפשר לראות איפה עוד היא מופיעה:',
+    en: 'This word is not in the dictionaries. You can see where else it appears:',
+  },
+  searchSefaria: { he: 'חיפוש בספריא', en: 'Search Sefaria' },
+  noDictionary: {
+    he: 'המילון לא זמין כרגע. אפשר לנסות שוב בעוד רגע.',
+    en: 'The dictionary is not available right now. Try again in a moment.',
+  },
+  abbreviation: {
+    he: 'זה קיצור, ראשי תיבות או מספר באותיות. המילון מסביר רק מילים שלמות.',
+    en: 'This is an abbreviation, or a number written in letters. The dictionary explains whole words only.',
+  },
+  wordHint: {
+    he: 'מילה לא מוכרת? לחצו עליה והיא תיפתח במילון. ההסברים במילון, של יסטרוב, כתובים באנגלית.',
+    en: "A word you don't know? Tap it to open it in Jastrow's dictionary.",
+  },
+  wordHelp: {
+    he: 'Enter פותח את המילה במילון. חצים ימינה ושמאלה עוברים בין המילים.',
+    en: 'Enter opens the word in the dictionary. The left and right arrows move between words.',
+  },
+  lexJastrow: { he: 'מילון יסטרוב', en: 'Jastrow' },
+  lexBdb: { he: 'מילון BDB לתנ״ך', en: 'BDB (Hebrew Bible)' },
+  lexBdbAramaic: { he: 'מילון BDB לארמית שבתנ״ך', en: 'BDB (Biblical Aramaic)' },
+  lexKlein: { he: 'מילון קליין', en: 'Klein' },
   notShown: { he: 'לא הוצגו, ברישיון שאינו פתוח:', en: 'Not shown, license not open:' },
   anatomy: { he: 'אנטומיה', en: 'Anatomy' },
   anatomyTitle: {

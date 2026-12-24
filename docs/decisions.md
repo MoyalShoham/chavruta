@@ -718,3 +718,37 @@ an address that can be sent to a friend.
 - **The proxy's word is taken from one address.** Behind Caddy every client looked like Caddy, and
   the throttles would have been shared by all. nginx now believes `X-Forwarded-For` only from the
   address the pilot gives Caddy.
+
+## 23. A word of the daf in the dictionary: Jastrow and BDB, read from Sefaria
+
+**Decision:** a click on a word of the Gemara, or of Rashi or Tosafot in Hebrew, opens a card with
+its entries in the open dictionaries Sefaria serves.
+
+- **Why:** a beginner's first wall on a daf is the Aramaic. Sefaria already serves Jastrow, and it
+  is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
+- **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
+  `lookup_ref`. The word is sent as letters only, without niqqud; Sefaria strips prefixes itself
+  (וְאָמַר finds אמר). The passage has to be one the app can open. It is not a question: it costs no
+  model call and does not count against the free quota.
+- **A word ends at a maqaf** (and at paseq and sof pasuq), as in keyword search (decision 6).
+- **An abbreviation is not looked up.** Without its mark, א״ל or ר׳ is the letters of another word,
+  and a lexicon answers with that word's meaning. About one word in 25 of the amudim in the tests is
+  one, so the card says what it is instead. Expanding them would need a list with a source.
+- **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
+  license of each lexicon is read from Sefaria's version list of its index. Only Jastrow
+  (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any other lexicon in the
+  response is cut to its name before it is cached, and listed as "not shown" with its license
+  (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so no license to check,
+  and is not shown either. A candidate whose license stops being open is dropped the same way.
+- **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
+  the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
+  on Sefaria.
+- **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
+  empty answer, and the card offers a search on Sefaria instead of guessing. A license that could not
+  be read is an error when nothing else can be shown, never "not found".
+- **Found without being told:** a line above the daf says that words can be tapped, until the learner
+  has opened one (remembered in the browser, as in decision 20). The open word stays marked, and on a
+  phone it moves above the card.
+- **From the keyboard:** each text is one tab stop, the arrows move between its words and Enter opens
+  one, so a daf does not take hundreds of tabs. The card takes the focus and gives it back.
+- **Not done:** English text and notes are not clickable, and the definitions are in English only.

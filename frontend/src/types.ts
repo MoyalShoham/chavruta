@@ -247,3 +247,36 @@ export interface CorpusOverview {
   relevance_threshold: number
   llm_mode: string
 }
+
+/** A run of a definition: plain text, a passage it cites, or italics. */
+export interface WordRun {
+  text: string
+  ref?: string
+  i?: boolean
+}
+
+export interface WordSense {
+  depth: number
+  number?: string
+  grammar?: string
+  form?: string
+  runs?: WordRun[]
+}
+
+export interface WordEntry {
+  headword: string
+  lexicon: string
+  version: string
+  license: string
+  senses: WordSense[]
+}
+
+export interface WordLookup {
+  word: string
+  letters: string
+  ref: string
+  /** initials or a shortened word: not looked up */
+  abbreviation: boolean
+  entries: WordEntry[]
+  skipped: { lexicon: string; license: string }[]
+}

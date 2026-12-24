@@ -22,23 +22,8 @@ import {
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
+import { remember, remembered } from '../remember'
 import type { Sugya } from '../types'
-
-/** A flag kept in the browser, for hints a learner has already seen. */
-function remembered(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
-function remember(key: string) {
-  try {
-    localStorage.setItem(key, '1')
-  } catch {
-    /* storage unavailable */
-  }
-}
 
 const reducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
