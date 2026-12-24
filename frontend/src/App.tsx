@@ -97,6 +97,8 @@ export function App() {
   }, [])
 
   const setTab = (k: Tab) => {
+    // another screen starts at its top, not as far down as they were in the daf
+    if (k !== tab) document.documentElement.scrollTop = 0
     setTabState(k)
     setArrival(null)
     goTo(k === 'learn' ? { tab: k, ref: sugyaRef, step } : { tab: k })
@@ -186,6 +188,7 @@ export function App() {
 
   /** Opens a daf from another screen: at its beginning, at the line its ref names, or at a step. */
   const open = (ref: string, at?: number, andPlay = false) => {
+    document.documentElement.scrollTop = 0
     setSugyaRef(ref)
     setStep(at ?? 0)
     setPlay(andPlay)

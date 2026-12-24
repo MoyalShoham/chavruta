@@ -9,7 +9,7 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../account'
 import { anatomyOf } from '../anatomy'
 import { api, del, post } from '../api'
@@ -27,19 +27,27 @@ type Open = (ref: string, step?: number) => void
 
 function Review({ onOpen }: { onOpen: Open }) {
   const { t } = useI18n()
-  const [due, setDue] = useState<Card[]>([])
+  const [due, setDue] = useState<Card[] | null>(null)
   const [revealed, setRevealed] = useState(false)
   const { failed, attempt } = useAttempt()
   const load = () => api<Card[]>('/api/cards?due=true').then(setDue)
   useEffect(() => {
     attempt(load)
   }, [])
-  const card = due[0]
+  const card = due?.[0]
   const step = card?.step ?? null
   // where the words of a card from a step come from; an anatomy written by hand needs no notice
   const written = card && step !== null && !anatomyOf(sectionOf(card.ref))
+  // the button that was pressed is gone: the focus goes to what it brought, the answer or the next card
+  const face = useRef<HTMLDivElement>(null)
+  const pressed = useRef(false)
+  useEffect(() => {
+    if (pressed.current) face.current?.focus({ preventScroll: true })
+    pressed.current = false
+  }, [revealed, card?.id])
   const grade = (g: number) => {
     if (!card) return
+    pressed.current = true
     attempt(async () => {
       await post(`/api/cards/${card.id}/review`, { grade: g })
       setRevealed(false)
@@ -51,13 +59,17 @@ function Review({ onOpen }: { onOpen: Open }) {
       <h3 className="card-title">
         <Layers size={19} aria-hidden="true" />
         {t('dueCards')}
-        <span className="count">{due.length}</span>
+        {due && <span className="count">{due.length}</span>}
       </h3>
       {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
-      {!card && !failed && <EmptyState icon={<Check size={24} />} title={t('noDue')} />}
+      {due?.length === 0 && !failed && (
+        <EmptyState icon={<Check size={24} />} title={t('noDue')}>
+          {t('noDueHint')}
+        </EmptyState>
+      )}
       {card && (
         <div className="flashcard">
-          <div className="face">
+          <div className="face" ref={face} tabIndex={-1}>
             <p className="muted small">
               <Place of={card.ref} />
             </p>
@@ -90,7 +102,13 @@ function Review({ onOpen }: { onOpen: Open }) {
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setRevealed(true)}>
+            <button
+              type="button"
+              onClick={() => {
+                pressed.current = true
+                setRevealed(true)
+              }}
+            >
               {t('show')}
             </button>
           )}
@@ -287,6 +305,7 @@ function MyStudy({ onOpen }: { onOpen: Open }) {
             : () => attempt(() => post('/api/plans', { kind: 'daf_yomi' }).then(loadPlans))
         }
       />
+      <Review onOpen={onOpen} />
       <section className="card plans-card">
         <h3 className="card-title">
           <ListChecks size={19} aria-hidden="true" />
@@ -331,7 +350,6 @@ function MyStudy({ onOpen }: { onOpen: Open }) {
           </button>
         </form>
       </section>
-      <Review onOpen={onOpen} />
     </div>
   )
 }

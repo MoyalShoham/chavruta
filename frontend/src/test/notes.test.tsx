@@ -87,10 +87,11 @@ describe('the notes screen', () => {
     expect(screen.getByText('אין הערה עם המילים האלה.')).toBeInTheDocument()
   })
 
-  it('opens the daf at the line of the note, and Back returns to the notes', async () => {
+  it('opens the daf at the line of the note, and Back returns to the same search', async () => {
     serve({ notes: NOTES })
     at('/notes')
     app()
+    await userEvent.type(await screen.findByRole('searchbox'), 'ברכות לז ב')
     await userEvent.click(
       await screen.findByRole('button', { name: 'שורה 5, לפתוח בדף: ברכות ל״ז ע״ב' }),
     )
@@ -100,7 +101,11 @@ describe('the notes screen', () => {
     expect(line).toHaveFocus()
     expect(line).toHaveClass('came')
     window.history.back()
-    expect(await screen.findByText('לשאול את הרב')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox')).toHaveValue('ברכות לז ב')
+    const opened = await screen.findByRole('button', { name: /^שורה 5/ })
+    await waitFor(() => expect(opened).toHaveFocus())
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(window.history.state).toBeNull()
   })
 
   it('opens at the line from its address, and starts the next daf at its beginning', async () => {
@@ -130,6 +135,19 @@ describe('the notes screen', () => {
       expect(scrolled.slice(times)).toEqual(touched ? [] : ['Arakhin 14a:2'])
       cleanup()
     }
+  })
+
+  it('starts at its top, however far down the daf was', async () => {
+    serve({ notes: NOTES })
+    at('/daf/Berakhot_37b')
+    app()
+    await screen.findByRole('combobox', { name: /דף/ })
+    document.documentElement.scrollTop = 4000
+    const nav = within(screen.getByRole('navigation', { name: 'main' }))
+    await userEvent.click(nav.getByRole('button', { name: 'סוגיה' })) // where they are: nothing moves
+    expect(document.documentElement.scrollTop).toBe(4000)
+    await userEvent.click(nav.getByRole('button', { name: 'הערות' }))
+    expect(document.documentElement.scrollTop).toBe(0)
   })
 
   it('says what notes are for while there are none', async () => {
@@ -224,8 +242,9 @@ describe('a note', () => {
     at('/daf/Arakhin_14a')
     app()
     const line = within((await screen.findByText(/מלתא/)).closest('article')!)
-    await userEvent.click(line.getByRole('button', { name: /הוספת הערה|הערה/ }))
-    await userEvent.type(line.getByRole('textbox'), 'לחזור לזה')
+    await userEvent.click(line.getByRole('button', { name: /הערה/ }))
+    expect(line.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('לחזור לזה')
     await userEvent.click(line.getByRole('button', { name: 'שמירה' }))
     await line.findByText('לחזור לזה')
     await userEvent.click(line.getByRole('button', { name: 'מחיקה: ערכין י״ד ע״א, שורה 1' }))

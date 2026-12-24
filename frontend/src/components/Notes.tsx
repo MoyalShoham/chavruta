@@ -226,11 +226,33 @@ function grouped(entries: Entry[]): Group[] {
   return groups
 }
 
+/** What this screen keeps in its entry of the browser's history when a note is opened from it. */
+interface Left {
+  notesTyped: string
+  noteOpened: number
+}
+const leftBehind = (): Partial<Left> => (window.history.state ?? {}) as Partial<Left>
+
 /** The learner's notes: by tractate and daf, with a box to find one, each opening at its line. */
 export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   const { t, lang } = useI18n()
   const [entries, setEntries] = useState<Entry[] | null>(null)
-  const [typed, setTyped] = useState('')
+  const [back] = useState(leftBehind)
+  const [typed, setTyped] = useState(back.notesTyped ?? '')
+  const read = entries !== null
+  // Back from the daf: the same search, at the note that was opened
+  useEffect(() => {
+    if (!read || back.noteOpened === undefined) return
+    window.history.replaceState(null, '') // once, and never for whoever signs in here next
+    const button = document.getElementById(`note-${back.noteOpened}`)
+    button?.scrollIntoView?.({ block: 'center' })
+    button?.focus({ preventScroll: true })
+  }, [read])
+  const open = (note: Note) => {
+    const left: Left = { notesTyped: typed, noteOpened: note.id }
+    window.history.replaceState(left, '')
+    onOpen(note.ref)
+  }
   const { failed, attempt } = useAttempt()
   useEffect(() => {
     attempt(() =>
@@ -311,10 +333,11 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
                       onChange={changed(e.key)}
                       lead={
                         <button
+                          id={`note-${e.note.id}`}
                           type="button"
                           className="note-ref"
                           aria-label={`${line(e)}, ${t('openThere')}: ${placeLabel(e.place.section, lang)}`}
-                          onClick={() => onOpen(e.note.ref)}
+                          onClick={() => open(e.note)}
                         >
                           {line(e)}
                           <ArrowRight size={15} className="flip-rtl" aria-hidden="true" />

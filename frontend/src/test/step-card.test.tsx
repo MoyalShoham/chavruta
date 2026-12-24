@@ -256,6 +256,41 @@ describe('reviewing a card from a step', () => {
   })
 })
 
+describe('the cards that are due', () => {
+  it('goes from card to card by keyboard, and says what to do when there are none', async () => {
+    let read: () => void = () => undefined
+    const first = new Promise<void>((done) => (read = done))
+    const cards = [card({ step: null, front: 'ראשון' }), card({ id: 2, step: null, front: 'שני' })]
+    serve({ cards })
+    vi.stubGlobal(
+      'fetch',
+      ((plain) => (url: string, init?: RequestInit) =>
+        url.startsWith('/api/cards?') ? first.then(() => plain(url, init)) : plain(url, init))(
+        fetch,
+      ),
+    )
+    at('/study')
+    app()
+    await screen.findByText('ערכין י״ד')
+    // nothing is said of the cards before they are known
+    expect(screen.queryByText('אין כרטיסים לחזרה היום.')).toBeNull()
+    read()
+    await screen.findByText('ראשון')
+    screen.getByRole('button', { name: 'הצגת התשובה' }).focus()
+    await userEvent.keyboard('{Enter}')
+    const face = screen.getByText('ראשון').closest('.face')
+    expect(face).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'שוב' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect((await screen.findByText('שני')).closest('.face')).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'הצגת התשובה' }))
+    await userEvent.click(screen.getByRole('button', { name: 'קל' }))
+    expect(await screen.findByText('אין כרטיסים לחזרה היום.')).toBeInTheDocument()
+    expect(screen.getByText(/אפשר לשמור לחזרה כל שלב/)).toBeInTheDocument()
+  })
+})
+
 describe('a session on a phone, from the daf to the next day', () => {
   it('goes to a daf, enlarges it, writes a note, saves a step, reviews it and finds the note', async () => {
     const { state, asked } = serve()

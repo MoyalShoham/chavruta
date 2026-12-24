@@ -68,6 +68,10 @@ export const daily = {
     he: 'השלב הזה השתנה מאז שנשמר. כדאי לפתוח אותו בדף, ואפשר לשמור אותו מחדש.',
     en: 'This step has changed since it was saved. Open it in the daf to see, and save it again if you like.',
   },
+  noDueHint: {
+    he: 'אפשר לשמור לחזרה כל שלב באנטומיה של סוגיה, או לכתוב כרטיס לכל שורה בדף.',
+    en: 'Any step in the anatomy of a sugya can be saved for review, and any line of a daf can have a card.',
+  },
   openStep: { he: 'לפתוח את השלב בדף', en: 'Open the step in the daf' },
   openLine: { he: 'לפתוח בדף', en: 'Open in the daf' },
   errStepSaved: {

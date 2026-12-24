@@ -66,6 +66,15 @@ function NoteEditor({
   const [body, setBody] = useState('')
   const [open, setOpen] = useState(false)
   const { failed, attempt } = useAttempt()
+  // one tap opens the box ready to write in, and closing it gives the button back
+  const opener = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (open) box.current?.focus()
+    else if (wasOpen.current) opener.current?.focus({ preventScroll: true })
+    wasOpen.current = open
+  }, [open])
   useForget(() => {
     setOpen(false)
     setBody('')
@@ -73,6 +82,7 @@ function NoteEditor({
   if (!open)
     return (
       <button
+        ref={opener}
         type="button"
         className="ghost"
         onClick={(e) => stops('note', e.currentTarget) || setOpen(true)}
@@ -98,10 +108,12 @@ function NoteEditor({
       }}
     >
       <textarea
+        ref={box}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         dir="auto"
         rows={2}
+        maxLength={10_000}
         aria-label={t('addNote')}
       />
       <button type="submit" disabled={!body.trim()}>
