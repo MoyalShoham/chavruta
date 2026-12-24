@@ -67,6 +67,15 @@ main:focus {
   margin-inline: auto;
 }
 
+/* the wrapper only hides what is in it; it takes no part in the layout */
+.personal {
+  display: contents;
+}
+
+.signed-out {
+  justify-items: center;
+}
+
 .guest-account {
   display: flex;
   flex-wrap: wrap;

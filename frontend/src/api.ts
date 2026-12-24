@@ -32,11 +32,11 @@ export function onClosed(listener: ClosedListener): () => void {
   return () => closedListeners.delete(listener)
 }
 
-type GuestListener = () => void
+type GuestListener = (refused: boolean) => void
 const guestListeners = new Set<GuestListener>()
 
 /** Called when the server took a request for one of someone who is not signed in: it refused it for
- * that, or answered as it does a guest, with nothing personal. */
+ * that (`refused`), or answered as it does a guest, with nothing personal. */
 export function onTakenForGuest(listener: GuestListener): () => void {
   guestListeners.add(listener)
   return () => guestListeners.delete(listener)
@@ -64,7 +64,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   // not of /api/me, which is how the listener finds out for certain
   if (path !== '/api/me' && (response.status === 401 || response.headers.get(VIEWER) === 'guest'))
-    guestListeners.forEach((l) => l())
+    guestListeners.forEach((l) => l(response.status === 401))
   if (response.status === 204) return undefined as T
   let body: unknown = null
   try {

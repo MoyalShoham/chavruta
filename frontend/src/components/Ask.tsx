@@ -70,7 +70,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     null,
   )
   const opening = useAttempt()
-  const { refresh } = useAccount()
+  const { refresh, session } = useAccount()
   const [history, setHistory] = useState<ConversationSummary[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const bottom = useRef<HTMLDivElement>(null)
@@ -88,6 +88,13 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     setFailed(null)
     void loadHistory()
   }, [anchorRef])
+
+  // the list could not be read while they were signed out
+  const readIn = useRef(session)
+  useEffect(() => {
+    if (readIn.current !== session) void loadHistory()
+    readIn.current = session
+  }, [session])
 
   // A block, not an expression: newer Chrome returns a Promise from scrollIntoView, and React
   // treats whatever an effect returns as its clean-up (the app went blank after signing in).

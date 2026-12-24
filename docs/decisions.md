@@ -1017,6 +1017,15 @@ overloaded, a bare 500.
   anything. The screen stays also on a server that is closed to guests, where it used to give way to the
   sign-in page and take a half-written question with it. Closing the dialog leaves the message with its
   button, and a line above the page.
+- **A session that ended with nobody pressing anything hides what is personal.** The app looks when the tab
+  is in view again, and every five minutes while it is, and by then someone else may be at a shared
+  computer. The daf stays, since anyone may read it. Notes, conversations, cards, plans, explained lines and
+  whatever was being written are hidden, not thrown away, and are back once the same person signs in. What
+  was just refused stays in view behind the sign-in, or it could not be seen what it goes on with; it is
+  hidden too at the next look.
+- **Another tab can sign someone else in,** since the tabs of a browser share the cookie. The app finds out
+  when the first tab is in view again, and starts it anew for that account: its notes, its plan, no
+  conversation or chavruta of the one before.
 - **No connection is a reason too** (`offline`), given by the app itself. While the server cannot be
   reached, a line above the page says so, and what is open stays open.
 - **A form's error names the field, never the value,** because the value may be a password. FastAPI's own

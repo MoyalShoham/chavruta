@@ -29,7 +29,7 @@ interface Props {
  */
 export function LineActions({ refName, label, gemara, saved, children }: Props) {
   const { t } = useI18n()
-  const { user, refresh } = useAccount()
+  const { user, away, refresh } = useAccount()
   const { need, stops, prompt } = useNeedsAccount()
   const [view, setView] = useState<'closed' | 'cost' | 'open'>('closed')
   const [busy, setBusy] = useState(false)
@@ -106,7 +106,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
 
   return (
     <>
-      <div id={panel} aria-live="polite">
+      <div id={panel} aria-live="polite" hidden={!!away}>
         {view === 'cost' && usage && usage.left <= 0 && <Upgrade reason="quota" />}
         {view === 'cost' && usage && usage.left > 0 && (
           <div className="explained">
@@ -164,7 +164,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
           <Lightbulb size={16} aria-hidden="true" />
           {t(gemara ? 'explainLine' : 'explainPassage')}{' '}
           <span className="sr-only">{refName.split(':').slice(-1)[0]}</span>
-          {(answer?.status === 'answered' || saved !== undefined) && (
+          {!away && (answer?.status === 'answered' || saved !== undefined) && (
             <span className="tag">{t('explainKept')}</span>
           )}
         </button>

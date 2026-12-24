@@ -171,6 +171,11 @@ export const door = {
     he: 'צריך להיכנס שוב לחשבון. אחרי הכניסה תמשיכו מאותו מקום.',
     en: 'You need to sign in again. After that you go on from the same place.',
   },
+  sessionEnded: { he: 'צריך להיכנס שוב לחשבון', en: 'You need to sign in again' },
+  hiddenTillBack: {
+    he: 'בינתיים מה ששמור בחשבון, ומה שהתחלתם לכתוב, לא מוצג כאן.',
+    en: 'Until then, what is kept in the account, and what you began to write, is not shown here.',
+  },
   errCredentials: {
     he: 'שם המשתמש או הסיסמה לא נכונים.',
     en: 'The username or the password is not right.',
