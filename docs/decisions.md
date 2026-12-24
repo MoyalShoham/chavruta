@@ -775,7 +775,8 @@ its entries in the open dictionaries Sefaria serves.
 **Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
 app reads from it one of eight types: source, statement, question, challenge, rejection, answer,
 proof, conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row
-of chips above it counts the types. Choosing one says in a line what it is, and fades the other steps.
+of chips above it counts the types. Choosing one says in a line what it is, and the other steps lose
+their colours and weight, but stay easy to read, since they can still be opened.
 
 - **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
   are the challenges, and what answers each one" now sees it at a glance. The idea is from
@@ -785,10 +786,15 @@ of chips above it counts the types. Choosing one says in a line what it is, and 
   prompt (decision 19), so a type field would change the prompt and every recording for no new
   information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
 - **A rejection is a type of its own.** A דחייה may turn down a proof or an answer, so counting it
-  with the answers was wrong on Berakhot 37b, where it turns one down. A term used in more than one
-  way (שמע מינה, מעשה) has no type.
-- **Checked:** a test fails if a step of a hand-written anatomy has a term with no type. A
-  generated step whose term has none is drawn grey, as "other", rather than guessed.
+  with the answers was wrong on Berakhot 37b, where it turns one down.
+- **No label is better than a doubtful one.** A term used in more than one way (שמע מינה, מעשה, סברא,
+  שיטה, דיוק, or וכי תימא alone) has no type, and its step is drawn grey, as "other", with its own
+  name. Terms are matched as whole words, the longest first: הלכה למשה מסיני is not a conclusion, and
+  תניא נמי הכי and תניא כוותיה bring a baraita as support, so they are proofs and not sources.
+- **A מימרא is what an amora says, and only that.** The branches of a question of the Gemara (אפשרות
+  שנייה, after למאי) were counted with the statements; they belong to the question.
+- **Checked:** a test holds the exact type of every step of the hand-written anatomies, written out by
+  hand, including the one that has none (the דיוק on Bava Metzia 94a).
 - **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
   needs Sefaria's topics data.
 
