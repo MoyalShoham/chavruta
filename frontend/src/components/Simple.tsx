@@ -82,12 +82,10 @@ export function Login({
           ...(needsCode && { code }),
         })
       : post<User>('/api/session', { username, password })
-    request
-      .then(onSignedIn)
-      .catch((err: unknown) => {
-        if (creating && err instanceof ApiError && err.status === 403) setError(t('wrongInvite'))
-        else setError(err instanceof ApiError ? err.message : String(err))
-      })
+    request.then(onSignedIn).catch((err: unknown) => {
+      if (creating && err instanceof ApiError && err.status === 403) setError(t('wrongInvite'))
+      else setError(err instanceof ApiError ? err.message : String(err))
+    })
   }
   const title = creating ? t('signUp') : t('signIn')
   return (
