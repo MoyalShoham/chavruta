@@ -6,7 +6,8 @@
   the app is closed on Shabbat and Yom Tov in the backend, not only on screen. (The payment
   provider's webhook is not a learner's request, and is answered then too.)
 - With billing on, a model call by an account without a subscription is counted against the free
-  plan's quota, and answered 402 when it is spent (billing.py).
+  plan's quota before it is made and given back if it fails, and answered 402 when the quota is
+  spent (billing.py).
 - With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
 - Every route needs an account unless guests.py names it: `gate` runs before all of them. Reading is
   open to guests while CHAVRUTA_GUEST_READING is on; nothing they can reach calls the model.
@@ -18,10 +19,9 @@ from __future__ import annotations
 import hmac
 import json
 import logging
-import re
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Annotated, Any
@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -53,97 +53,111 @@ CLIENT_HEADER = "X-Chavruta-Client"
 REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
 WEBHOOK_PATH = "/api/billing/paddle"
 OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
+PASSWORDS = ("password", "current", "new_password")
 log = logging.getLogger(__name__)
 
 
-class Login(BaseModel):
+class Body(BaseModel):
+    """What a request sends. PostgreSQL's text cannot hold a NUL character, and nobody types one: it
+    comes along with a paste, so it is dropped, here for every field, instead of failing the request
+    when it is stored. A password is taken as it is; only its hash is stored."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _without_nul(cls, value: Any, info: ValidationInfo) -> Any:
+        return (
+            value.replace("\0", "") if isinstance(value, str) and info.field_name not in PASSWORDS else value
+        )
+
+
+class Login(Body):
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
 
 
-class SignupIn(BaseModel):
+class SignupIn(Body):
     username: str = Field(pattern=services.USERNAME_PATTERN)
     password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
     display_name: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=200)
 
 
-class PasswordIn(BaseModel):
+class PasswordIn(Body):
     current: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     new_password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
 
 
-class PasswordResetIn(BaseModel):
+class PasswordResetIn(Body):
     token: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
 
 
-class AccountPlanIn(BaseModel):
+class AccountPlanIn(Body):
     plan: Tier
     until: datetime | None = None
 
 
-class AskIn(BaseModel):
+class AskIn(Body):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
     mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
 
 
-class NoteIn(BaseModel):
+class NoteIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     body: str = Field(min_length=1, max_length=10_000)
 
 
-class CardIn(BaseModel):
+class CardIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     front: str = Field(min_length=1, max_length=1000)
     back: str = Field(min_length=1, max_length=2000)
     origin: str = Field(default="manual", pattern="^(manual|suggested)$")
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(Body):
     grade: int = Field(ge=0, le=5)
 
 
-class PlanIn(BaseModel):
+class PlanIn(Body):
     kind: str = Field(pattern="^(daf_yomi|work)$")
     work_title: str | None = Field(default=None, max_length=200)
     per_day: int = Field(default=1, ge=1, le=50)
     start_date: date | None = None
 
 
-class ProgressIn(BaseModel):
+class ProgressIn(Body):
     unit: str = Field(pattern=REF_PATTERN)
 
 
-class AnatomyIn(BaseModel):
+class AnatomyIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
 
 
-class ReportIn(BaseModel):
+class ReportIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     step: int | None = Field(default=None, ge=0, le=200)
     body: str = Field(min_length=1, max_length=2000)
 
 
-class AnatomyReviewIn(BaseModel):
+class AnatomyReviewIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     status: str = Field(pattern="^(draft|reviewed)$")
 
 
-class CorrectionIn(BaseModel):
+class CorrectionIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     step: int = Field(ge=0, le=200)
     field: str = Field(pattern="^(kind|who|title|gloss)$")
     value: str = Field(min_length=1, max_length=2000)
 
 
-class EnabledIn(BaseModel):
+class EnabledIn(Body):
     enabled: bool
 
 
-class StrictnessIn(BaseModel):
+class StrictnessIn(Body):
     strictness: str = Field(pattern="^(strict|balanced|lenient)$")
 
 
@@ -164,6 +178,7 @@ class AppState:
     shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
     paddle: billing.Paddle | None = None  # None until Paddle's key and price are configured
     guests: guests.GuestLimits = field(default_factory=guests.GuestLimits)
+    asking: services.OneAtATime = field(default_factory=services.OneAtATime)  # one question sent twice
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -402,26 +417,31 @@ def create_app(state: AppState) -> FastAPI:
     def free_plan(st: AppState, user: User) -> bool:
         return st.settings.billing and not billing.is_subscriber(user, st.now())
 
-    def spend(st: AppState, s: Session, user: User) -> bool:
-        """Checks that the account may make a model call now. Returns whether the call counts against
-        the free plan's quota, so the caller records it once it succeeded."""
-        free = free_plan(st, user)
-        if free:
+    @contextmanager
+    def model_call(st: AppState, s: Session, user: User) -> Iterator[None]:
+        """One call of the model for this account: refused if it may not make one now, counted against
+        the free plan's quota before it is made (billing.reserve_call), and given back if it fails,
+        whatever the failure."""
+        reserved: tuple[int, date] | None = None
+        if free_plan(st, user):
+            today = today_of(st)
             try:
-                billing.check_quota(
-                    s, user, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
+                billing.reserve_call(
+                    s, user, today, st.settings.free_calls_per_day, st.settings.free_calls_per_month
                 )
             except billing.QuotaExceededError as e:
                 raise Problem(402, "quota", f"{e}; a subscription removes the limit") from e
-        if not st.limits.take(user.id):
-            raise Problem(
-                429, "call_limit", "this account has reached its limit of model calls; try again later"
-            )
-        return free
-
-    def spent(st: AppState, s: Session, user: User, free: bool) -> None:
-        if free:
-            billing.record_call(s, user, today_of(st))
+            reserved = user.id, today
+        try:
+            if not st.limits.take(user.id):
+                raise Problem(
+                    429, "call_limit", "this account has reached its limit of model calls; try again later"
+                )
+            yield
+        except BaseException:
+            if reserved:
+                billing.release_call(s, *reserved)
+            raise
 
     def paddle_of(st: AppState) -> billing.Paddle:
         if not st.settings.billing or st.paddle is None:
@@ -488,22 +508,36 @@ def create_app(state: AppState) -> FastAPI:
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise Problem(422, "not_in_library", "that passage is not in the library")
-        free = spend(st, s, user)
+        if body.mode != "explain" or not anchor or body.conversation_id is not None:
+            return answer_to(st, s, user, body)
+        s.commit()  # nothing of the database is held while waiting
+        try:
+            # Asked again after the connection dropped, a line is explained once: the second request
+            # waits for the first, and gets the explanation it kept.
+            with st.asking.turn((user.id, anchor)):
+                return services.kept_explanation(s, user, anchor) or answer_to(st, s, user, body)
+        except services.BusyError as e:
+            raise Problem(
+                409, "still_answering", "this question is still being answered; try again in a moment"
+            ) from e
+
+    def answer_to(st: AppState, s: Session, user: User, body: AskIn) -> dict[str, Any]:
         reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
-            result: dict[str, Any] = guarded(
-                lambda: services.ask(
-                    s,
-                    st.bot,
-                    user,
-                    body.question,
-                    body.conversation_id,
-                    body.mode,
-                    anchor,
-                    reader.passage,
-                    reader.passage_in_context,
+            with model_call(st, s, user):
+                result: dict[str, Any] = guarded(
+                    lambda: services.ask(
+                        s,
+                        st.bot,
+                        user,
+                        body.question,
+                        body.conversation_id,
+                        body.mode,
+                        body.anchor_ref,
+                        reader.passage,
+                        reader.passage_in_context,
+                    )
                 )
-            )
         except (SefariaError, DafError) as e:
             raise Problem(
                 502, "sefaria", "Sefaria could not be reached to read that daf; try again later"
@@ -519,7 +553,6 @@ def create_app(state: AppState) -> FastAPI:
                 "No API key is configured and this question has no recorded answer. "
                 "Try one of the sample questions, or set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
             ) from e
-        spent(st, s, user, free)
         return result
 
     @app.get("/api/conversations")
@@ -631,9 +664,9 @@ def create_app(state: AppState) -> FastAPI:
             if free_plan(st, user):
                 raise Problem(402, "subscription", "writing a new anatomy needs a subscription")
             _, _, chunks, commentary, _ = _daf_text(st, ref)
-            spend(st, s, user)
             try:
-                written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
+                with model_call(st, s, user):
+                    written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
             except MissingRecordingError as e:
                 raise Problem(
                     503,
@@ -721,14 +754,14 @@ def create_app(state: AppState) -> FastAPI:
     ) -> dict[str, Any]:
         """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
         lexicons whose license is not open listed as not shown. No model, so it is free. The passage
-        has to be one the app can open, so this is not a way to send Sefaria anything else; and a
+        has to be written exactly as the app names its lines: Sefaria is asked with it, and the answer
+        is cached under it, so this is not a way to send Sefaria, or keep on disk, anything else; and a
         guest's word has to stand in it, so there is an end to what guests can make the cache keep."""
-        section = re.sub(r"^(Rashi|Tosafot) on ", "", ref).split(":")[0]
-        if ref not in st.library.index.by_ref and st.shas.normalize(section) is None:
+        if ref not in st.library.index.by_ref and not st.shas.is_line(ref):
             raise Problem(422, "not_in_library", "a word is looked up in a passage of the library or a daf")
         try:
             with fetching(request, st, viewer):
-                if viewer is None and not _stands_in(st, word, ref, section):
+                if viewer is None and not _stands_in(st, word, ref):
                     raise dictionary.WordError("that word is not in the passage")
                 return dictionary.lookup(st.sefaria, word, ref)
         except dictionary.WordError as e:
@@ -779,19 +812,18 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/cards/suggest")
     def suggest(body: ProgressIn, user: Me, s: Db, st: State) -> list[dict[str, str]]:
-        free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)
         try:
-            result: list[dict[str, str]] = guarded(
-                lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
-            )
+            with model_call(st, s, user):
+                result: list[dict[str, str]] = guarded(
+                    lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
+                )
         except (SefariaError, DafError) as e:
             raise Problem(
                 502, "sefaria", "Sefaria could not be reached to read that daf; try again later"
             ) from e
         except MissingRecordingError as e:
             raise Problem(503, "no_model", "No API key is configured, so cards cannot be suggested.") from e
-        spent(st, s, user, free)
         return result
 
     @app.post("/api/cards/{card_id}/review")
@@ -952,10 +984,10 @@ def set_session_cookie(response: Response, token: str, st: AppState) -> None:
     )
 
 
-def _stands_in(st: AppState, word: str, ref: str, section: str) -> bool:
+def _stands_in(st: AppState, word: str, ref: str) -> bool:
     """Whether a passage has these letters: a line of the library, or of a daf read from Sefaria."""
     passage = st.library.index.by_ref.get(ref, [])
-    section = st.shas.normalize(section) or section
+    section = ref.partition(":")[0].removeprefix("Rashi on ").removeprefix("Tosafot on ")
     if not passage and section not in st.library.by_section:
         daf = DafReader(st.sefaria, st.shas).read(section)
         passage = [c for c in (*daf.chunks, *daf.commentary) if c.ref == ref]

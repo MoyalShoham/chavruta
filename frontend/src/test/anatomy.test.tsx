@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
-import { moveOf } from '../anatomy/moves'
+import { moveOf, type MoveType } from '../anatomy/moves'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
-import { AnatomyPanel } from '../components/Anatomy'
+import { AnatomyPanel, stepDuration } from '../components/Anatomy'
 import { I18nProvider } from '../i18n'
 import type { Sugya } from '../types'
 import daf from './anatomy-daf.json'
@@ -76,11 +77,62 @@ function sugyaOf(a: Anatomy): Sugya {
   }
 }
 
+/** What each step of the hand-written anatomies is, read against the daf and written out here. */
+const TYPES: Record<string, [string, MoveType | null][]> = {
+  'Berakhot 37b': [
+    ['מימרא', 'statement'],
+    ['ראיה', 'proof'],
+    ['קושיא', 'challenge'],
+    ['וכי תימא · ברייתא', 'challenge'],
+    ['תירוץ', 'answer'],
+    ['דחייה', 'rejection'],
+    ['תירוץ', 'answer'],
+    ['מסקנה · מאי הוה עלה', 'ruling'],
+    ['סייג · הלכה', 'ruling'],
+  ],
+  'Bava Batra 6a': [
+    ['משנה', 'source'],
+    ['מימרא', 'statement'],
+    ['מימרא', 'statement'],
+    ['מודה', 'statement'],
+    ['מודה', 'statement'],
+    ['מימרא', 'statement'],
+  ],
+  'Bava Batra 6b': [
+    ['מימרא', 'statement'],
+    ['מימרא', 'statement'],
+    ['שאלה · למאי?', 'question'],
+    ['אפשרות שנייה', 'question'], // a branch of that question, not something an amora says
+    ['אפשרות שלישית', 'question'],
+    ['תירוץ', 'answer'],
+    ['קושיא · מיתיבי', 'challenge'],
+    ['תירוץ · מסקנה', 'answer'],
+  ],
+  'Bava Metzia 94a': [
+    ['משנה', 'source'],
+    ['משנה', 'source'],
+    ['קושיא', 'challenge'],
+    ['תירוץ', 'answer'],
+    ['ברייתא', 'source'],
+    ['קושיא', 'challenge'],
+    ['תירוץ', 'answer'],
+    ['קושיא', 'challenge'],
+    ['מסקנא', 'ruling'],
+    ['מימרא', 'statement'],
+    ['מימרא', 'statement'],
+    ['מימרא', 'statement'],
+    ['ברייתא', 'source'],
+    ['ברייתא', 'source'],
+    ['הלכה', 'ruling'],
+    ['דיוק', null],
+  ],
+}
+
 describe.each(anatomies.map((a) => [a.ref, a] as const))('the anatomy of %s', (ref, a) => {
   const d = DAF[ref]
 
-  it('gives every step a move type the map can colour and filter', () => {
-    expect(a.steps.filter((x) => moveOf(x.kind) === null).map((x) => x.kind)).toEqual([])
+  it('gives each step the type of its move, and none where the term does not say one', () => {
+    expect(a.steps.map((x) => [x.kind, moveOf(x.kind)?.id ?? null])).toEqual(TYPES[ref])
   })
 
   it('points only at words that are in the daf, and at commentary that exists', () => {
@@ -181,8 +233,36 @@ describe('the move types', () => {
     expect(moveOf('תיקו')?.id).toBe('ruling')
     expect(moveOf('אוקימתא')?.id).toBe('answer')
     expect(moveOf('דחייה')?.id).toBe('rejection')
-    // used in more than one way, so drawn as "other" rather than guessed
-    for (const kind of ['לשון', 'מעשה', 'שמע מינה']) expect(moveOf(kind)).toBeNull()
+    expect(moveOf('שאלה: למאי')?.id).toBe('question')
+  })
+
+  it('reads a baraita that is brought as support as a proof, and one that is only cited as a source', () => {
+    expect(moveOf('תניא')?.id).toBe('source')
+    expect(moveOf('תניא נמי הכי')?.id).toBe('proof')
+    expect(moveOf('תניא כוותיה דרב')?.id).toBe('proof')
+    expect(moveOf('ברייתא · תניא נמי הכי')?.id).toBe('source') // the first part decides
+  })
+
+  it.each([
+    'לשון',
+    'מעשה',
+    'שמע מינה',
+    'סברא',
+    'שיטה',
+    'דיוק',
+    'וכי תימא',
+    'וכי תימא · תירוץ',
+    'הלכה למשה מסיני',
+    'הלכה למשה מסיני · ברייתא',
+    'משניות', // a term is a whole word, not the start of another
+    'קושיאות',
+    '',
+  ])('gives "%s" no type rather than a doubtful one', (kind) => {
+    expect(moveOf(kind)).toBeNull()
+  })
+
+  it('says of a statement only that an amora says it', () => {
+    expect(moveOf('מימרא')?.hint).toEqual({ he: 'דברים שאומר אמורא.', en: 'What an amora says.' })
   })
 
   it('filters the map to one type of move, and back', () => {
@@ -400,6 +480,53 @@ describe('an anatomy written by the model', () => {
     fireEvent.click(within(reports).getByRole('button', { name: 'טופל' }))
     await vi.waitFor(() => expect(changed).toBe(2))
     expect(sent[1]?.url).toBe('/api/anatomy/reports/7/resolve')
+  })
+
+  it.each([
+    ['a report', false, 'מצאתי טעות בשלב הזה', 'מה לא נכון בשלב הזה?'],
+    ['a correction', true, 'תיקון השלב', 'הסבר'],
+  ])('stops playing when %s is being written, so its text is kept', (_, isAdmin, opens, field) => {
+    vi.useFakeTimers()
+    try {
+      const a = written()
+      function Page() {
+        const [step, setStep] = useState(1)
+        return (
+          <AnatomyPanel
+            anatomy={a}
+            sugya={sugyaOf(a)}
+            step={step}
+            onStep={setStep}
+            onShowInDaf={() => undefined}
+            review={{ isAdmin, onChanged: () => undefined }}
+          />
+        )
+      }
+      render(
+        <I18nProvider>
+          <Page />
+        </I18nProvider>,
+      )
+      const later = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+      const shown = () => document.querySelector('.an-detail h4')!.textContent
+      fireEvent.click(screen.getByRole('button', { name: 'נגנו את הסוגיה' }))
+      later(6000) // the introduction, and then the first step
+      expect(shown()).toBe(a.steps[0]!.title)
+      fireEvent.click(screen.getByRole('button', { name: opens }))
+      fireEvent.change(screen.getByRole('textbox', { name: field }), {
+        target: { value: 'חצי משפט' },
+      })
+      later(60_000)
+      expect(shown()).toBe(a.steps[0]!.title)
+      expect(screen.getByRole('textbox', { name: field })).toHaveValue('חצי משפט')
+      // and it goes on from there when asked to
+      fireEvent.click(screen.getByRole('button', { name: 'ביטול' }))
+      fireEvent.click(screen.getByRole('button', { name: 'המשך' }))
+      later(stepDuration(a.steps[0]!))
+      expect(shown()).toBe(a.steps[1]!.title)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows what was saved when a later correction fails', async () => {

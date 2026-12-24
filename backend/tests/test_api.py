@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import urllib.parse
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -16,12 +18,14 @@ from zoneinfo import ZoneInfo
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from chavruta.answer import Chavruta
 from chavruta.answer import Settings as AnswerSettings
-from chavruta.api import CLIENT_HEADER, AppState, create_app
+from chavruta.api import CLIENT_HEADER, AppState, PasswordIn, create_app
 from chavruta.config import Settings
+from chavruta.db import Conversation
 from chavruta.hebcal import Schedule
 from chavruta.library import Library
 from chavruta.llm import MissingRecordingError, Mode, RecordingLLM
@@ -131,6 +135,10 @@ def sign_in(client: TestClient, user: str = "learner", pw: str = LEARNER_PW) -> 
 
 @pytest.fixture
 def make(loaded: sessionmaker[Session]) -> Callable[..., TestClient]:
+    with loaded() as s:  # an explained line is explained once: each test starts with none explained
+        s.execute(delete(Conversation).where(Conversation.mode == "explain"))
+        s.commit()
+
     def _make(llm: Any = None, **kw: Any) -> TestClient:
         return build(loaded, llm or answer_llm(), **kw)
 
@@ -260,7 +268,7 @@ def test_chavruta_mode_on_a_passage(make: Callable[..., TestClient]) -> None:
     )
 
 
-def explain(client: TestClient, ref: str, question: str = "הסבירי לי את השורה", **more: Any) -> Any:
+def explain(client: TestClient, ref: str, question: str = "הסבירי את השורה", **more: Any) -> Any:
     body = {"question": question, "mode": "explain", "anchor_ref": ref, **more}
     return client.post("/api/ask", json=body, headers=H)
 
@@ -326,11 +334,10 @@ def test_an_explained_line_is_kept_for_its_reader_and_opens_without_the_model(
     llm = answer_llm()
     client = make(llm)
     sign_in(client)
-    explain(client, "Shabbat 2a:2")
     latest = explain(client, "Shabbat 2a:2").json()["conversation_id"]
     asked = len(llm.answer_requests)
     kept = client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"]
-    assert kept["Shabbat 2a:2"] == latest
+    assert kept == {"Shabbat 2a:2": latest}
     again = client.get(f"/api/conversations/{latest}").json()
     assert again["mode"] == "explain" and again["messages"][1]["answer"]["status"] == "answered"
     assert len(llm.answer_requests) == asked
@@ -338,6 +345,109 @@ def test_an_explained_line_is_kept_for_its_reader_and_opens_without_the_model(
     other = make()
     sign_in(other, "admin", ADMIN_PW)
     assert other.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"] == {}
+
+
+def test_a_line_already_explained_is_answered_from_what_was_kept(make: Callable[..., TestClient]) -> None:
+    """The connection dropped, the server finished, and "try again" was pressed: one explanation."""
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    first = explain(client, "Shabbat 2a:2")
+    requests = len(llm.requests)
+    again = explain(client, "Shabbat 2a:2")
+    assert again.status_code == 200 and again.json() == first.json()
+    assert len(llm.requests) == requests  # not even the classifier was asked
+    explained = [c for c in client.get("/api/conversations").json() if c["mode"] == "explain"]
+    assert [c["anchor_ref"] for c in explained] == ["Shabbat 2a:2"]
+    # another line, a later question on this one, and another reader are asked as ever
+    assert explain(client, "Shabbat 2a:1").json()["conversation_id"] != first.json()["conversation_id"]
+    assert len(llm.answer_requests) == 2
+    explain(client, "Shabbat 2a:2", conversation_id=first.json()["conversation_id"])
+    assert len(llm.answer_requests) == 3
+    other = make(llm)
+    sign_in(other, "admin", ADMIN_PW)
+    explain(other, "Shabbat 2a:2")
+    assert len(llm.answer_requests) == 4
+
+
+def test_a_line_that_was_not_explained_is_not_kept_as_explained(make: Callable[..., TestClient]) -> None:
+    """A refusal is stored in the history, but it explains nothing: the line is not marked, and asking
+    again asks. A later question that was answered does not make an explanation of it either."""
+    llm = answer_llm()
+    llm.cls = classification(manipulation=True)
+    client = make(llm)
+    sign_in(client)
+    refused = explain(client, "Shabbat 2a:2").json()
+    assert refused["status"] == "refused"
+
+    def explained() -> Any:
+        return client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"]
+
+    assert explained() == {}
+    llm.cls = classification()
+    later = {"question": "מה זה מתני׳?", "conversation_id": refused["conversation_id"]}
+    assert client.post("/api/ask", json=later, headers=H).json()["status"] == "answered"
+    assert explained() == {}
+    again = explain(client, "Shabbat 2a:2").json()
+    assert again["status"] == "answered"
+    assert explained() == {"Shabbat 2a:2": again["conversation_id"]}
+
+
+class SlowLLM(ScriptedLLM):
+    """Holds every answer back until it is released, as a model that takes its time."""
+
+    def __init__(self) -> None:
+        scripted = answer_llm()
+        super().__init__(scripted.cls, scripted.blocks)
+        self.release = threading.Event()
+        self.started = threading.Semaphore(0)
+
+    def create(self, request: dict[str, Any]) -> dict[str, Any]:
+        response = super().create(request)
+        if "haiku" not in request["model"]:
+            self.started.release()
+            assert self.release.wait(20)
+        return response
+
+
+def until_one_waits_for_a_lock(sessions: sessionmaker[Session]) -> None:
+    """Returns once some connection waits for a row that another holds."""
+    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+    for _ in range(500):
+        with sessions() as s:
+            if s.scalar(waiting):
+                return
+        time.sleep(0.01)
+    raise AssertionError("nothing waited for the lock")
+
+
+def same_account(client: TestClient) -> TestClient:
+    """The same app and the same session, for a request sent at the same time."""
+    other = TestClient(client.app)
+    other.cookies.update(client.cookies)
+    return other
+
+
+def test_a_line_asked_again_while_it_is_being_explained_waits_for_that_explanation(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = SlowLLM()
+    client = make(llm)
+    sign_in(client)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(explain, client, "Shabbat 2a:2")
+        assert llm.started.acquire(timeout=20)
+        again = [pool.submit(explain, same_account(client), "Shabbat 2a:2") for _ in range(4)]
+        # two may wait for the first; more than that are told so at once, and hold nothing
+        deadline = time.monotonic() + 20
+        while sum(a.done() for a in again) < 2 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        busy = [a for a in again if a.done()]
+        assert [a.result().status_code for a in busy] == [409, 409]
+        llm.release.set()
+        kept = first.result().json()
+        assert [a.result().json() for a in again if a not in busy] == [kept, kept]
+    assert len(llm.answer_requests) == 1
 
 
 def test_a_question_that_gets_no_answer_leaves_no_empty_conversation(
@@ -486,7 +596,26 @@ def test_a_word_is_looked_up_only_in_a_passage_the_app_can_open(make: Callable[.
     sign_in(client)
     for ref in ("Shabbat 2a:1", "Rashi on Shabbat 2a:1:1", "Tosafot on Berakhot 2a:1:1"):
         assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
-    for ref in ("Nowhere 1:1", "Berakhot 99a:1"):
+    for ref in ("Mishneh Torah, Reading the Shema 1:1", "Deuteronomy 6:4"):  # the library's own names
+        assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
+    for ref in (
+        "Nowhere 1:1",
+        "Berakhot 99a:1",
+        "Shabbat 2a:anything",
+        "Shabbat 2a:1:1",
+        "Shabbat 2a:0",
+        "Shabbat 2a:01",
+        "Shabbat 2a:1234",
+        "Shabbat 2a:",
+        "Shabbat 2a",
+        "Shabbat 2:1",
+        "Shabbat 2a:1-2",
+        "Shabbat  2a:1",
+        "Rashi on Shabbat 2a:1",
+        "Rashi on Shabbat 2a:1:x",
+        "Rashi on Rashi on Shabbat 2a:1:1",
+        "Meiri on Shabbat 2a:1:1",
+    ):
         assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 422, ref
 
 
@@ -506,6 +635,32 @@ def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     assert other.delete(f"/api/notes/{note['id']}", headers=H).status_code == 404
     assert client.delete(f"/api/notes/{note['id']}", headers=H).status_code == 204
     assert client.delete("/api/notes/99999999999", headers=H).status_code == 404
+
+
+def test_a_nul_in_a_text_is_dropped_wherever_it_is_stored(make: Callable[..., TestClient]) -> None:
+    """PostgreSQL cannot store one, and a paste may bring one along: it was a 500."""
+    client = make()
+    sign_in(client)
+    note = {"ref": "Berakhot 2a:1", "body": "ערבית\0 לפני שחרית"}
+    saved = client.post("/api/notes", json=note, headers=H)
+    assert saved.status_code == 201 and saved.json()["body"] == "ערבית לפני שחרית"
+    path = f"/api/notes/{saved.json()['id']}"
+    assert client.put(path, json=note, headers=H).json()["body"] == "ערבית לפני שחרית"
+    assert client.delete(path, headers=H).status_code == 204
+    assert client.post("/api/notes", json={**note, "body": "\0"}, headers=H).status_code == 422  # empty
+    card = {"ref": "Berakhot 2a:1", "front": "מתי?\0", "back": "\0בערב"}
+    made = client.post("/api/cards", json=card, headers=H).json()
+    assert (made["front"], made["back"]) == ("מתי?", "בערב")
+    assert client.delete(f"/api/cards/{made['id']}", headers=H).status_code == 204
+    asked = client.post("/api/ask", json={"question": "שמע\0 ישראל"}, headers=H)
+    assert asked.status_code == 200
+    kept = client.get(f"/api/conversations/{asked.json()['conversation_id']}").json()
+    assert kept["messages"][0]["text"] == "שמע ישראל"
+    who = {"username": "nobody\0", "password": "a-password\0"}
+    assert client.post("/api/session", json=who, headers=H).status_code == 401
+    # a password is taken as it was typed, a new one too: it would not open the account otherwise
+    chosen = PasswordIn(current="the-old\0one", new_password="the-new\0one")
+    assert (chosen.current, chosen.new_password) == ("the-old\0one", "the-new\0one")
 
 
 def test_cards_are_scheduled_by_sm2(make: Callable[..., TestClient]) -> None:

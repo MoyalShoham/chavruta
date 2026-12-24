@@ -262,7 +262,8 @@ class AnatomyRow(Base):
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # a draft until an admin checks it against the daf; one that a person checked or corrected is kept
-    # when a new prompt version comes, never replaced by the model
+    # when a new prompt version comes, never replaced by the model. Who checked it last, and when, stay
+    # when it is sent back to draft: that a person worked on it is what keeps it
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

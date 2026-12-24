@@ -139,7 +139,7 @@ describe('explaining a line', () => {
     expect(screen.getByText('הסבר של Claude · לא מקור')).toBeInTheDocument()
     expect(posted).toEqual([
       {
-        question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי לי את השורה, עם רש״י ותוספות.',
+        question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי את השורה, עם רש״י ותוספות.',
         mode: 'explain',
         anchor_ref: 'Bava Metzia 94a:4',
       },
@@ -197,25 +197,50 @@ describe('explaining a line', () => {
     expect(screen.queryByText(/in English/)).not.toBeInTheDocument()
   })
 
-  it('asks again on request, and once more only if the answer was not kept', async () => {
-    const page: Partial<Sugya> = {}
+  it('sends the same question again on request, and shows the answer the server kept', async () => {
+    const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
     const replies = [
       () => json({ detail: 'x', reason: 'model_busy' }, 503),
-      () => {
-        // the connection breaks with the answer on its way: the server counted and kept it
-        page.explained = { 'Bava Metzia 94a:4': 7 }
-        return Promise.reject(new TypeError('Failed to fetch'))
-      },
+      dropped, // with the answer on its way: the server counted and kept it
+      () => json({ detail: 'x', reason: 'still_answering' }, 409),
+      () => json(answer('It was already explained.')),
     ]
-    open(account(2), () => replies.shift()!(), page)
+    const user = account(1)
+    open(user, () => replies.shift()!())
     await userEvent.click(await button())
     await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'לנסות שוב' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/אין חיבור לאינטרנט/)
-    expect(posted).toHaveLength(2)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/עומס אצל Claude/)
     await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
-    expect(await screen.findByText(/Kept from last time/)).toBeInTheDocument()
-    expect(posted).toHaveLength(2)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^אין חיבור לאינטרנט/)
+    expect(screen.queryByText(/Failed to fetch|TypeError/)).not.toBeInTheDocument()
+
+    // it was the last free question: closed and opened, the line still offers to try again, not a plan
+    user.usage!.left = 0
+    await userEvent.click(await button())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(await button())
+    expect(screen.queryByText(/השאלות החינמיות לתקופה הזו נוצלו/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/זה עולה שאלה אחת/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/עוד עונה על השאלה הזו/)
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByText(/It was already explained/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(posted).toHaveLength(4)
+    // the same question each time
+    expect(new Set(posted.map((x) => JSON.stringify(x))).size).toBe(1)
+  })
+
+  it('goes back to the cost, or the plan, after a failure that trying again will not change', async () => {
+    const user = account(1)
+    open(user, () => json({ detail: 'x', reason: 'quota' }, 402))
+    await userEvent.click(await button())
+    await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
+    expect(await screen.findByText(/השאלות החינמיות לתקופה הזו נוצלו/)).toBeInTheDocument()
+    await userEvent.click(await button())
+    await userEvent.click(await button()) // on the next day
+    expect(screen.getByText(/זה עולה שאלה אחת מהשאלות החינמיות/)).toBeInTheDocument()
+    expect(posted).toHaveLength(1)
   })
 
   it('opens the source of a citation in its own answer', async () => {

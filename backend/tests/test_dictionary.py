@@ -69,32 +69,98 @@ def test_a_definition_is_plain_runs_with_its_refs_never_markup() -> None:
     assert "<" not in json.dumps(jastrow)
 
 
-def test_a_closed_lexicon_is_never_cached_with_its_text(tmp_path: Path) -> None:
+def cached_words(directory: Path) -> list[Any]:
+    """The dictionary answers on disk: lists of entries, not Sefaria's lists of versions."""
+    kept = [json.loads(p.read_text(encoding="utf-8")) for p in directory.glob("*.json")]
+    return [k for k in kept if not (isinstance(k, list) and k and "versionTitle" in k[0])]
+
+
+def with_versions(versions: dict[str, Any]) -> Any:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        path = urllib.parse.unquote(request.url.path)
+        if "/texts/versions/" in path:
+            return httpx2.Response(200, json=versions.get(path.rsplit("/", 1)[1], []))
+        return sefaria_words(request)
+
+    return handler
+
+
+def test_a_closed_lexicon_is_never_cached_with_anything_but_its_name(tmp_path: Path) -> None:
     dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")
-    cached = [json.loads(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.json")]
-    words = next(c for c in cached if isinstance(c, list) and c and "headword" in c[0])
-    klein = next(e for e in words if e["lexicon"] == "Klein Dictionary")
-    assert klein == {"headword": "אמר ᴵ", "lexicon": "Klein Dictionary"}
-    assert "to say" not in json.dumps([e for e in words if e["lexicon"] == "BDB Augmented Strong"])
+    (words,) = cached_words(tmp_path)
+    assert [e for e in words if e["lexicon"] not in dictionary.CANDIDATES] == [
+        {"lexicon": "Klein Dictionary"},
+        {"lexicon": "BDB Augmented Strong"},
+    ]
+    assert "PLACEHOLDER" not in "".join(p.read_text(encoding="utf-8") for p in tmp_path.iterdir())
+    assert [e["headword"] for e in words if "senses" in e] == ["אָמַר I", "אֲמַר"]
+
+
+def test_a_candidate_is_cached_with_its_text_only_when_its_license_is_open(tmp_path: Path) -> None:
+    closed = {**VERSIONS, "Jastrow": [{"versionTitle": "London, Luzac, 1903", "license": "CC-BY-NC"}]}
+    first = dictionary.lookup(client(with_versions(closed), tmp_path), "אמר", "Berakhot 2a:1")
+    assert "to declare" not in "".join(p.read_text(encoding="utf-8") for p in tmp_path.iterdir())
+    assert {"lexicon": "Jastrow Dictionary", "license": "CC-BY-NC"} in first["skipped"]
+    # and from the cache it says the same
+    assert dictionary.lookup(client(with_versions(closed), tmp_path), "אמר", "Berakhot 2a:1") == first
+
+
+def test_nothing_is_cached_while_a_license_cannot_be_read(tmp_path: Path) -> None:
+    half = dictionary.lookup(client(licenses_down_for("BDB Aramaic"), tmp_path), "אמר", "Berakhot 2a:1")
+    assert [e["lexicon"] for e in half["entries"]] == ["Jastrow Dictionary"]
+    assert cached_words(tmp_path) == []
+    whole = dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")
+    assert [e["lexicon"] for e in whole["entries"]] == ["Jastrow Dictionary", "BDB Aramaic Dictionary"]
 
 
 def test_a_lexicon_whose_license_turns_closed_is_not_shown() -> None:
     closed = {**VERSIONS, "Jastrow": [{"versionTitle": "London, Luzac, 1903", "license": "CC-BY-NC"}]}
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        path = urllib.parse.unquote(request.url.path)
-        if "/texts/versions/" in path:
-            return httpx2.Response(200, json=closed.get(path.rsplit("/", 1)[1], []))
-        return sefaria_words(request)
-
-    found = dictionary.lookup(client(handler), "אמר", "Berakhot 2a:1")
+    found = dictionary.lookup(client(with_versions(closed)), "אמר", "Berakhot 2a:1")
     assert [e["lexicon"] for e in found["entries"]] == ["BDB Aramaic Dictionary"]
     assert {"lexicon": "Jastrow Dictionary", "license": "CC-BY-NC"} in found["skipped"]
 
 
-def test_a_word_no_lexicon_has_is_an_empty_answer() -> None:
-    found = dictionary.lookup(client(), "דְּקָא", "Berakhot 2a:1")
+def answering(status: int, body: Any) -> Any:
+    return lambda request: httpx2.Response(status, json=body)
+
+
+NO_ENTRY = {"error": "No information found for given word."}
+
+
+@pytest.mark.parametrize("body", [[], NO_ENTRY])
+def test_a_word_no_lexicon_has_is_an_empty_answer(body: Any, tmp_path: Path) -> None:
+    found = dictionary.lookup(client(answering(200, body), tmp_path), "דְּקָא", "Berakhot 2a:1")
     assert found["entries"] == [] and found["skipped"] == []
+    assert cached_words(tmp_path) == [[]]  # asked once: the next lookup does not reach Sefaria
+    assert dictionary.lookup(client(answering(500, {}), tmp_path), "דְּקָא", "Berakhot 2a:1") == found
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (404, {"error": "no such page"}),
+        (404, []),
+        (200, {"error": "Could not find ref"}),
+        (200, {"error": {"code": 1}}),
+        (200, {"detail": "maintenance"}),
+        (200, "maintenance"),
+    ],
+)
+def test_an_error_from_sefaria_is_never_kept_as_a_word_with_no_entry(
+    status: int, body: Any, tmp_path: Path
+) -> None:
+    with pytest.raises(SefariaError):
+        dictionary.lookup(client(answering(status, body), tmp_path), "אמר", "Berakhot 2a:1")
+    assert list(tmp_path.iterdir()) == []
+    assert dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")["entries"]
+
+
+def test_an_error_kept_by_an_older_version_is_asked_again(tmp_path: Path) -> None:
+    dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")
+    for path in tmp_path.iterdir():
+        if "lexicon" in path.read_text(encoding="utf-8"):
+            path.write_text(json.dumps({"error": "not found (404)"}), encoding="utf-8")
+    assert dictionary.lookup(client(cache=tmp_path), "אמר", "Berakhot 2a:1")["entries"]
 
 
 @pytest.mark.parametrize(

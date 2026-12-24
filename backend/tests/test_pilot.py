@@ -138,7 +138,7 @@ def test_a_spent_budget_stops_explaining_a_line_too(
     llm = answer_llm()
     client = make(BudgetLLM(llm, loaded, 0, lambda: date(2031, 3, 1)))
     sign_up(client, code=CODE)
-    line = {"question": "הסבירי לי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
+    line = {"question": "הסבירי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
     r = client.post("/api/ask", json=line, headers=H)
     assert r.status_code == 503 and r.json()["reason"] == "budget"
     assert llm.answer_requests == []

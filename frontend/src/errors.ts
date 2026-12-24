@@ -36,6 +36,7 @@ const REASONS: Record<string, Explanation> = {
   subscription: { key: 'anatomyForSubscribers', plan: true },
   budget: { key: 'budgetUsedUp' },
   call_limit: { key: 'errCallLimit' },
+  still_answering: { key: 'errStillAnswering', retry: true },
   model_busy: { key: 'errModelBusy', retry: true, uncounted: true },
   model_timeout: { key: 'errModelTimeout', retry: true, uncounted: true },
   model_unreachable: { key: 'errModelUnreachable', retry: true, uncounted: true },

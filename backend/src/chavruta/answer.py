@@ -624,12 +624,16 @@ class Chavruta:
         passage when the library does not hold it (see retrieve)."""
         question = question.strip()
         # A follow-up is classified and searched together with the question it follows.
-        context = next((t.text for t in reversed(history) if t.role == "user" and t.text.strip()), None)
+        asked = [t.text for t in history if t.role == "user" and t.text.strip()]
+        context = asked[-1] if asked else None
         c = classification or classify(self.llm, question, context)
         query = f"{context} {question}" if context else question
         planning = None if anchor_ref else self.plan(question, context, c)
         if mode == "explain" and anchor_ref:
-            sources = self.line_sources(anchor_ref, anchor, query if context else None)
+            # The question that opened it ("explain this line") says nothing of what the line is about,
+            # so it is not searched for: not by itself, and not together with the first one after it.
+            wanted = None if not asked else question if len(asked) == 1 else query
+            sources = self.line_sources(anchor_ref, anchor, wanted)
         else:
             sources = self.retrieve(query, anchor_ref, anchor)
         # In chavruta mode the anchored passage is always relevant: the learner is studying it. So is

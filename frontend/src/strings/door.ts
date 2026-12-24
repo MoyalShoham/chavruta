@@ -203,6 +203,10 @@ export const door = {
     he: 'נשלחו הרבה שאלות בזמן קצר. נסו שוב מאוחר יותר; הקריאה בדפים ממשיכה כרגיל.',
     en: 'Many questions were sent in a short time. Try again later; reading goes on as usual.',
   },
+  errStillAnswering: {
+    he: 'Claude עוד עונה על השאלה הזו. נסו שוב בעוד רגע, והתשובה תגיע. השאלה לא תיספר פעמיים.',
+    en: 'Claude is still answering this question. Try again in a moment for the answer. It is not counted twice.',
+  },
   errModelBusy: {
     he: 'יש כרגע עומס אצל Claude, והבקשה לא טופלה. נסו שוב בעוד דקה.',
     en: 'Claude is overloaded right now, and the request was not handled. Try again in a minute.',
