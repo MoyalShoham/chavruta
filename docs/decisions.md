@@ -852,7 +852,11 @@ a mistake in any step; the admin sees the reports, corrects the words of a step,
 - **Kept across prompt versions:** a checked anatomy is shown first, then one that was corrected, and
   only then the one the current prompt wrote. A new prompt never replaces a person's work, and is not
   paid to write that amud again; only a draft no one touched gives way to it. The admin can send a
-  checked anatomy back to draft.
+  checked anatomy back to draft: it is shown as a draft, and still counts as one a person worked on
+  (who checked it last stays on the row), so it does not vanish after a newer prompt.
+- **A report belongs to the map it was sent from.** When a newer prompt's map takes its place, "step
+  3" is another step, so the report is no longer listed for the admin, nor counted among the
+  learner's 30. It stays in the database.
 - **Who:** reports come from any signed-in user, at most 30 waiting at a time, and the same one sent
   twice is kept once. Checking, correcting and dealing with reports are for the admin account (403
   otherwise). Only the admin sees the reports: beside the anatomy, and all of them together on the

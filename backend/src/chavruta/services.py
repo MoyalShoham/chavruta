@@ -8,7 +8,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Iterator, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date, timedelta
@@ -592,15 +592,58 @@ def suggest_cards(
 # ---- the anatomy of an amud --------------------------------------------------------------------------
 
 
+def _shown(rows: Iterable[Any]) -> Any:
+    """Which of the anatomies written for one amud is shown. One a person worked on comes first,
+    whichever prompt wrote it, so a newer prompt's draft never takes its place: checked against the
+    daf, then corrected, then one that was checked and sent back to draft. Otherwise the one the
+    current prompt wrote; a draft of an older prompt that no one touched is not shown."""
+    newest = sorted(rows, key=lambda r: r.id, reverse=True)
+    checked = [r for r in newest if r.status == "reviewed"]
+    corrected = [r for r in newest if r.corrections]
+    returned = [r for r in newest if r.reviewed_at is not None]
+    current = [r for r in newest if r.prompt_version == anatomy.PROMPT_VERSION]
+    return next(iter(checked or corrected or returned or current), None)
+
+
 def stored_anatomy(s: Session, ref: str) -> AnatomyRow | None:
-    """The anatomy shown for an amud. One a person worked on (checked against the daf, or corrected)
-    comes first, whichever prompt wrote it, so a newer prompt's draft never takes its place; otherwise
-    the one the current prompt wrote."""
-    rows = s.scalars(select(AnatomyRow).where(AnatomyRow.ref == ref).order_by(AnatomyRow.id.desc())).all()
-    checked = [r for r in rows if r.status == "reviewed"]
-    corrected = [r for r in rows if r.corrections]
-    current = [r for r in rows if r.prompt_version == anatomy.PROMPT_VERSION]
-    return next(iter(checked or corrected or current), None)
+    """The anatomy shown for an amud (see _shown)."""
+    row: AnatomyRow | None = _shown(s.scalars(select(AnatomyRow).where(AnatomyRow.ref == ref)))
+    return row
+
+
+def _shown_ids(s: Session, refs: Iterable[str]) -> set[int]:
+    """The ids of the anatomies shown for these amudim."""
+    rows: dict[str, list[Any]] = {}
+    for r in s.execute(
+        select(
+            AnatomyRow.id,
+            AnatomyRow.ref,
+            AnatomyRow.prompt_version,
+            AnatomyRow.status,
+            AnatomyRow.corrections,
+            AnatomyRow.reviewed_at,
+        ).where(AnatomyRow.ref.in_(set(refs)))
+    ):
+        rows.setdefault(r.ref, []).append(r)
+    return {_shown(of_ref).id for of_ref in rows.values() if _shown(of_ref) is not None}
+
+
+def _open_reports(s: Session, user: User | None = None) -> list[tuple[AnatomyReport, str]]:
+    """The reports no one has dealt with yet, the oldest first, each with its amud; of one user, or of
+    everyone. A report is about the map it was sent from: once a newer prompt's map is shown for that
+    amud, its step is another step, so it is left out (it stays in the database, and comes back if
+    its map does)."""
+    q = (
+        select(AnatomyReport, AnatomyRow.ref)
+        .join(AnatomyRow, AnatomyRow.id == AnatomyReport.anatomy_id)
+        .where(AnatomyReport.resolved.is_(False))
+        .order_by(AnatomyReport.id)
+    )
+    if user is not None:
+        q = q.where(AnatomyReport.user_id == user.id)
+    rows = s.execute(q).all()
+    shown = _shown_ids(s, (ref for _, ref in rows))
+    return [(r, ref) for r, ref in rows if r.anatomy_id in shown]
 
 
 def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) -> AnatomyRow:
@@ -628,7 +671,8 @@ def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) ->
 
 
 def anatomy_json(s: Session, row: AnatomyRow, user: User) -> dict[str, Any]:
-    reviewer = s.get(User, row.reviewed_by) if row.reviewed_by is not None else None
+    checked = row.status == "reviewed"  # one sent back to draft still knows who checked it, and is a draft
+    reviewer = s.get(User, row.reviewed_by) if checked and row.reviewed_by is not None else None
     out: dict[str, Any] = {
         "ref": row.ref,
         "model": row.model,
@@ -636,7 +680,7 @@ def anatomy_json(s: Session, row: AnatomyRow, user: User) -> dict[str, Any]:
         "anatomy": row.data,
         "status": row.status,
         "reviewed_by": reviewer.display_name if reviewer else None,
-        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+        "reviewed_at": row.reviewed_at.isoformat() if checked and row.reviewed_at else None,
         "corrections": len(row.corrections or []),
     }
     if user.role == Role.ADMIN:
@@ -668,10 +712,8 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
         raise InvalidError("no such step")
     if not body:
         raise InvalidError("say what is wrong")
-    mine = s.scalars(
-        select(AnatomyReport).where(AnatomyReport.user_id == user.id, AnatomyReport.resolved.is_(False))
-    ).all()
-    for r in mine:
+    mine = _open_reports(s, user)
+    for r, _ in mine:
         if (r.anatomy_id, r.step, r.body) == (row.id, step, body):
             return {"id": r.id}  # sent twice
     if len(mine) >= OPEN_REPORTS:
@@ -683,15 +725,10 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
 
 
 def open_reports(s: Session, user: User) -> list[dict[str, Any]]:
-    """Every report no one has dealt with yet, over all the amudim, the oldest first (admin)."""
+    """Every report no one has dealt with yet about a map that is shown, over all the amudim, the
+    oldest first (admin)."""
     require_admin(user)
-    rows = s.execute(
-        select(AnatomyReport, AnatomyRow.ref)
-        .join(AnatomyRow, AnatomyRow.id == AnatomyReport.anatomy_id)
-        .where(AnatomyReport.resolved.is_(False))
-        .order_by(AnatomyReport.id)
-    ).all()
-    return [{"ref": ref, **_report_json(r)} for r, ref in rows]
+    return [{"ref": ref, **_report_json(r)} for r, ref in _open_reports(s)]
 
 
 def _report_json(r: AnatomyReport) -> dict[str, Any]:
@@ -704,8 +741,8 @@ def review_anatomy(s: Session, user: User, ref: str, status: str) -> AnatomyRow:
         raise InvalidError("status is draft or reviewed")
     row = _anatomy_for(s, ref)
     row.status = status
-    row.reviewed_by = user.id if status == "reviewed" else None
-    row.reviewed_at = now() if status == "reviewed" else None
+    if status == "reviewed":  # and it is kept when the anatomy goes back to draft (see _shown)
+        row.reviewed_by, row.reviewed_at = user.id, now()
     s.commit()
     return row
 

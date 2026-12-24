@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import { moveOf } from '../anatomy/moves'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
-import { AnatomyPanel } from '../components/Anatomy'
+import { AnatomyPanel, stepDuration } from '../components/Anatomy'
 import { I18nProvider } from '../i18n'
 import type { Sugya } from '../types'
 import daf from './anatomy-daf.json'
@@ -400,6 +401,53 @@ describe('an anatomy written by the model', () => {
     fireEvent.click(within(reports).getByRole('button', { name: 'טופל' }))
     await vi.waitFor(() => expect(changed).toBe(2))
     expect(sent[1]?.url).toBe('/api/anatomy/reports/7/resolve')
+  })
+
+  it.each([
+    ['a report', false, 'מצאתי טעות בשלב הזה', 'מה לא נכון בשלב הזה?'],
+    ['a correction', true, 'תיקון השלב', 'הסבר'],
+  ])('stops playing when %s is being written, so its text is kept', (_, isAdmin, opens, field) => {
+    vi.useFakeTimers()
+    try {
+      const a = written()
+      function Page() {
+        const [step, setStep] = useState(1)
+        return (
+          <AnatomyPanel
+            anatomy={a}
+            sugya={sugyaOf(a)}
+            step={step}
+            onStep={setStep}
+            onShowInDaf={() => undefined}
+            review={{ isAdmin, onChanged: () => undefined }}
+          />
+        )
+      }
+      render(
+        <I18nProvider>
+          <Page />
+        </I18nProvider>,
+      )
+      const later = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+      const shown = () => document.querySelector('.an-detail h4')!.textContent
+      fireEvent.click(screen.getByRole('button', { name: 'נגנו את הסוגיה' }))
+      later(6000) // the introduction, and then the first step
+      expect(shown()).toBe(a.steps[0]!.title)
+      fireEvent.click(screen.getByRole('button', { name: opens }))
+      fireEvent.change(screen.getByRole('textbox', { name: field }), {
+        target: { value: 'חצי משפט' },
+      })
+      later(60_000)
+      expect(shown()).toBe(a.steps[0]!.title)
+      expect(screen.getByRole('textbox', { name: field })).toHaveValue('חצי משפט')
+      // and it goes on from there when asked to
+      fireEvent.click(screen.getByRole('button', { name: 'ביטול' }))
+      fireEvent.click(screen.getByRole('button', { name: 'המשך' }))
+      later(stepDuration(a.steps[0]!))
+      expect(shown()).toBe(a.steps[1]!.title)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows what was saved when a later correction fails', async () => {

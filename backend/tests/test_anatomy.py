@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from chavruta import anatomy as anatomy_module
+from chavruta import services
 from chavruta.anatomy import (
     SCHEMA,
     Amud,
@@ -29,9 +31,9 @@ from chavruta.anatomy import (
     write,
 )
 from chavruta.corpus import Chunk
-from chavruta.db import AnatomyReport, AnatomyRow
+from chavruta.db import AnatomyReport, AnatomyRow, User, now
 from chavruta.llm import AnthropicLLM, Mode, RecordingLLM
-from tests.test_api import ADMIN_PW, H, build, sign_in
+from tests.test_api import ADMIN_PW, H, build, sign_in, until_one_waits_for_a_lock
 from tests.test_shas import GEMARA_HE
 
 AMUD = Amud(
@@ -496,3 +498,140 @@ def test_the_admin_sees_every_open_report_and_a_learner_none(
     assert admin.post("/api/anatomy/reports/999999/resolve", headers=H).status_code == 404
     # one of the learner's reports was dealt with, so there is room for another
     assert learner.post("/api/anatomy/reports", json=more, headers=H).status_code == 201
+
+
+def version(n: int, status: str = "draft", **kw: Any) -> AnatomyRow:
+    """An anatomy of Shabbat 2a written `n` prompt versions after the current one."""
+    data = {**good(), "title": f"v{n}"}
+    return AnatomyRow(
+        ref="Shabbat 2a", prompt_version=anatomy_module.PROMPT_VERSION + n, model="m", data=data,
+        status=status, **kw
+    )  # fmt: skip
+
+
+FIXED = [{"step": 0, "field": "title", "before": "a", "after": "b", "by": 1, "at": "2027-04-20T10:00:00Z"}]
+CHECKED: dict[str, Any] = {"status": "reviewed", "reviewed_at": now()}
+
+
+@pytest.mark.parametrize(
+    ("rows", "shown"),
+    [
+        ([version(-1, **CHECKED), version(0)], "v-1"),
+        ([version(-1, **CHECKED), version(0, corrections=FIXED)], "v-1"),  # checked, though corrected later
+        ([version(-1, corrections=FIXED), version(0, **CHECKED)], "v0"),
+        ([version(-1, corrections=FIXED), version(0)], "v-1"),
+        ([version(-1, reviewed_at=now()), version(0)], "v-1"),  # checked once, and sent back to draft
+        ([version(-2, corrections=FIXED), version(-1, reviewed_at=now()), version(0)], "v-2"),
+        ([version(-2, **CHECKED), version(-1, **CHECKED), version(0)], "v-1"),  # the later of two
+        ([version(-1), version(0)], "v0"),
+        ([version(-1)], None),
+    ],
+)
+@pytest.mark.usefixtures("no_anatomies")
+def test_which_anatomy_is_shown_when_several_prompts_wrote_one(
+    loaded: sessionmaker[Session], rows: list[AnatomyRow], shown: str | None
+) -> None:
+    with loaded() as s:
+        for row in rows:
+            s.merge(row)
+            s.flush()
+        s.commit()
+        found = services.stored_anatomy(s, "Shabbat 2a")
+        assert (found.data["title"] if found else None) == shown
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_checked_anatomy_of_an_older_prompt_sent_back_to_draft_is_still_there(
+    make: Callable[[Any], TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    llm = AnatomyLLM()
+    admin = make(llm)
+    sign_in(admin, "admin", ADMIN_PW)
+    admin.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    admin.post("/api/anatomy/review", json={"ref": "Shabbat 2a", "status": "reviewed"}, headers=H)
+    monkeypatch.setattr("chavruta.anatomy.PROMPT_VERSION", anatomy_module.PROMPT_VERSION + 1)
+    back = admin.post("/api/anatomy/review", json={"ref": "Shabbat 2a", "status": "draft"}, headers=H).json()
+    # a draft says of itself only that it is one, not who once checked it
+    assert (back["status"], back["reviewed_by"], back["reviewed_at"]) == ("draft", None, None)
+    learner = make(llm)
+    sign_in(learner)
+    assert learner.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()["status"] == "draft"  # was a 404
+    assert learner.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H).status_code == 200
+    assert llm.calls == 1  # and it was not paid for again
+    again = admin.post("/api/anatomy/review", json={"ref": "Shabbat 2a", "status": "reviewed"}, headers=H)
+    assert again.json()["status"] == "reviewed" and again.json()["reviewed_by"]
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_report_on_a_map_that_is_no_longer_shown_is_not_listed_and_takes_no_place(
+    make: Callable[[Any], TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a new prompt wrote its own map, "step 1" of the old one is another step."""
+    monkeypatch.setattr("chavruta.services.OPEN_REPORTS", 1)
+    learner, admin = make(AnatomyLLM()), make(AnatomyLLM())
+    sign_in(learner)
+    sign_in(admin, "admin", ADMIN_PW)
+    learner.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    old = {"ref": "Shabbat 2a", "step": 1, "body": "על המפה הישנה"}
+    assert learner.post("/api/anatomy/reports", json=old, headers=H).status_code == 201
+
+    def listed() -> list[str]:
+        return [r["body"] for r in admin.get("/api/anatomy/reports").json()]
+
+    assert listed() == [old["body"]]
+    monkeypatch.setattr("chavruta.anatomy.PROMPT_VERSION", anatomy_module.PROMPT_VERSION + 1)
+    assert listed() == []  # its map is not shown, and there is no new one yet
+    learner.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    assert listed() == []
+    new = {**old, "body": "על המפה החדשה"}
+    assert learner.post("/api/anatomy/reports", json=new, headers=H).status_code == 201
+    assert listed() == [new["body"]]
+    beside = admin.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()["reports"]
+    assert [r["body"] for r in beside] == [new["body"]]
+    one_more = {**old, "body": "ועוד אחד"}
+    assert learner.post("/api/anatomy/reports", json=one_more, headers=H).status_code == 422
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_nul_in_a_report_or_a_correction_is_dropped(make: Callable[[Any], TestClient]) -> None:
+    admin = make(AnatomyLLM())
+    sign_in(admin, "admin", ADMIN_PW)
+    admin.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    report = {"ref": "Shabbat 2a", "step": 1, "body": "חסר\0 כאן הסבר"}
+    assert admin.post("/api/anatomy/reports", json=report, headers=H).status_code == 201
+    assert [r["body"] for r in admin.get("/api/anatomy/reports").json()] == ["חסר כאן הסבר"]
+    fix = {"ref": "Shabbat 2a", "step": 1, "field": "gloss", "value": "הסבר\0 מתוקן"}
+    fixed = admin.put("/api/anatomy/steps", json=fix, headers=H)
+    assert fixed.status_code == 200 and fixed.json()["anatomy"]["steps"][1]["gloss"] == "הסבר מתוקן"
+    for path, body in (("reports", {**report, "body": "\0"}), ("steps", {**fix, "value": "\0"})):
+        send = admin.post if path == "reports" else admin.put
+        assert send(f"/api/anatomy/{path}", json=body, headers=H).status_code == 422
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_two_corrections_at_once_are_both_kept(
+    make: Callable[[Any], TestClient], loaded: sessionmaker[Session]
+) -> None:
+    """The second reads the anatomy while the first is not committed yet: without the lock on the row
+    it would write its step over the old text of the other."""
+    client = make(AnatomyLLM())
+    sign_in(client, "admin", ADMIN_PW)
+    client.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+
+    def second() -> None:
+        with loaded() as other:
+            boss = other.scalars(select(User).where(User.username == "admin")).one()
+            services.correct_anatomy(other, boss, "Shabbat 2a", 1, "gloss", "התיקון השני")
+
+    with loaded() as s, ThreadPoolExecutor() as pool:
+        row = s.scalars(select(AnatomyRow).with_for_update()).one()
+        steps = [{**row.data["steps"][0], "gloss": "התיקון הראשון"}, *row.data["steps"][1:]]
+        row.data, row.corrections = {**row.data, "steps": steps}, FIXED
+        s.flush()
+        running = pool.submit(second)
+        until_one_waits_for_a_lock(loaded)
+        s.commit()
+        running.result(timeout=20)
+    kept = client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()
+    assert [x["gloss"] for x in kept["anatomy"]["steps"][:2]] == ["התיקון הראשון", "התיקון השני"]
+    assert kept["corrections"] == 2

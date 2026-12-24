@@ -148,11 +148,14 @@ export function StepReview({
   index,
   step,
   review,
+  onWrite,
 }: {
   anatomy: Anatomy
   index: number
   step: Step
   review: ReviewProps
+  /** a form was opened: the sugya must stop playing, or its next step takes the text away */
+  onWrite: () => void
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -197,6 +200,7 @@ export function StepReview({
         onClick={() => {
           setSent(false)
           setOpen(true)
+          onWrite()
         }}
       >
         <Icon size={14} aria-hidden="true" />
