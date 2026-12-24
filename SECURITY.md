@@ -15,7 +15,12 @@ The app is designed for a personal or household deployment (see
 [docs/self-hosting.md](docs/self-hosting.md)). Reports are especially welcome about:
 
 - a way around the network allowlist (`backend/src/chavruta/net.py`);
-- reaching the API without signing in, or the admin features as the learner;
+- reaching, without signing in, anything but reading: a daf, its commentaries and connections, the
+  dictionary, the Daf Yomi and an anatomy already written are open to guests by design
+  ([decisions §27](docs/decisions.md)); the model, anyone's notes, names or usage, reports of mistakes,
+  and every write are not. The same for reaching the admin features as a learner;
+- using, guessing or finding in a log a one-time link to a new password that was made for someone
+  else ([decisions §28](docs/decisions.md));
 - getting the app to store or show a text under a license other than Public Domain, CC0, CC-BY or
   CC-BY-SA;
 - getting a source's text to act as instructions to the model (prompt injection) in a way that

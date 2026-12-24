@@ -48,7 +48,8 @@ What happens on the first run, in order (all services are in [`docker-compose.ym
 The first `--build` downloads about 3 GB of model weights from Hugging Face into the image. Later
 starts take seconds to a minute.
 
-Sign in as `learner`, or as `admin` for the library dashboard:
+Reading a daf needs no account. To ask questions and keep notes, sign in as `learner`, or as `admin`
+for the library dashboard and the list of accounts:
 
 ```bash
 cat secrets/learner_password
@@ -102,14 +103,58 @@ Jerusalem. Set your own location so the times are right where your learners are:
 | `CHAVRUTA_SECRETS_DIR` | `./secrets` | Where the generated passwords are kept. |
 | `CHAVRUTA_WEB_PORT` | `3200` | The port the web app listens on, on `127.0.0.1` only. |
 | `CHAVRUTA_SESSION_HOURS` | `12` | How long a sign-in lasts. |
+| `CHAVRUTA_GUEST_READING` | `true` | Anyone who can reach the app reads without an account: any daf with Rashi and Tosafot, its words in the dictionary, its connections, the Daf Yomi, and an anatomy already written. Never the model, and nothing personal. `false` asks for a sign-in on every screen. See [Reading without an account](#reading-without-an-account). |
 | `CHAVRUTA_SECURE_COOKIES` | `false` | Set to `true` when the app is served over HTTPS. |
 | `CHAVRUTA_API_DOCS` | `false` | `true` serves FastAPI's interactive docs. Leave it off on a public server. |
 
 The passwords cannot be weak: the API refuses to start with a password shorter than 10 characters
 or a placeholder such as `change-me`. To set your own, write it into `secrets/learner_password` or
-`secrets/admin_password` before the first run, or replace the file and restart the `api` service.
+`secrets/admin_password` before the first run, or replace the file and restart the `api` service
+(`docker compose restart api`). That ends the account's sessions. See also [Passwords](#passwords).
 
 After you change `.env`, apply it with `docker compose up -d`.
+
+### Reading without an account
+
+A link to a daf, such as `/daf/Berakhot_37b?step=3`, opens for anyone who can reach the app. A guest
+reads any daf with Rashi and Tosafot, opens its words in the dictionary, and sees its connections, the
+Daf Yomi, and the anatomies that are already written, with their machine and steps. Asking, having a line
+explained, chavruta mode, notes, cards, plans, asking for a new anatomy and reporting a mistake in one say
+in place that they need an account, and the sign-in opens over the page, so the guest is back at the same
+line afterwards.
+
+- **It costs nothing.** No route that is open to guests can reach the model or write to the database. A
+  daf outside the library, like a word in the dictionary, is read from Sefaria once and then served from
+  the cache on disk.
+- **It is limited per address:** 300 requests a minute, of which 120 may be sent on to Sefaria, and 300
+  a minute to Sefaria for all guests together. The limits are kept in memory. They count the address
+  that nginx reports, so set `CHAVRUTA_PROXY` if you run behind a proxy of your own (below).
+- **It says nothing about your users:** no names, no notes, not who asked for an anatomy or who checked
+  it. Signed-in learners do see the name of the admin who checked an anatomy.
+- **Shabbat and Yom Tov** close it to guests as to everyone.
+
+To turn it off, set `CHAVRUTA_GUEST_READING=false` and run `docker compose up -d`.
+
+### Passwords
+
+- **Changing your own:** the person icon at the top, then "Change password". It needs the current
+  password, and every other device has to sign in again.
+- **Someone forgot theirs:** sign in as `admin`, open Library, then Accounts, and make a link for that
+  person. Send it to them any way you like; the app sends no mail. It opens a page where they choose a
+  new password, works once, for 24 hours, and is shown to you only when you make it. A new link cancels
+  the one before. Send it straight to its owner: whoever holds it can choose the password.
+- **The admin is the one locked out:** make the same link on the server.
+
+  ```bash
+  docker compose exec api python -m chavruta.reset_link admin
+  ```
+
+  It works for any account. Without Docker, run `uv run python -m chavruta.reset_link admin` in
+  `backend/`, with the same settings as the API. The address in the link is taken from `CHAVRUTA_HOST`;
+  give another one with `--url`.
+- **The files in `secrets/`** hold the passwords `learner` and `admin` start with. A password changed in
+  the app stays changed when the server restarts; the file then holds the old one. Writing a new
+  password into the file and restarting `api` sets it again, whatever was chosen in the app.
 
 ### Serving it beyond your own machine
 
@@ -136,8 +181,10 @@ against DNS rebinding). To serve it to a few people you invite, use the ready-ma
 4. **Know the limits before you open it to strangers.** By default there are two accounts,
    `learner` and `admin`, and everyone who uses the app shares the learner account and its notes,
    cards and plans. With `CHAVRUTA_SIGNUP=true` anyone may open an account of their own, with a
-   username and a password; there is no email, password reset, SSO or MFA yet. Model calls cost
-   money: to open it to the public, turn on subscriptions (below).
+   username and a password; there is no email, SSO or MFA yet, and a forgotten password is reset with
+   a link that you make ([Passwords](#passwords)). Reading is open to anyone who finds the address
+   ([Reading without an account](#reading-without-an-account)). Model calls cost money: to open it to
+   the public, turn on subscriptions (below).
 
 ### Subscriptions
 
@@ -194,7 +241,8 @@ setup below does.
 needs, on top of the usual stack:
 
 - **HTTPS** for your domain: Caddy gets and renews the certificate by itself.
-- **Invite only:** opening an account needs `CHAVRUTA_SIGNUP_CODE`.
+- **Invite only:** opening an account needs `CHAVRUTA_SIGNUP_CODE`. Reading does not, so a learner can
+  send a friend a link to a daf; `CHAVRUTA_GUEST_READING=false` closes that too.
 - **The free quota for every account, and no payments:** billing is on with no Paddle keys, so the
   quota above holds, mapping a new sugya is left to the admin, and the subscribe button says that
   subscriptions open soon. (With billing off, every account could use the model freely.)
@@ -229,9 +277,11 @@ Learners can report a mistake in an anatomy that Claude wrote. Sign in as `admin
 page (ספרייה) to see the reports; each opens the step it is about, where you can correct its words and
 mark the anatomy as checked.
 
-There is no password reset yet. The backups are on the same disk as the database, so copy them
-elsewhere now and then (`scp`), or turn on your provider's backups. To restore one, stop the API, load
-it, and start again; it replaces what is in the database:
+Someone who forgot their password asks you for a [one-time link](#passwords).
+
+The backups are on the same disk as the database, so copy them elsewhere now and then (`scp`), or turn
+on your provider's backups. To restore one, stop the API, load it, and start again; it replaces what
+is in the database:
 
 ```bash
 docker compose stop api
@@ -349,7 +399,11 @@ Windows and MPS works on macOS, or adapt `backend/Dockerfile` to a CUDA base ima
 | `CHAVRUTA_LEARNER_PASSWORD (or _FILE) must be set (10+ characters)` | The password file is missing, empty, too short or a placeholder. Check `./secrets/`. |
 | The API container restarts, or is killed | It is probably out of memory. It needs about 4 GB. |
 | The sample questions answer, but your own questions do not | You are in `replay` mode, which answers only recorded questions. Add `ANTHROPIC_API_KEY` and set `CHAVRUTA_LLM_MODE=live`. |
-| "Map this sugya" says it is unavailable | It needs the API key and `CHAVRUTA_LLM_MODE=live`. |
+| "Map this sugya" says the server is not connected to Claude | It needs the API key and `CHAVRUTA_LLM_MODE=live`. |
+| Learners are told that the server's connection to Claude is not working | The key is missing, wrong, or out of credit. `docker compose logs api` has a line that starts with `Claude's API did not` and says which, with the request id. |
+| Learners are told that Claude is overloaded, or did not answer in time | It is on Claude's side, or your key's rate limit. The same log line has the status. A question that failed is not counted against the free quota. |
+| A guest is told that many dapim were opened from here | One address passed the limit for reading without an account. If everyone gets it, your proxy's address is counted as theirs: set `CHAVRUTA_PROXY`. |
+| The admin password does not work, and neither does the one in `secrets/` | It was changed in the app. Make a link on the server: see [Passwords](#passwords). |
 | The app is closed when it should not be | Check `CHAVRUTA_GEONAMEID`, `CHAVRUTA_ISRAEL` and `CHAVRUTA_TIMEZONE`, and that `CHAVRUTA_CLOSING` is `auto`. |
 | A blank response, or the connection closes, from a domain name | nginx drops host names it does not know. See [Serving it beyond your own machine](#serving-it-beyond-your-own-machine). |
 | `outbound request to ... is not allowed` in the logs | The network allowlist refused a host. That is by design; see [decisions §11](decisions.md). |
