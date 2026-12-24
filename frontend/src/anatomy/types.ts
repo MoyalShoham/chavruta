@@ -50,6 +50,18 @@ export interface Anatomy {
   generated?: boolean
   /** points the analysis is unsure of, shown with it */
   caveats?: string[]
+  /** a written anatomy: a draft until an admin checks it against the daf */
+  review?: Review
+}
+
+export interface Review {
+  status: 'draft' | 'reviewed'
+  reviewedBy: string | null
+  reviewedAt: string | null
+  /** how many corrections a person made */
+  corrections: number
+  /** learners' open reports of mistakes; sent to the admin only */
+  reports?: { id: number; step: number | null; body: string; created_at: string }[]
 }
 
 export type FigureState = Record<string, string | number | boolean>

@@ -12,9 +12,10 @@ import anthropic
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from chavruta import anatomy as anatomy_module
 from chavruta.anatomy import (
     SCHEMA,
     Amud,
@@ -28,9 +29,9 @@ from chavruta.anatomy import (
     write,
 )
 from chavruta.corpus import Chunk
-from chavruta.db import AnatomyRow
+from chavruta.db import AnatomyReport, AnatomyRow
 from chavruta.llm import AnthropicLLM, Mode, RecordingLLM
-from tests.test_api import H, build, sign_in
+from tests.test_api import ADMIN_PW, H, build, sign_in
 from tests.test_shas import GEMARA_HE
 
 AMUD = Amud(
@@ -273,6 +274,7 @@ class AnatomyLLM:
 @pytest.fixture
 def no_anatomies(loaded: sessionmaker[Session]) -> None:
     with loaded() as s:
+        s.execute(delete(AnatomyReport))
         s.execute(delete(AnatomyRow))
         s.commit()
 
@@ -371,3 +373,68 @@ def test_a_new_anatomy_is_written_where_the_api_refuses_a_deep_schema(
     assert r.status_code == 200, r.text
     assert r.json()["anatomy"]["title"] == good()["title"]
     assert client.get("/api/anatomy", params={"ref": "Shabbat 2a"}).status_code == 200
+
+
+# ---- review: a draft until an admin checks it; corrections are kept ----------------------------------
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_written_anatomy_is_a_draft_until_an_admin_reviews_it(
+    make: Callable[[Any], TestClient], loaded: sessionmaker[Session]
+) -> None:
+    learner = make(AnatomyLLM())
+    sign_in(learner)
+    first = learner.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H).json()
+    assert first["status"] == "draft" and first["reviewed_by"] is None and "reports" not in first
+    review = {"ref": "Shabbat 2a", "status": "reviewed"}
+    assert learner.post("/api/anatomy/review", json=review, headers=H).status_code == 403
+
+    report = {"ref": "Shabbat 2a", "step": 1, "body": "השבועות הן שבועות ביטוי, לא שבועות עדות"}
+    assert learner.post("/api/anatomy/reports", json=report, headers=H).status_code == 201
+    bad = {**report, "step": 99}
+    assert learner.post("/api/anatomy/reports", json=bad, headers=H).status_code == 422
+
+    admin = make(AnatomyLLM())
+    sign_in(admin, "admin", ADMIN_PW)
+    seen = admin.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()
+    assert [r["body"] for r in seen["reports"]] == [report["body"]] and seen["reports"][0]["step"] == 1
+    reviewed = admin.post("/api/anatomy/review", json=review, headers=H).json()
+    assert reviewed["status"] == "reviewed" and reviewed["reviewed_by"]
+    rid = seen["reports"][0]["id"]
+    assert admin.post(f"/api/anatomy/reports/{rid}/resolve", headers=H).status_code == 204
+    assert admin.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()["reports"] == []
+    assert learner.get("/api/anatomy", params={"ref": "Shabbat 2a"}).json()["status"] == "reviewed"
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_an_admin_corrects_a_step_and_the_correction_is_logged(
+    make: Callable[[Any], TestClient], loaded: sessionmaker[Session]
+) -> None:
+    learner = make(AnatomyLLM())
+    sign_in(learner)
+    learner.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    fix = {"ref": "Shabbat 2a", "step": 1, "field": "gloss", "value": "שבועות ביטוי: להבא ולשעבר"}
+    assert learner.put("/api/anatomy/steps", json=fix, headers=H).status_code == 403
+    admin = make(AnatomyLLM())
+    sign_in(admin, "admin", ADMIN_PW)
+    fixed = admin.put("/api/anatomy/steps", json=fix, headers=H).json()
+    assert fixed["anatomy"]["steps"][1]["gloss"] == fix["value"] and fixed["corrections"] == 1
+    mark = {**fix, "field": "mark"}
+    assert admin.put("/api/anatomy/steps", json=mark, headers=H).status_code == 422  # the quoted words stay
+    with loaded() as s:
+        row = s.scalars(select(AnatomyRow)).one()
+        assert row.corrections[0]["field"] == "gloss" and row.corrections[0]["before"] != fix["value"]
+
+
+@pytest.mark.usefixtures("no_anatomies")
+def test_a_reviewed_anatomy_outlives_a_new_prompt_version(
+    make: Callable[[Any], TestClient], loaded: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    llm = AnatomyLLM()
+    admin = make(llm)
+    sign_in(admin, "admin", ADMIN_PW)
+    admin.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H)
+    admin.post("/api/anatomy/review", json={"ref": "Shabbat 2a", "status": "reviewed"}, headers=H)
+    monkeypatch.setattr("chavruta.anatomy.PROMPT_VERSION", anatomy_module.PROMPT_VERSION + 1)
+    again = admin.post("/api/anatomy", json={"ref": "Shabbat 2a"}, headers=H).json()
+    assert again["status"] == "reviewed" and llm.calls == 1  # not written again by the new prompt

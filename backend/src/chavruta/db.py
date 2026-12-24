@@ -213,6 +213,28 @@ class AnatomyRow(Base):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # a draft until an admin checks it against the daf; a reviewed anatomy is kept across prompt
+    # versions, and what a person corrected is never written over by the model
+    status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # each correction: step, field, before, after, by (user id), at (ISO time)
+    corrections: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), default=list, server_default="[]"
+    )
+
+
+class AnatomyReport(Base):
+    """A learner's report of a mistake in a written anatomy, for an admin to check."""
+
+    __tablename__ = "anatomy_reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    anatomy_id: Mapped[int] = mapped_column(ForeignKey("anatomies.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    step: Mapped[int | None] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 def make_engine(url: str) -> Engine:

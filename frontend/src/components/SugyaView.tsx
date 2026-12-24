@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Globe,
   Layers,
+  Lightbulb,
   MessagesSquare,
   Network,
   Pencil,
@@ -11,16 +12,18 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { api, ApiError, del, post, put, query } from '../api'
 import { dirOf, useI18n } from '../i18n'
-import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
+import type { Answer, Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
-import { AnatomyPanel, Marked } from './Anatomy'
+import { AnatomyPanel } from './Anatomy'
+import { AnswerView } from './AnswerView'
 import { ConnectionsMap } from './ConnectionsMap'
+import { clickedWord, WordCard, WordText } from './Dictionary'
 
 interface Props {
   initialRef: string
@@ -32,6 +35,8 @@ interface Props {
   autoplay?: boolean
   /** learn a passage in chavruta: its ref, and its name as the learner reads it */
   onChavruta: (ref: string, label: string) => void
+  /** the admin reviews and corrects written anatomies */
+  isAdmin?: boolean
 }
 
 /** The section a segment ref belongs to: "Berakhot 2a:3" -> "Berakhot 2a". */
@@ -155,6 +160,7 @@ export function SugyaView({
   onNavigate,
   autoplay = false,
   onChavruta,
+  isAdmin = false,
 }: Props) {
   const { t, lang } = useI18n()
   const [works, setWorks] = useState<WorkInfo[]>([])
@@ -172,6 +178,10 @@ export function SugyaView({
   const [sugya, setSugya] = useState<Sugya | null>(null)
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
+  const [lookup, setLookup] = useState<{ word: string; ref: string } | null>(null)
+  const [explained, setExplained] = useState<
+    Record<string, { answer: Answer | null; error: string | null }>
+  >({})
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
@@ -203,12 +213,39 @@ export function SugyaView({
 
   useEffect(() => {
     setLinks(null)
+    setLookup(null)
+    setExplained({})
     void load(ref)
     void api<Links>(`/api/links?${query({ ref })}`)
       .then(setLinks)
       .catch(() => setLinks(null))
   }, [ref])
 
+  const closeLookup = useCallback(() => setLookup(null), [])
+  /** asks for an explanation of one line, with its Rashi and Tosafot, shown under the line */
+  const explain = (segRef: string, label: string) => {
+    if (explained[segRef]) {
+      setExplained((x) => {
+        const rest = { ...x }
+        delete rest[segRef]
+        return rest
+      })
+      return
+    }
+    setExplained((x) => ({ ...x, [segRef]: { answer: null, error: null } }))
+    post<Answer>('/api/ask', {
+      question: `${t('explainQuestion')} ${label}`,
+      mode: 'explain',
+      anchor_ref: segRef,
+    })
+      .then((answer) => setExplained((x) => ({ ...x, [segRef]: { answer, error: null } })))
+      .catch((e: unknown) =>
+        setExplained((x) => ({
+          ...x,
+          [segRef]: { answer: null, error: e instanceof ApiError ? e.message : String(e) },
+        })),
+      )
+  }
   const work = works.find((w) => w.title === sugya?.work)
   const tractate = shas?.tractates.find(
     (x) => ref.startsWith(`${x.title} `) && x.amudim.includes(ref.slice(x.title.length + 1)),
@@ -258,11 +295,14 @@ export function SugyaView({
     pendingStep.current = null
     setAnatomyError(null)
     if (anatomyOf(sugya.ref)) return
-    // an anatomy written earlier for this amud, by anyone
-    void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
-      .then((r) => setWritten(fromApi(r)))
-      .catch(() => setWritten(null))
+    readWritten(sugya.ref)
   }, [sugya?.ref])
+
+  /** an anatomy written earlier for this amud, by anyone, as it stands after any review */
+  const readWritten = (r: string) =>
+    void api<AnatomyResponse>(`/api/anatomy?${query({ ref: r })}`)
+      .then((x) => setWritten(fromApi(x)))
+      .catch(() => setWritten(null))
 
   const writeAnatomy = () => {
     if (!sugya) return
@@ -433,6 +473,7 @@ export function SugyaView({
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
           }}
+          review={{ isAdmin, onChanged: () => readWritten(anatomy.ref) }}
         />
       )}
       {sugya && (
@@ -459,6 +500,7 @@ export function SugyaView({
               )}
             </div>
             {fromSefaria && <p className="muted small daf-source">{t('fromSefariaDaf')}</p>}
+            <p className="muted small word-hint">{t('wordHint')}</p>
             {fromSefaria && show.translation && !english && (
               <p className="muted small daf-source">{t('noTranslation')}</p>
             )}
@@ -479,12 +521,23 @@ export function SugyaView({
                   </div>
                   <div className="segment-texts">
                     {he && (
-                      <p dir="rtl" className="hebrew">
-                        {marked && seg.ref === `${sugya.ref}:${marked.line}` ? (
-                          <Marked text={he.text} mark={marked.mark} className="an-mark" />
-                        ) : (
-                          he.text
-                        )}
+                      <p
+                        dir="rtl"
+                        className="hebrew words"
+                        onClick={(e) => {
+                          const w = clickedWord(e)
+                          if (w) setLookup({ word: w, ref: seg.ref })
+                        }}
+                      >
+                        <WordText
+                          text={he.text}
+                          mark={
+                            marked && seg.ref === `${sugya.ref}:${marked.line}`
+                              ? marked.mark
+                              : undefined
+                          }
+                          markClass="an-mark"
+                        />
                       </p>
                     )}
                     {en && show.translation && <p dir="ltr">{en.text}</p>}
@@ -492,14 +545,19 @@ export function SugyaView({
                       <p
                         key={c.ref + c.language}
                         className={
-                          c.work.startsWith('Tosafot') ? 'commentary tosafot' : 'commentary'
+                          (c.work.startsWith('Tosafot') ? 'commentary tosafot' : 'commentary') +
+                          (c.language === 'he' ? ' words' : '')
                         }
                         dir={dirOf(c.language)}
+                        onClick={(e) => {
+                          const w = c.language === 'he' ? clickedWord(e) : null
+                          if (w) setLookup({ word: w, ref: c.ref })
+                        }}
                       >
                         <span className="commentary-tag">
                           {c.work.startsWith('Rashi') ? 'רש״י' : 'תוס׳'}
                         </span>
-                        {c.text}
+                        {c.language === 'he' ? <WordText text={c.text} /> : c.text}
                       </p>
                     ))}
                     {notes.map((n) => (
@@ -532,7 +590,29 @@ export function SugyaView({
                         </button>
                       </div>
                     ))}
+                    {explained[seg.ref] && (
+                      <div className="explained" aria-live="polite">
+                        {explained[seg.ref]!.error && (
+                          <p className="notice notice-error">{explained[seg.ref]!.error}</p>
+                        )}
+                        {!explained[seg.ref]!.answer && !explained[seg.ref]!.error && (
+                          <p className="muted small">{t('explaining')}</p>
+                        )}
+                        {explained[seg.ref]!.answer && (
+                          <AnswerView answer={explained[seg.ref]!.answer!} />
+                        )}
+                      </div>
+                    )}
                     <div className="segment-actions">
+                      <button
+                        type="button"
+                        className="ghost"
+                        aria-expanded={!!explained[seg.ref]}
+                        onClick={() => explain(seg.ref, segLabel(seg.ref))}
+                      >
+                        <Lightbulb size={15} aria-hidden="true" />
+                        {t('explainLine')}
+                      </button>
                       <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
                       <CardMaker refName={seg.ref} />
                       <button
@@ -566,6 +646,7 @@ export function SugyaView({
               )}
             </p>
           </div>
+          {lookup && <WordCard word={lookup.word} refName={lookup.ref} onClose={closeLookup} />}
           <aside className="side card">
             <h3>
               <Network size={18} aria-hidden="true" />

@@ -682,3 +682,113 @@ an address that can be sent to a friend.
   `/notes`, `/library`, kept with `history.pushState` (a new screen or daf is a new entry, a step
   is a replacement, so Back does not walk through every step) and read back on `popstate`. nginx
   already serves `index.html` for any path. A conversation has no address yet.
+
+## 21. A word of the daf in the dictionary: Jastrow and BDB, read from Sefaria
+
+**Decision:** a click on a word of the Gemara, or of Rashi or Tosafot in Hebrew, opens a card with
+its entries in the open dictionaries Sefaria serves.
+
+- **Why:** a beginner's first wall on a daf is the Aramaic. Sefaria already serves Jastrow, and it
+  is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
+- **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
+  `lookup_ref`. The word is sent as letters only (niqqud, geresh and punctuation removed); Sefaria
+  strips prefixes itself (וְאָמַר finds אמר).
+- **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
+  license of each lexicon is read from Sefaria's version list of its index. Only Jastrow
+  (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any other lexicon in the
+  response is cut to its name before it is cached, and listed as "not shown" with its license
+  (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so no license to check,
+  and is not shown either. A candidate whose license stops being open is dropped the same way.
+- **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
+  the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
+  on Sefaria.
+- **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
+  empty answer, and the card offers a search on Sefaria instead of guessing.
+- **Not done:** keyboard access to single words (every word is a click target, not a tab stop, so a
+  daf does not take hundreds of tabs); English text and notes are not clickable.
+
+## 22. A type for every move of the give-and-take, read from its term
+
+**Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
+app reads from it one of seven types: source, statement, question, challenge, answer, proof,
+conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row of
+chips above it counts the types and dims every other step when one is chosen.
+
+- **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
+  are the challenges, and what answers each one" now sees it at a glance. The idea is from
+  [BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta)'s typed sugya moves and
+  [gemara-clarity](https://github.com/dksherizen/gemara-clarity)'s step classification.
+- **Read from the term, not a new field:** the model already writes the term from a list in its
+  prompt (decision 19), so a type field would change the prompt and every recording for no new
+  information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
+- **Checked:** a test fails if a step of a hand-written anatomy has a term with no type. A
+  generated step whose term has none is drawn grey, as "other", rather than guessed.
+- **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
+  needs Sefaria's topics data.
+
+## 23. "Explain this line": the line, then its Rashi and Tosafot, answered in place
+
+**Decision:** every line of a daf has an "Explain this line" button. It asks `/api/ask` in a third
+mode, `explain`, anchored on the line, and shows the answer under the line, with its citations,
+without leaving the daf.
+
+- **Why:** the chat and the daf were two screens. A learner stuck on one line had to name it in a
+  question. [PshatGPT](https://github.com/ys770/PshatGPT) showed the value of a click on the line
+  itself; its code is CC BY-NC-SA, so only the idea is taken.
+- **Sources, in order:** the line first (as in chavruta mode, decision 18), then Rashi and Tosafot
+  on that line (at most six comments, from the library or read from Sefaria with the daf), then
+  what retrieval found. The citations are the API's, as for every answer (decision 1).
+- **The anchored line is always relevant**, as in chavruta mode, so the relevance threshold does
+  not refuse it. Every other guardrail is unchanged: the classifier, the notices, the check for
+  unretrieved mentions.
+- **Prompt:** the system prompt gains an "Explain mode" paragraph: what the line says, where it
+  stands in the sugya, what it raises or answers, what Rashi and Tosafot add, in a few short
+  paragraphs. Chavruta and ask requests are byte for byte as before, so no recording changes.
+- **Cost:** each click is one answer (and one classification) and counts against the account's
+  limit of model calls. The explanation is stored as a conversation, so it is in the history.
+  With no API key, a line has no recording and the button shows the 503 that says so.
+
+## 24. A written anatomy is a draft until a person checks it, and a correction is never written over
+
+**Decision:** an anatomy the model wrote (decision 19) is stored as a **draft**. Learners can report
+a mistake in any step; the admin sees the reports beside the anatomy, corrects the words of a step,
+and marks the anatomy **checked against the daf**. The panel says which it is, and who checked it.
+
+- **Why:** the panel already says "not a source", but there was no way to make one become reliable,
+  and no way for a learner who saw a mistake to say so. The idea is from
+  [talmud.dev](https://github.com/Shaun-Regenbaum/talmud) ("human corrections outrank generated
+  results and are never silently overwritten") and [Iyun](https://github.com/Flipper1Zero/Iyun)
+  (argument markup labelled "Draft" until a person signs it off).
+- **What can be corrected:** a step's move (`kind`), who says it, its title and its explanation.
+  Its line, the words it quotes and the commentary it names cannot: those are what code checked
+  against the text, and the checks must still hold. Each correction is logged on the row (step,
+  field, before, after, who, when).
+- **Kept across prompt versions:** a checked anatomy is shown before the one the current prompt
+  wrote, so a new prompt never replaces a person's work; only a draft gives way to a new prompt's
+  draft. The admin can send a checked anatomy back to draft.
+- **Who:** reports come from any signed-in user; reviewing, correcting and resolving reports are
+  for the admin account (403 otherwise). Reports are shown to the admin only.
+- **Schema:** migration 0003 adds `status`, `reviewed_by`, `reviewed_at` and `corrections` to
+  `anatomies`, and a table `anatomy_reports`. Existing anatomies become drafts.
+- **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no
+  draft state; a visual editor for the parts and the machine.
+
+## 25. A retrieval benchmark nobody wrote: Sefaria's own links
+
+**Decision:** besides the hand-written questions (decision 14), retrieval is measured on 822
+questions made from Sefaria's links out of Berakhot: ein mishpat (to the Rambam and the Shulchan
+Arukh), mesorat hashas (parallels) and the mishnah quoted. See `docs/evaluation.md`.
+
+- **Why:** the hand-written set is small and written by the people who built the retriever. The
+  links were made by others, for another purpose, and cover every line, so a change to retrieval
+  gets a number it could not have been tuned to.
+- **Built once, committed:** `eval_links gold` reads the public export's link files (or rows of them
+  filtered to Berakhot) and keeps links whose other end the library holds. Nothing in the app or CI
+  fetches them.
+- **The query is the line, so the line is not counted:** a line finds itself and its Rashi and
+  Tosafot by its own words. Rankings skip them before the top 10.
+- **The embedder loses to BM25 on this benchmark:** e5-small alone finds a ruling in the top 10
+  for 18–22% of lines (BM25: 56–57%), and the hybrid lands between them (44–49%). It does not
+  change the choice in decision 7, which was made on written questions, but it is the first
+  outside evidence against it for whole-line queries. The reranker is not recorded yet: on CPU it
+  is too slow for 800 questions in one sitting.

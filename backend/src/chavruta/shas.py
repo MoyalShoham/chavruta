@@ -143,6 +143,16 @@ class DafReader:
             return []
         return [c for c in self.read(daf).chunks if c.ref == ref]
 
+    def passage_with_commentary(self, ref: str) -> list[Chunk]:
+        """One line of a daf, and Rashi and Tosafot on it (to explain the line); [] as passage."""
+        daf, _, line = ref.partition(":")
+        if daf not in self.shas or not line.isdigit():
+            return []
+        read = self.read(daf)
+        own = [c for c in read.chunks if c.ref == ref]
+        prefixes = (f"Rashi on {ref}:", f"Tosafot on {ref}:")
+        return [*own, *(c for c in read.commentary if c.ref.startswith(prefixes))] if own else []
+
     def _section(self, ref: str, skipped: list[Skipped]) -> list[Chunk]:
         data = self.sefaria.text(ref, ["hebrew", "english"])
         if "error" in data:  # Rashi or Tosafot on an amud they do not cover
