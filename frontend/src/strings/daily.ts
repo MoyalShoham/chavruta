@@ -4,7 +4,7 @@ import type { Lang } from '../types'
 export const daily = {
   // ---- finding a daf --------------------------------------------------------------------------
   jumpLabel: { he: 'מעבר לדף', en: 'Go to a daf' },
-  jumpPlaceholder: { he: 'לאן? למשל: ברכות לז ב', en: 'Where to? For example: Berakhot 37b' },
+  jumpPlaceholder: { he: 'לאן? ברכות לז ב', en: 'Where to? Berakhot 37b' },
   jumpClear: { he: 'ניקוי', en: 'Clear' },
   jumpOptions: { he: 'דפים ומסכתות', en: 'Dapim and tractates' },
   jumpOne: { he: 'אפשרות אחת', en: 'One option' },
@@ -26,6 +26,18 @@ export const daily = {
     en: 'Which daf? You can type, for example, "{place}".',
   },
   byList: { he: 'או מתוך הרשימה:', en: 'Or from the list:' },
+
+  // ---- the size of the text, light and dark ---------------------------------------------------
+  display: { he: 'גודל הטקסט ותצוגה', en: 'Text size and display' },
+  textSize: { he: 'גודל הטקסט', en: 'Text size' },
+  sizeSmall: { he: 'קטן', en: 'Small' },
+  sizeNormal: { he: 'רגיל', en: 'Normal' },
+  sizeLarge: { he: 'גדול', en: 'Large' },
+  sizeLargest: { he: 'הכי גדול', en: 'Largest' },
+  theme: { he: 'רקע', en: 'Background' },
+  themeSystem: { he: 'כמו במכשיר', en: 'Same as device' },
+  themeIsLight: { he: 'בהיר', en: 'Light' },
+  themeIsDark: { he: 'כהה', en: 'Dark' },
 } satisfies Record<string, Record<Lang, string>>
 
 /** A sentence with its blanks filled in: fill('{n} options', { n: 3 }) -> "3 options". */

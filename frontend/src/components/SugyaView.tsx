@@ -26,6 +26,7 @@ import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
 import { AnatomyPanel } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
+import { DisplayMenu } from './DisplayMenu'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
 import { ErrorNotice } from './ErrorNotice'
 import { useNeedsAccount, type Stops } from './Guest'
@@ -452,6 +453,7 @@ export function SugyaView({
             <ChevronRight size={18} className="flip-rtl" />
           </button>
         </span>
+        <DisplayMenu />
         <span className="toggles">
           <label className="chip">
             <input

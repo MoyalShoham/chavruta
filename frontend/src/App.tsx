@@ -29,12 +29,13 @@ import { Closed, Login, Notes, Starting } from './components/Simple'
 import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
 import { isReason } from './errors'
+import { useDisplay } from './display'
 import { useI18n } from './i18n'
 import { useOverlay } from './overlay'
 import { isReset } from './reset'
 import { currentRoute, goTo, type Route, type Tab } from './route'
 import type { ClosedStatus, User } from './types'
-import { BrandMark, useTheme } from './ui'
+import { BrandMark } from './ui'
 
 /** The amud the Text screen opens on: one with a hand-written anatomy, the app's clearest feature. */
 export const FIRST_DAF = 'Berakhot 37b'
@@ -49,7 +50,7 @@ const ICONS: Record<Tab, LucideIcon> = {
 
 export function App() {
   const { t, lang, setLang } = useI18n()
-  const [theme, toggleTheme] = useTheme()
+  const { shown: theme, setTheme } = useDisplay()
   const [status, setStatus] = useState<ClosedStatus | null>(null)
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [initial] = useState(currentRoute)
@@ -235,7 +236,7 @@ export function App() {
             <button
               type="button"
               className="icon-btn"
-              onClick={toggleTheme}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}
               title={theme === 'dark' ? t('themeLight') : t('themeDark')}
             >

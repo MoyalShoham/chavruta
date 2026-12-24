@@ -1,6 +1,6 @@
 /** Small shared pieces of the design system: the brand mark, category colors, the empty state and
- * the theme. Styles live in index.css; this file holds only what needs markup or state. */
-import { useEffect, useState, type ReactNode } from 'react'
+ * the numbers of a daf. Styles live in index.css; this file holds only what needs markup. */
+import type { ReactNode } from 'react'
 
 /** Two open pages facing each other: two learners over one text. */
 export function BrandMark({ size = 30 }: { size?: number }) {
@@ -90,44 +90,6 @@ export function EmptyState({
       {children && <p>{children}</p>}
     </div>
   )
-}
-
-export type Theme = 'light' | 'dark'
-
-function systemTheme(): Theme {
-  return typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light'
-}
-
-function savedTheme(): Theme | null {
-  try {
-    const t = localStorage.getItem('chavruta-theme')
-    return t === 'light' || t === 'dark' ? t : null
-  } catch {
-    return null // storage unavailable: follow the system
-  }
-}
-
-/** Follows the system until the learner picks one; the choice is kept in this browser only. */
-export function useTheme(): [Theme, () => void] {
-  const [chosen, setChosen] = useState<Theme | null>(savedTheme)
-  const theme = chosen ?? systemTheme()
-  useEffect(() => {
-    if (chosen) document.documentElement.dataset.theme = chosen
-    else delete document.documentElement.dataset.theme
-  }, [chosen])
-  const toggle = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark'
-    setChosen(next)
-    try {
-      localStorage.setItem('chavruta-theme', next)
-    } catch {
-      /* storage unavailable: the choice lasts for this visit */
-    }
-  }
-  return [theme, toggle]
 }
 
 const ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט']

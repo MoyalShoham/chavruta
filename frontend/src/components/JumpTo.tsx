@@ -130,48 +130,51 @@ export function JumpTo({
         if (!e.currentTarget.contains(e.relatedTarget)) close()
       }}
     >
-      <Search size={17} aria-hidden="true" className="jump-icon" />
-      <input
-        ref={input}
-        type="text"
-        role="combobox"
-        aria-label={t('jumpLabel')}
-        aria-expanded={shown}
-        aria-controls={`${id}-list`}
-        aria-autocomplete="list"
-        aria-activedescendant={shown && options[marked] ? `${id}-${marked}` : undefined}
-        aria-describedby={`${id}-says`}
-        placeholder={t('jumpPlaceholder')}
-        value={typed}
-        dir={typed ? 'auto' : undefined}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint="go"
-        maxLength={80}
-        onFocus={onFocus}
-        onClick={() => setOpen(true)}
-        onChange={(e) => {
-          setTyped(e.target.value)
-          setOpen(true)
-        }}
-        onKeyDown={onKeyDown}
-      />
-      {typed && (
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t('jumpClear')}
-          title={t('jumpClear')}
-          onClick={() => {
-            setTyped('')
-            input.current?.focus()
+      <div className="jump-field">
+        <Search size={17} aria-hidden="true" className="jump-icon" />
+        <input
+          ref={input}
+          type="text"
+          role="combobox"
+          aria-label={t('jumpLabel')}
+          aria-expanded={shown}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={shown && options[marked] ? `${id}-${marked}` : undefined}
+          aria-describedby={`${id}-says`}
+          placeholder={t('jumpPlaceholder')}
+          value={typed}
+          className={typed ? 'jump-typed' : undefined}
+          dir={typed ? 'auto' : undefined}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="go"
+          maxLength={80}
+          onFocus={onFocus}
+          onClick={() => setOpen(true)}
+          onChange={(e) => {
+            setTyped(e.target.value)
+            setOpen(true)
           }}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      )}
+          onKeyDown={onKeyDown}
+        />
+        {typed && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('jumpClear')}
+            title={t('jumpClear')}
+            onClick={() => {
+              setTyped('')
+              input.current?.focus()
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <p className="sr-only" role="status" id={`${id}-says`}>
         {shown &&
           (message ??

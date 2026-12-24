@@ -55,6 +55,10 @@
   --fs-xl: 20px;
   --fs-2xl: 26px;
   --fs-3xl: 34px;
+  /* the texts that are learned (Gemara, commentaries, a step, a note) grow by the learner's choice;
+     the interface around them does not. display.ts sets data-size, before the first paint too. */
+  --read: 1;
+  --fs-gemara: 23px;
 
   --s-1: 4px;
   --s-2: 8px;
@@ -72,6 +76,18 @@
 
   --header-h: 64px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-size='small'] {
+  --read: 0.88;
+}
+
+:root[data-size='large'] {
+  --read: 1.2;
+}
+
+:root[data-size='largest'] {
+  --read: 1.45;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1550,14 +1566,14 @@ footer {
 }
 
 .segment-texts > p.hebrew {
-  font-size: 23px;
+  font-size: calc(var(--fs-gemara) * var(--read));
   line-height: 1.9;
   color: var(--ink);
 }
 
 .segment-texts > p[dir='ltr']:not(.commentary) {
   font-family: var(--text);
-  font-size: var(--fs-lg);
+  font-size: calc(var(--fs-lg) * var(--read));
   line-height: 1.7;
   color: var(--ink-2);
 }
@@ -1568,7 +1584,7 @@ footer {
   padding-inline-start: var(--s-4);
   border-inline-start: 3px solid var(--rashi);
   font-family: var(--text);
-  font-size: 16.5px;
+  font-size: calc(16.5px * var(--read));
   line-height: 1.8;
   color: var(--ink-2);
 }
@@ -1600,7 +1616,7 @@ footer {
   background: var(--warn-soft);
   border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: calc(var(--fs-md) * var(--read));
 }
 
 .note > svg {
@@ -1937,13 +1953,13 @@ footer {
 
 .flashcard .front {
   font-family: var(--text);
-  font-size: var(--fs-xl);
+  font-size: calc(var(--fs-xl) * var(--read));
   font-weight: 650;
 }
 
 .flashcard .back {
   font-family: var(--text);
-  font-size: var(--fs-lg);
+  font-size: calc(var(--fs-lg) * var(--read));
   color: var(--ink-2);
   padding-block-start: var(--s-3);
   border-block-start: 1px dashed var(--border-strong);
@@ -2318,6 +2334,7 @@ tr.disabled {
 @media (max-width: 720px) {
   :root {
     --header-h: 56px;
+    --fs-gemara: 20px;
   }
 
   .topbar {
@@ -2397,10 +2414,6 @@ tr.disabled {
   .segment {
     grid-template-columns: 28px minmax(0, 1fr);
     gap: var(--s-2);
-  }
-
-  .segment-texts > p.hebrew {
-    font-size: 20px;
   }
 
   .sugya-nav {
@@ -2998,10 +3011,11 @@ tr.disabled {
 }
 .an-gloss {
   margin: 0;
+  font-size: calc(1em * var(--read));
 }
 .an-he-line {
   margin: 0;
-  font: 400 var(--fs-lg) / 1.75 var(--text);
+  font: 400 calc(var(--fs-lg) * var(--read)) / 1.75 var(--text);
   color: var(--ink-2);
 }
 .an-he-line mark {
@@ -3023,6 +3037,7 @@ tr.disabled {
 .an-en p {
   margin: 6px 0 0;
   color: var(--ink-2);
+  font-size: calc(1em * var(--read));
 }
 .an-comm {
   display: grid;
@@ -3046,7 +3061,7 @@ tr.disabled {
 }
 .an-comm p {
   margin: 0;
-  font: 400 var(--fs-md) / 1.65 var(--text);
+  font: 400 calc(var(--fs-md) * var(--read)) / 1.65 var(--text);
 }
 .an-d-nav {
   display: flex;
@@ -3709,7 +3724,7 @@ tr.disabled {
 }
 
 .explained .answer-text {
-  font-size: var(--fs-md);
+  font-size: calc(var(--fs-md) * var(--read));
 }
 
 .explained .quota,
