@@ -752,3 +752,25 @@ its entries in the open dictionaries Sefaria serves.
 - **From the keyboard:** each text is one tab stop, the arrows move between its words and Enter opens
   one, so a daf does not take hundreds of tabs. The card takes the focus and gives it back.
 - **Not done:** English text and notes are not clickable, and the definitions are in English only.
+
+## 24. A type for every move of the give-and-take, read from its term
+
+**Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
+app reads from it one of eight types: source, statement, question, challenge, rejection, answer,
+proof, conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row
+of chips above it counts the types. Choosing one says in a line what it is, and fades the other steps.
+
+- **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
+  are the challenges, and what answers each one" now sees it at a glance. The idea is from
+  [BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta)'s typed sugya moves and
+  [gemara-clarity](https://github.com/dksherizen/gemara-clarity)'s step classification.
+- **Read from the term, not a new field:** the model already writes the term from a list in its
+  prompt (decision 19), so a type field would change the prompt and every recording for no new
+  information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
+- **A rejection is a type of its own.** A דחייה may turn down a proof or an answer, so counting it
+  with the answers was wrong on Berakhot 37b, where it turns one down. A term used in more than one
+  way (שמע מינה, מעשה) has no type.
+- **Checked:** a test fails if a step of a hand-written anatomy has a term with no type. A
+  generated step whose term has none is drawn grey, as "other", rather than guessed.
+- **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
+  needs Sefaria's topics data.
