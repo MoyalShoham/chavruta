@@ -42,6 +42,17 @@ post() {
 }
 [ "$(post /api/anatomy '{"ref":"Berakhot 3a"}')" = 402 ]
 [ "$(post /api/billing/checkout '{}')" = 503 ]
+# A one-time link from the server's own command line, for someone locked out: it ends the session that
+# is open, works once, and is in no access log.
+link=$(docker compose exec -T api python -m chavruta.reset_link smoke 2>/dev/null)
+grep -q '^https://localhost/reset#' <<<"$link"
+token=${link#*#}
+reset() { post /api/password/reset "{\"token\":\"$token\",\"new_password\":\"another-password\"}"; }
+[ "$(reset)" = 200 ]
+[ "$(curl -sk -o /dev/null -w '%{http_code}' -b "$jar" "$base/api/me")" = 401 ]
+[ "$(reset)" = 410 ]
+docker compose logs web caddy api >/tmp/smoke-all.log
+if grep -qF -- "$token" /tmp/smoke-all.log; then echo "a reset token is in a log"; exit 1; fi
 # nginx believes Caddy about who the client is, not Caddy's own address.
 docker compose logs web | grep 'POST /api/signup' >/tmp/smoke-web.log
 if grep -q '172\.30\.99\.2 ' /tmp/smoke-web.log; then echo "nginx logs the proxy's address"; exit 1; fi

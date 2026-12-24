@@ -15,7 +15,7 @@ from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -71,7 +71,8 @@ class InvalidError(ValueError):
 
 
 def ensure_users(s: Session, learner_password: str, admin_password: str) -> None:
-    """Creates the two accounts, or updates their passwords if the configured ones changed."""
+    """Creates the two accounts, or gives one the configured password if that changed since the last
+    start. A password changed in the app stays: `configured_hash` tells the two apart."""
     for username, display, role, password in (
         ("learner", "Learner", Role.LEARNER, learner_password),
         ("admin", "Admin", Role.ADMIN, admin_password),
@@ -81,11 +82,24 @@ def ensure_users(s: Session, learner_password: str, admin_password: str) -> None
         )
         s.execute(stmt.on_conflict_do_nothing(index_elements=["username"]))
         user = s.scalars(select(User).where(User.username == username)).one()
-        try:
-            _hasher.verify(user.password_hash, password)
-        except VerificationError:
-            user.password_hash = _hasher.hash(password)
+        if user.configured_hash and matches(user.configured_hash, password):
+            continue
+        user.configured_hash = _hasher.hash(password)
+        if not matches(user.password_hash, password):
+            user.password_hash = user.configured_hash
+            end_sessions(s, user)
     s.commit()
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def matches(password_hash: str, password: str) -> bool:
+    try:
+        return _hasher.verify(password_hash, password)
+    except VerificationError:
+        return False
 
 
 USERNAME_PATTERN = r"^[a-z0-9][a-z0-9_.\-]{2,39}$"
@@ -118,6 +132,20 @@ def account(s: Session, username: str) -> User:
     if user is None:
         raise NotFoundError("no such account")
     return user
+
+
+def accounts(s: Session) -> list[dict[str, Any]]:
+    """Everyone with an account, for the admin: names only, nothing of what they study."""
+    rows = s.scalars(select(User).order_by(User.username).limit(1000))
+    return [
+        {
+            "username": u.username,
+            "display_name": u.display_name,
+            "role": Role(u.role).value,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in rows
+    ]
 
 
 class Throttle:
@@ -192,37 +220,50 @@ def save_strictness(settings: Any, value: str) -> None:
         pass  # the choice still applies until the next restart
 
 
-def _token_hash(token: str) -> str:
+def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def login(s: Session, username: str, password: str, hours: int) -> tuple[User, str] | None:
     user = s.scalars(select(User).where(User.username == username)).first()
-    try:
-        _hasher.verify(user.password_hash if user else _DUMMY_HASH, password)
-    except VerificationError:
+    if not matches(user.password_hash if user else _DUMMY_HASH, password) or user is None:
         return None
-    if user is None:
+    # A password changed while this one was being checked ends every session, this one included.
+    checked = user.password_hash
+    s.refresh(user, with_for_update=True)
+    if user.password_hash != checked:
         return None
+    return user, open_session(s, user, hours)
+
+
+def open_session(s: Session, user: User, hours: int) -> str:
+    """Signs the account in and returns the token for its cookie; the table keeps only the hash."""
     token = secrets.token_urlsafe(32)
     s.add(
-        LoginSession(
-            token_hash=_token_hash(token), user_id=user.id, expires_at=now() + timedelta(hours=hours)
-        )
+        LoginSession(token_hash=token_hash(token), user_id=user.id, expires_at=now() + timedelta(hours=hours))
     )
     s.commit()
-    return user, token
+    return token
+
+
+def end_sessions(s: Session, user: User, keep: str | None = None) -> None:
+    """Signs the account out everywhere, except the session whose token is `keep`. The caller commits,
+    so that the sessions end together with whatever ended them."""
+    stmt = update(LoginSession).where(LoginSession.user_id == user.id, LoginSession.revoked_at.is_(None))
+    if keep is not None:
+        stmt = stmt.where(LoginSession.token_hash != token_hash(keep))
+    s.execute(stmt.values(revoked_at=now()))
 
 
 def user_for(s: Session, token: str) -> User | None:
-    row = s.get(LoginSession, _token_hash(token))
+    row = s.get(LoginSession, token_hash(token))
     if row is None or row.revoked_at is not None or row.expires_at <= now():
         return None
     return s.get(User, row.user_id)
 
 
 def logout(s: Session, token: str) -> None:
-    row = s.get(LoginSession, _token_hash(token))
+    row = s.get(LoginSession, token_hash(token))
     if row is not None and row.revoked_at is None:
         row.revoked_at = now()
         s.commit()

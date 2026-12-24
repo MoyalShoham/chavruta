@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, dictionary, problems, services
+from chavruta import anatomy, billing, dictionary, passwords, problems, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
@@ -60,9 +60,19 @@ class Login(BaseModel):
 
 class SignupIn(BaseModel):
     username: str = Field(pattern=services.USERNAME_PATTERN)
-    password: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
     display_name: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=200)
+
+
+class PasswordIn(BaseModel):
+    current: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
+    new_password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
+
+
+class PasswordResetIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
 
 
 class AccountPlanIn(BaseModel):
@@ -264,10 +274,11 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/session")
     def login(body: Login, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
-        key = (client_address(request, st.settings.trust_proxy), body.username)
+        username = body.username.strip().lower()  # as sign-up stores it; a phone capitalizes by itself
+        key = (client_address(request, st.settings.trust_proxy), username)
         if st.throttle.blocked(key):
             raise Problem(429, "too_many_attempts", "too many failed attempts; wait a minute")
-        result = services.login(s, body.username, body.password, st.settings.session_hours)
+        result = services.login(s, username, body.password, st.settings.session_hours)
         if result is None:
             st.throttle.fail(key)
             raise Problem(401, "wrong_credentials", "wrong username or password")
@@ -307,6 +318,53 @@ def create_app(state: AppState) -> FastAPI:
     @app.get("/api/me")
     def me(user: Me, s: Db, st: State) -> dict[str, Any]:
         return account_json(st, s, user)
+
+    # ---- passwords (passwords.py) ----------------------------------------------------------------
+
+    @app.post("/api/password", status_code=204)
+    def change_password(body: PasswordIn, request: Request, user: Me, s: Db, st: State) -> Response:
+        """Changes the signed-in account's password, and signs it out everywhere else."""
+        key = (client_address(request, st.settings.trust_proxy), f"password of {user.id}")
+        if st.throttle.blocked(key):
+            raise Problem(429, "too_many_attempts", "too many failed attempts; wait a minute")
+        try:
+            passwords.change(s, user, body.current, body.new_password, request.cookies.get(COOKIE))
+        except passwords.WrongPasswordError as e:
+            st.throttle.fail(key)
+            raise Problem(403, "wrong_password", str(e)) from e
+        st.throttle.clear(key)
+        return Response(status_code=204)
+
+    @app.post("/api/password/reset")
+    def reset_password(
+        body: PasswordResetIn, request: Request, response: Response, s: Db, st: State
+    ) -> dict[str, Any]:
+        """Chooses a new password with a link the admin issued, and signs in with it."""
+        key = (client_address(request, st.settings.trust_proxy), "password reset")
+        if st.throttle.blocked(key):
+            raise Problem(429, "too_many_attempts", "too many attempts; wait a minute")
+        st.throttle.fail(key)  # every attempt counts, as for sign-up
+        try:
+            user = passwords.use_link(s, body.token, body.new_password)
+        except passwords.ResetLinkError as e:
+            raise Problem(410, "reset_link", str(e)) from e
+        set_session_cookie(response, services.open_session(s, user, st.settings.session_hours), st)
+        return account_json(st, s, user)
+
+    @app.get("/api/accounts")
+    def accounts(user: Me, s: Db) -> list[dict[str, Any]]:
+        """For the admin: who has an account here."""
+        guarded(lambda: services.require_admin(user))
+        return services.accounts(s)
+
+    @app.post("/api/accounts/{username}/reset-link")
+    def reset_link(username: str, user: Me, s: Db) -> dict[str, str]:
+        """For the admin: a one-time link with which this account chooses a new password. Shown in
+        this answer only."""
+        guarded(lambda: services.require_admin(user))
+        account = guarded(lambda: services.account(s, username))
+        token, expires = passwords.issue_link(s, account)
+        return {"path": f"{passwords.RESET_PATH}#{token}", "expires_at": expires.isoformat()}
 
     # ---- subscriptions --------------------------------------------------------------------------
 

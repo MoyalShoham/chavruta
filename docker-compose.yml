@@ -86,6 +86,9 @@ services:
       CHAVRUTA_CLOSING: ${CHAVRUTA_CLOSING:-auto}
       CHAVRUTA_SEFARIA_LOOKUP: ${CHAVRUTA_SEFARIA_LOOKUP:-true}
       CHAVRUTA_TRUST_PROXY: "true"  # only nginx reaches the API, and it sets X-Forwarded-For
+      # The address people open, for the links that chavruta.reset_link prints.
+      CHAVRUTA_HOST: ${CHAVRUTA_HOST:-}
+      CHAVRUTA_WEB_PORT: ${CHAVRUTA_WEB_PORT:-3200}
     mem_limit: 4g
     depends_on:
       ingest: { condition: service_completed_successfully }
