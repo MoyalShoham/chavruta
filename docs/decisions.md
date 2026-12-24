@@ -736,24 +736,33 @@ its entries in the open dictionaries Sefaria serves.
   is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
 - **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
   `lookup_ref`. The word is sent as letters only, without niqqud; Sefaria strips prefixes itself
-  (וְאָמַר finds אמר). The passage has to be one the app can open. It is not a question: it costs no
-  model call and does not count against the free quota.
+  (וְאָמַר finds אמר). The passage has to be written exactly as the app names its lines: a place the
+  library holds, or a line of an amud or a comment of Rashi or Tosafot on one ("Shabbat 21b:5",
+  "Rashi on Shabbat 21b:5:2"). Anything else would reach Sefaria, and be cached, as it was sent. It
+  is not a question: it costs no model call and does not count against the free quota.
 - **A word ends at a maqaf** (and at paseq and sof pasuq), as in keyword search (decision 6).
 - **An abbreviation is not looked up.** Without its mark, א״ל or ר׳ is the letters of another word,
   and a lexicon answers with that word's meaning. About one word in 25 of the amudim in the tests is
   one, so the card says what it is instead. Expanding them would need a list with a source.
 - **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
-  license of each lexicon is read from Sefaria's version list of its index. Only Jastrow
-  (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any other lexicon in the
-  response is cut to its name before it is cached, and listed as "not shown" with its license
-  (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so no license to check,
-  and is not shown either. A candidate whose license stops being open is dropped the same way.
+  license of each lexicon is read from Sefaria's version list of its index, before anything is
+  cached. Only Jastrow (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any
+  other lexicon in the response is cut to its name, without even its headword, and listed as "not
+  shown" with its license (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so
+  no license to check, and is not shown either. A candidate whose license is not open is cut to its
+  name the same way, and an answer with a license that could not be read is shown as far as it can
+  be, and not cached.
 - **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
   the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
   on Sefaria.
 - **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
   empty answer, and the card offers a search on Sefaria instead of guessing. A license that could not
   be read is an error when nothing else can be shown, never "not found".
+- **An error is not a word without an entry.** Unlike a lookup, which must replay what it saw, the
+  dictionary caches no error: a 404, or a 200 with `{"error"}`, is a 502, and is asked again next
+  time. One exception: Sefaria says "No information found for given word" in the same `{"error"}`
+  shape, and that is the empty answer. If it is ever worded another way, the card says that the
+  dictionary is not available, which is wrong but not a false statement about the word.
 - **Found without being told:** a line above the daf says that words can be tapped, until the learner
   has opened one (remembered in the browser, as in decision 20). The open word stays marked, and on a
   phone it moves above the card.

@@ -596,7 +596,26 @@ def test_a_word_is_looked_up_only_in_a_passage_the_app_can_open(make: Callable[.
     sign_in(client)
     for ref in ("Shabbat 2a:1", "Rashi on Shabbat 2a:1:1", "Tosafot on Berakhot 2a:1:1"):
         assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
-    for ref in ("Nowhere 1:1", "Berakhot 99a:1"):
+    for ref in ("Mishneh Torah, Reading the Shema 1:1", "Deuteronomy 6:4"):  # the library's own names
+        assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
+    for ref in (
+        "Nowhere 1:1",
+        "Berakhot 99a:1",
+        "Shabbat 2a:anything",
+        "Shabbat 2a:1:1",
+        "Shabbat 2a:0",
+        "Shabbat 2a:01",
+        "Shabbat 2a:1234",
+        "Shabbat 2a:",
+        "Shabbat 2a",
+        "Shabbat 2:1",
+        "Shabbat 2a:1-2",
+        "Shabbat  2a:1",
+        "Rashi on Shabbat 2a:1",
+        "Rashi on Shabbat 2a:1:x",
+        "Rashi on Rashi on Shabbat 2a:1:1",
+        "Meiri on Shabbat 2a:1:1",
+    ):
         assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 422, ref
 
 
@@ -616,6 +635,29 @@ def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     assert other.delete(f"/api/notes/{note['id']}", headers=H).status_code == 404
     assert client.delete(f"/api/notes/{note['id']}", headers=H).status_code == 204
     assert client.delete("/api/notes/99999999999", headers=H).status_code == 404
+
+
+def test_a_nul_in_a_text_is_dropped_wherever_it_is_stored(make: Callable[..., TestClient]) -> None:
+    """PostgreSQL cannot store one, and a paste may bring one along: it was a 500."""
+    client = make()
+    sign_in(client)
+    note = {"ref": "Berakhot 2a:1", "body": "ערבית\0 לפני שחרית"}
+    saved = client.post("/api/notes", json=note, headers=H)
+    assert saved.status_code == 201 and saved.json()["body"] == "ערבית לפני שחרית"
+    path = f"/api/notes/{saved.json()['id']}"
+    assert client.put(path, json=note, headers=H).json()["body"] == "ערבית לפני שחרית"
+    assert client.delete(path, headers=H).status_code == 204
+    assert client.post("/api/notes", json={**note, "body": "\0"}, headers=H).status_code == 422  # empty
+    card = {"ref": "Berakhot 2a:1", "front": "מתי?\0", "back": "\0בערב"}
+    made = client.post("/api/cards", json=card, headers=H).json()
+    assert (made["front"], made["back"]) == ("מתי?", "בערב")
+    assert client.delete(f"/api/cards/{made['id']}", headers=H).status_code == 204
+    asked = client.post("/api/ask", json={"question": "שמע\0 ישראל"}, headers=H)
+    assert asked.status_code == 200
+    kept = client.get(f"/api/conversations/{asked.json()['conversation_id']}").json()
+    assert kept["messages"][0]["text"] == "שמע ישראל"
+    who = {"username": "nobody\0", "password": "a-password\0"}
+    assert client.post("/api/session", json=who, headers=H).status_code == 401
 
 
 def test_cards_are_scheduled_by_sm2(make: Callable[..., TestClient]) -> None:

@@ -16,7 +16,6 @@ from __future__ import annotations
 import hmac
 import json
 import logging
-import re
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -28,7 +27,7 @@ from zoneinfo import ZoneInfo
 import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -54,84 +53,95 @@ OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
 log = logging.getLogger(__name__)
 
 
-class Login(BaseModel):
+class Body(BaseModel):
+    """What a request sends. PostgreSQL's text cannot hold a NUL character, and nobody types one: it
+    comes along with a paste, so it is dropped, here for every field, instead of failing the request
+    when it is stored. A password is taken as it is; only its hash is stored."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _without_nul(cls, value: Any, info: ValidationInfo) -> Any:
+        return value.replace("\0", "") if isinstance(value, str) and info.field_name != "password" else value
+
+
+class Login(Body):
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
 
 
-class SignupIn(BaseModel):
+class SignupIn(Body):
     username: str = Field(pattern=services.USERNAME_PATTERN)
     password: str = Field(min_length=10, max_length=200)
     display_name: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=200)
 
 
-class AccountPlanIn(BaseModel):
+class AccountPlanIn(Body):
     plan: Tier
     until: datetime | None = None
 
 
-class AskIn(BaseModel):
+class AskIn(Body):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
     mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
 
 
-class NoteIn(BaseModel):
+class NoteIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     body: str = Field(min_length=1, max_length=10_000)
 
 
-class CardIn(BaseModel):
+class CardIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     front: str = Field(min_length=1, max_length=1000)
     back: str = Field(min_length=1, max_length=2000)
     origin: str = Field(default="manual", pattern="^(manual|suggested)$")
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(Body):
     grade: int = Field(ge=0, le=5)
 
 
-class PlanIn(BaseModel):
+class PlanIn(Body):
     kind: str = Field(pattern="^(daf_yomi|work)$")
     work_title: str | None = Field(default=None, max_length=200)
     per_day: int = Field(default=1, ge=1, le=50)
     start_date: date | None = None
 
 
-class ProgressIn(BaseModel):
+class ProgressIn(Body):
     unit: str = Field(pattern=REF_PATTERN)
 
 
-class AnatomyIn(BaseModel):
+class AnatomyIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
 
 
-class ReportIn(BaseModel):
+class ReportIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     step: int | None = Field(default=None, ge=0, le=200)
     body: str = Field(min_length=1, max_length=2000)
 
 
-class AnatomyReviewIn(BaseModel):
+class AnatomyReviewIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     status: str = Field(pattern="^(draft|reviewed)$")
 
 
-class CorrectionIn(BaseModel):
+class CorrectionIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     step: int = Field(ge=0, le=200)
     field: str = Field(pattern="^(kind|who|title|gloss)$")
     value: str = Field(min_length=1, max_length=2000)
 
 
-class EnabledIn(BaseModel):
+class EnabledIn(Body):
     enabled: bool
 
 
-class StrictnessIn(BaseModel):
+class StrictnessIn(Body):
     strictness: str = Field(pattern="^(strict|balanced|lenient)$")
 
 
@@ -627,9 +637,9 @@ def create_app(state: AppState) -> FastAPI:
     ) -> dict[str, Any]:
         """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
         lexicons whose license is not open listed as not shown. No model, so it is free. The passage
-        has to be one the app can open, so this is not a way to send Sefaria anything else."""
-        section = re.sub(r"^(Rashi|Tosafot) on ", "", ref).split(":")[0]
-        if ref not in st.library.index.by_ref and st.shas.normalize(section) is None:
+        has to be written exactly as the app names its lines: Sefaria is asked with it, and the answer
+        is cached under it, so this is not a way to send Sefaria, or keep on disk, anything else."""
+        if ref not in st.library.index.by_ref and not st.shas.is_line(ref):
             raise HTTPException(422, "a word is looked up in a passage of the library or a daf")
         try:
             return dictionary.lookup(st.sefaria, word, ref)
