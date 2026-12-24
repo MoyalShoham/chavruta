@@ -55,6 +55,7 @@ const REASONS: Record<string, Explanation> = {
   no_open_text: { key: 'errNoOpenText' },
   not_in_library: { key: 'errNotInLibrary' },
   guest_limit: { key: 'errGuestLimit', retry: true, signIn: true },
+  guest_busy: { key: 'errGuestBusy', retry: true },
   payments: { key: 'paymentsSoon' },
   payments_down: { key: 'errPaymentsDown', retry: true },
   already_subscribed: { key: 'errAlreadySubscribed' },

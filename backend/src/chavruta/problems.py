@@ -21,7 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from chavruta.budget import BudgetExceededError
-from chavruta.guests import GuestLimitError
+from chavruta.guests import GuestBusyError, GuestLimitError
 from chavruta.llm import MissingRecordingError, ModelAnswerError, NoKeyError
 from chavruta.sefaria import SefariaError
 from chavruta.shas import DafError
@@ -135,3 +135,7 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(GuestLimitError)
     def slow_down(request: Request, exc: GuestLimitError) -> JSONResponse:
         return answer(Problem(429, "guest_limit", str(exc)))
+
+    @app.exception_handler(GuestBusyError)
+    def busy(request: Request, exc: GuestBusyError) -> JSONResponse:
+        return answer(Problem(503, "guest_busy", str(exc)))

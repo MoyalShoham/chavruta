@@ -263,6 +263,10 @@ export const door = {
     he: 'נפתחו מכאן הרבה דפים או מילים בזמן קצר. חכו דקה ונסו שוב, או היכנסו לחשבון.',
     en: 'Many dapim or words were opened from here in a short time. Wait a minute and try again, or sign in.',
   },
+  errGuestBusy: {
+    he: 'יש כרגע הרבה בקשות לטקסטים מספריא. נסו שוב בעוד כמה שניות.',
+    en: 'Many texts are being fetched from Sefaria right now. Try again in a few seconds.',
+  },
   errAlreadySubscribed: {
     he: 'כבר יש לכם מנוי פעיל.',
     en: 'You already have a subscription.',

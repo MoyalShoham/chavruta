@@ -389,6 +389,7 @@ def ask(
         # a later question goes by the conversation's own mode, whatever mode it is sent with
         explaining = (existing.mode if existing else mode) == "explain"
         read = read_context if explaining else read_line
+        s.commit()  # the line may come from Sefaria: nothing of the database is held while it does
         anchor = read(anchored) if read else ()
         if not anchor:
             raise InvalidError("that passage could not be found", reason="not_in_library")
@@ -940,6 +941,7 @@ def plan_today(s: Session, user: User, plan_id: int, today: date, daf_of: Any) -
         raise NotFoundError("no such plan")
     done = {r.unit for r in s.scalars(select(PlanProgress).where(PlanProgress.plan_id == p.id))}
     if p.kind == "daf_yomi":
+        s.commit()  # nothing of the database is held while Sefaria's calendar is read
         daf = daf_of(today)
         units = [daf] if daf else []
         total = None
@@ -966,7 +968,11 @@ def mark_done(s: Session, user: User, plan_id: int, unit: str, daf_of: Any, toda
     p = s.get(Plan, plan_id)
     if p is None or p.user_id != user.id:
         raise NotFoundError("no such plan")
-    valid = unit == daf_of(today) if p.kind == "daf_yomi" else unit in work_units(s, p.work_title or "")
+    if p.kind == "daf_yomi":
+        s.commit()  # as in plan_today
+        valid = unit == daf_of(today)
+    else:
+        valid = unit in work_units(s, p.work_title or "")
     if not valid:
         raise InvalidError("that is not part of this plan")
     s.execute(pg_insert(PlanProgress).values(plan_id=p.id, unit=unit).on_conflict_do_nothing())

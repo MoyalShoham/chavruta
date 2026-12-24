@@ -26,7 +26,7 @@ from chavruta.answer import Chavruta
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import CLIENT_HEADER, AppState, PasswordIn, create_app
 from chavruta.config import Settings
-from chavruta.db import Conversation
+from chavruta.db import AnatomyRow, Conversation
 from chavruta.hebcal import Schedule
 from chavruta.library import Library
 from chavruta.llm import MissingRecordingError, Mode, RecordingLLM
@@ -511,6 +511,51 @@ def test_a_question_that_failed_is_asked_again_under_the_same_id(
     assert send_question(client, request_id=mine).status_code == 503
     client.app.state.chavruta.bot.llm = answer_llm()  # type: ignore[attr-defined]
     assert send_question(client, request_id=mine).json()["status"] == "answered"
+
+
+def test_no_connection_to_the_database_is_held_while_the_model_or_sefaria_answers(
+    make: Callable[..., TestClient], loaded: sessionmaker[Session]
+) -> None:
+    """There are 20 of them, and an anatomy takes a minute to write."""
+    pool: Any = loaded.kw["bind"].pool
+    held: list[tuple[str, int]] = []
+
+    class Watched(ScriptedLLM):
+        def create(self, request: dict[str, Any]) -> dict[str, Any]:
+            held.append(("model", pool.checkedout()))
+            return super().create(request)
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        held.append((request.url.path, pool.checkedout()))
+        return sefaria_handler(request)
+
+    scripted = answer_llm()
+    client = make(Watched(scripted.cls, scripted.blocks))
+    transport = httpx2.MockTransport(handler)
+    client.app.state.chavruta.sefaria.client = httpx2.Client(transport=transport)  # type: ignore[attr-defined]
+    sign_in(client, "admin", ADMIN_PW)  # whose calls are not counted, and so commit nothing by the way
+
+    def post(path: str, **body: Any) -> Any:
+        before = len(held)
+        r = client.post(path, json=body, headers=H)
+        assert len(held) > before, path
+        return r.json()
+
+    first = post("/api/ask", question="הסבירי", mode="explain", anchor_ref="Shabbat 2a:2")
+    post("/api/ask", question="ולמה?", conversation_id=first["conversation_id"])
+    post("/api/ask", question="ומה כאן?", mode="chavruta", anchor_ref="Shabbat 2a:1")
+    post("/api/cards/suggest", unit="Shabbat 2a:1")
+    with loaded() as s:
+        s.execute(delete(AnatomyRow).where(AnatomyRow.ref == "Shabbat 2a"))
+        s.commit()
+    post("/api/anatomy", ref="Shabbat 2a")
+    plan = client.post("/api/plans", json={"kind": "daf_yomi"}, headers=H).json()
+    path = f"/api/plans/{plan['id']}"
+    assert client.get(f"{path}/today").json()["units"] == [{"ref": "Berakhot 2", "done": False}]
+    assert client.post(f"{path}/progress", json={"unit": "Berakhot 2"}, headers=H).status_code == 204
+    client.delete(path, headers=H)
+    assert len([x for x, _ in held if "calendars" in x]) == 2
+    assert {n for _, n in held} == {0}, held
 
 
 def test_a_question_sent_again_while_it_is_being_answered_waits_for_that_answer(

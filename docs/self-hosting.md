@@ -106,7 +106,7 @@ Jerusalem. Set your own location so the times are right where your learners are:
 | `CHAVRUTA_SESSION_HOURS` | `12` | How long a sign-in lasts. |
 | `CHAVRUTA_GUEST_READING` | `true` | Anyone who can reach the app reads without an account: any daf with Rashi and Tosafot, its words in the dictionary, its connections, the Daf Yomi, and an anatomy already written. Never the model, and nothing personal. `false` asks for a sign-in on every screen. See [Reading without an account](#reading-without-an-account). |
 | `CHAVRUTA_SECURE_COOKIES` | `false` | Set to `true` when the app is served over HTTPS. |
-| `CHAVRUTA_API_DOCS` | `false` | `true` serves FastAPI's interactive docs. Leave it off on a public server. |
+| `CHAVRUTA_API_DOCS` | `false` | `true` serves the description of the API at `/api/openapi.json` and FastAPI's interactive page at `/api/docs`, to accounts and not to guests. The page loads its scripts from a CDN, which the bundled nginx does not allow, so it opens only straight from the API. |
 
 The passwords cannot be weak: the API refuses to start with a password shorter than 10 characters
 or a placeholder such as `change-me`. To set your own, write it into `secrets/learner_password` or
@@ -128,7 +128,9 @@ line afterwards.
   daf outside the library, like a word in the dictionary, is read from Sefaria once and then served from
   the cache on disk.
 - **It is limited per address:** 300 requests a minute, of which 120 may be sent on to Sefaria, and 300
-  a minute to Sefaria for all guests together. The limits are kept in memory. They count the address
+  a minute to Sefaria for all guests together. When Sefaria is slow, 8 guests may wait for it at a time, 4
+  from one address, and the others are asked to try again, so that the app stays free for everyone. The
+  limits are kept in memory. They count the address
   that nginx reports, so set `CHAVRUTA_PROXY` if you run behind a proxy of your own (below).
 - **It says nothing about your users:** no names, no notes, not who asked for an anatomy or who checked
   it. Signed-in learners do see the name of the admin who checked an anatomy.

@@ -40,6 +40,9 @@ UNKNOWN = "unknown"
 WORD = re.compile(
     "^[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7א-ת\ufb1d-\ufb4f\u034f\u05f3\u05f4\"']{1,40}$"
 )
+# A word as the page cuts it out of a text (WORD in frontend/src/components/Dictionary.tsx).
+_LETTER = "[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7א-ת\ufb1d-\ufb4f\u034f]"
+_IN_TEXT = re.compile(f"{_LETTER}+(?:[\"'\u05f3\u05f4]{_LETTER}+)*['\u05f3]?")
 _ABBREVIATION = re.compile("[\u05f3\u05f4\"']")
 _LETTERS = re.compile(r"[^א-ת]")
 
@@ -51,6 +54,12 @@ class WordError(ValueError):
 def bare(word: str) -> str:
     """The letters of a word as it stands in the daf, without niqqud."""
     return _LETTERS.sub("", strip_marks(word))
+
+
+def stands_in(word: str, text: str) -> bool:
+    """Whether a text has this word: the whole word, whatever its niqqud, and not a part of another."""
+    letters = bare(word)
+    return any(letters == bare(w) for w in _IN_TEXT.findall(text))
 
 
 def is_abbreviation(word: str) -> bool:

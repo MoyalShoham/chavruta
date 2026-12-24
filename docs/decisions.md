@@ -897,10 +897,23 @@ nothing about, with an invite code they do not have.
 - **A guest can make the server fetch a daf from Sefaria,** so that is what is limited, and not reading:
   120 requests to Sefaria a minute for one address and 300 for all guests together, counted only when a
   request really goes out, so a daf in the cache is free. All requests of an address are held to 300 a
-  minute. An IPv6 address counts as its /64. It is the in-memory throttle that sign-in uses (§13). Only
-  sections of the library and dapim of the Shas can be asked for, so the cache cannot grow past the Shas.
-  The dictionary is inside the same limits, and a guest's word has to stand in the passage it is looked
-  up from, so there is an end to what guests can put in the cache there too.
+  minute. An IPv6 address counts as its /64. It is the in-memory throttle that sign-in uses (§13).
+- **A place has one name, and a word is a whole word.** Every other spelling of a place ("Shabbat 2a:1-3",
+  "2a:001") would be another request and another file. So connections are read for a section or a line that
+  is there, under the name the app itself has for it, and a guest's word has to be one of the words of the
+  passage, not some letters out of it. This holds the places for accounts too. At first only the part
+  before the ":" was checked, and any run of letters passed for a word, so a guest could fill the disk.
+- **The cache has a size** (`CHAVRUTA_SEFARIA_CACHE_MB`, 2 GB). There is an end to what guests can ask for,
+  but it is far more than a small server has room for: a file for each line and each word of the Shas. Past
+  the limit, what was not read for the longest time is removed (`cache.py`), and is read from Sefaria again
+  when someone opens it. The recordings that the evaluation replays (§10) are kept by the same code with no
+  limit, and nothing there is ever removed.
+- **Few guests wait for Sefaria at the same time:** 8 over all, 4 from one address. A request holds one of
+  the server's 40 threads until Sefaria answers, so on a day that Sefaria hangs one address could stop the
+  app for everyone, learners who only read from the library included. The next guest does not queue. The
+  answer is `guest_busy`, "try again in a few seconds". The app waits 15 seconds for Sefaria, and not 30. No
+  request holds a connection to the database while it waits for Sefaria or for the model, an account's
+  neither, because there are 20 of those.
 - **A guest learns nothing about the users:** a daf comes without notes and without the lines that anyone
   had explained. An anatomy says whether it was checked against the daf, and when, but the name of who
   checked it goes only to an account, and the reports only to the admin. Who asked for it is told to
@@ -920,7 +933,9 @@ nothing about, with an invite code they do not have.
   and the first screen is the sign-in.
 
 **Weak points:** the limits are per address and in memory, so a restart clears them, and a whole network
-behind one address shares one.
+behind one address shares one: a class that opens a daf nobody has read yet, all at once, sees "try again"
+until the first of them has it. Accounts have no such limits, and an account that asks for much can still
+hold many threads; in a pilot each one belongs to someone who was invited.
 
 ## 28. A forgotten password: a one-time link, passed on by hand
 
@@ -934,11 +949,17 @@ address.
   once, for 24 hours, and a new one cancels the one before.
 - **Only its hash is stored** (`password_resets`, migration 0006), like a session token, so a copy of
   the database holds no link that works. The admin sees the link once, when it is made.
+- **The admin's own account gets no link in the app.** A session left open on some computer would otherwise
+  be enough to take the account over, with no need for its password, and to keep it after the session ends.
+  The answer says where the password is changed (`own_reset_link`).
 - **The token is after the `#`** (`/reset#...`). A browser does not send that part, so it is in no access
   log and no Referer header. The page takes it out of the address bar as it reads it, and sends it in
   the body of a POST. The app's own log names the account's number and never the token.
 - **The link is used up in one UPDATE** that also checks the time, so two people who hold it cannot both
   use it. A new password that breaks the rules does not use it up.
+- **Whatever touches a password locks the account's row first** and looks at it again: a change that was
+  sent before a link was used, and is carried out after it, finds that the old password is not right any
+  more, and two links issued at the same moment leave one open.
 - **A new password ends the other sessions,** by a change, a link or the secret file, and cancels a link
   that is still open. A password written into the file cancels it even when it is the one the account has
   already, because whoever writes it there wants it to be the only way in. Whoever changes their own password stays signed in where they did it, and whoever
@@ -950,17 +971,11 @@ address.
   (`configured_hash`), so a restart changes nothing, and writing another password into the file still
   sets it.
 - **Usernames are matched without regard to capitals or spaces around them.** Phones capitalize the first
-- **The admin's own account gets no link in the app.** A session left open on some computer would otherwise
-  be enough to take the account over, with no need for its password, and to keep it after the session ends.
-  The answer says where the password is changed (`own_reset_link`).
   letter, and accounts are stored in lowercase, so people were locked out with the right password.
 
 **Not built:** the admin is not told when a link is used, and there is no second factor.
 
 ## 29. Every failure has a reason, and the app has the words
-- **Whatever touches a password locks the account's row first** and looks at it again: a change that was
-  sent before a link was used, and is carried out after it, finds that the old password is not right any
-  more, and two links issued at the same moment leave one open.
 
 A learner saw the server's own English ("wrong username or password"), and when Claude's API was
 overloaded, a bare 500.
