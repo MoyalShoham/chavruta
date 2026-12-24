@@ -17,8 +17,10 @@ import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { useAccount, useForget } from '../account'
 import { api, ApiError, del, post, put, query } from '../api'
+import { useArrival, type Arrival } from '../arrive'
 import { useAttempt } from '../errors'
 import { dirOf, useI18n } from '../i18n'
+import { placeLabel, sectionOf } from '../places'
 import { remember, remembered } from '../remember'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
@@ -27,8 +29,11 @@ import { ConnectionsMap } from './ConnectionsMap'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
 import { ErrorNotice } from './ErrorNotice'
 import { useNeedsAccount, type Stops } from './Guest'
+import { JumpTo } from './JumpTo'
 import { LineActions } from './LineActions'
 import { ModelNotice } from './Plan'
+
+export { sectionOf }
 
 interface Props {
   initialRef: string
@@ -42,12 +47,6 @@ interface Props {
   onChavruta: (ref: string, label: string) => void
   /** the admin reviews and corrects written anatomies */
   isAdmin?: boolean
-}
-
-/** The section a segment ref belongs to: "Berakhot 2a:3" -> "Berakhot 2a". */
-export function sectionOf(ref: string): string {
-  const i = ref.indexOf(':')
-  return i === -1 ? ref : ref.slice(0, i)
 }
 
 function NoteEditor({
@@ -238,6 +237,8 @@ function CardMaker({ refName, stops }: { refName: string; stops: Stops }) {
   )
 }
 
+const DAF_TOP = 'daf-top'
+
 export function SugyaView({
   initialRef,
   initialStep = 0,
@@ -260,6 +261,12 @@ export function SugyaView({
     pendingStep.current = 0
     setStep(0)
     setRefState(r)
+  }
+  const [arrival, setArrival] = useState<Arrival | null>(null)
+  /** the learner chose another daf: it opens at its beginning, wherever they were in the last one */
+  const go = (r: string, quiet = true) => {
+    setRef(r)
+    setArrival({ at: 'daf', quiet })
   }
   const [sugya, setSugya] = useState<Sugya | null>(null)
   const [loading, setLoading] = useState(false)
@@ -359,15 +366,7 @@ export function SugyaView({
   // a step from the address may be past the end of the anatomy
   const at = anatomy ? Math.max(0, Math.min(step, anatomy.steps.length - 1)) : 0
   const marked = anatomy && anatomyOn ? anatomy.steps[at] : undefined
-  const tractateHe =
-    shown && sugya
-      ? `${shown.he_title} ${amudLabel(sugya.ref.slice(shown.title.length + 1), 'he')}`
-      : null
-  /** a segment as a learner names it: "ברכות ל״ז ע״ב, שורה 5" */
-  const segLabel = (segRef: string) => {
-    const line = segRef.split(':').slice(-1)[0]
-    return lang === 'he' && tractateHe ? `${tractateHe}, ${t('line')} ${line}` : segRef
-  }
+  useArrival(arrival, DAF_TOP, DAF_TOP, sugya?.ref === ref ? `${ref} ${!!anatomy}` : null)
 
   // Back or Forward (or a link) changed the address: follow it.
   useEffect(() => {
@@ -422,55 +421,15 @@ export function SugyaView({
   }
 
   return (
-    <div className="sugya">
+    <div
+      className="sugya"
+      id={DAF_TOP}
+      tabIndex={-1}
+      role="group"
+      aria-label={sugya ? placeLabel(sugya.ref, lang) : undefined}
+    >
       <div className="sugya-nav">
-        <select
-          value={tractate ? `t:${tractate.title}` : `w:${sugya?.work ?? ''}`}
-          onChange={(e) => {
-            const [kind, title] = [e.target.value.slice(0, 2), e.target.value.slice(2)]
-            if (kind === 't:') {
-              const x = shas?.tractates.find((y) => y.title === title)
-              if (x?.amudim[0]) setRef(`${x.title} ${x.amudim[0]}`)
-            } else {
-              const w = works.find((y) => y.title === title)
-              if (w?.sections[0]) setRef(w.sections[0])
-            }
-          }}
-          aria-label={t('works')}
-        >
-          <optgroup label={t('library')}>
-            {works
-              .filter((w) => !shas?.tractates.some((x) => x.title === w.title))
-              .map((w) => (
-                <option key={w.title} value={`w:${w.title}`}>
-                  {lang === 'he' ? w.he_title : w.title}
-                </option>
-              ))}
-          </optgroup>
-          {shas && (
-            <optgroup label={t('talmud')}>
-              {shas.tractates.map((x) => (
-                <option key={x.title} value={`t:${x.title}`}>
-                  {lang === 'he' ? x.he_title : x.title}
-                  {shas.library.includes(x.title) ? ` · ${t('inLibrary')}` : ''}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        <select value={ref} onChange={(e) => setRef(e.target.value)} aria-label={t('learn')}>
-          {tractate
-            ? tractate.amudim.map((a) => (
-                <option key={a} value={`${tractate.title} ${a}`}>
-                  {amudLabel(a, lang)}
-                </option>
-              ))
-            : (work?.sections ?? [ref]).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-        </select>
+        <JumpTo shas={shas} here={tractate?.title} onGo={(r) => go(r, false)} />
         <span className="stepper">
           <button
             type="button"
@@ -478,7 +437,7 @@ export function SugyaView({
             disabled={!sugya?.previous}
             aria-label={t('previous')}
             title={t('previous')}
-            onClick={() => sugya?.previous && setRef(sugya.previous)}
+            onClick={() => sugya?.previous && go(sugya.previous)}
           >
             <ChevronLeft size={18} className="flip-rtl" />
           </button>
@@ -488,7 +447,7 @@ export function SugyaView({
             disabled={!sugya?.next}
             aria-label={t('next')}
             title={t('next')}
-            onClick={() => sugya?.next && setRef(sugya.next)}
+            onClick={() => sugya?.next && go(sugya.next)}
           >
             <ChevronRight size={18} className="flip-rtl" />
           </button>
@@ -547,6 +506,56 @@ export function SugyaView({
           )}
         </span>
       </div>
+      <div className="by-list">
+        <span className="muted small">{t('byList')}</span>
+        <select
+          value={tractate ? `t:${tractate.title}` : `w:${sugya?.work ?? ''}`}
+          onChange={(e) => {
+            const [kind, title] = [e.target.value.slice(0, 2), e.target.value.slice(2)]
+            if (kind === 't:') {
+              const x = shas?.tractates.find((y) => y.title === title)
+              if (x?.amudim[0]) go(`${x.title} ${x.amudim[0]}`)
+            } else {
+              const w = works.find((y) => y.title === title)
+              if (w?.sections[0]) go(w.sections[0])
+            }
+          }}
+          aria-label={t('works')}
+        >
+          <optgroup label={t('library')}>
+            {works
+              .filter((w) => !shas?.tractates.some((x) => x.title === w.title))
+              .map((w) => (
+                <option key={w.title} value={`w:${w.title}`}>
+                  {lang === 'he' ? w.he_title : w.title}
+                </option>
+              ))}
+          </optgroup>
+          {shas && (
+            <optgroup label={t('talmud')}>
+              {shas.tractates.map((x) => (
+                <option key={x.title} value={`t:${x.title}`}>
+                  {lang === 'he' ? x.he_title : x.title}
+                  {shas.library.includes(x.title) ? ` · ${t('inLibrary')}` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <select value={ref} onChange={(e) => go(e.target.value)} aria-label={t('learn')}>
+          {tractate
+            ? tractate.amudim.map((a) => (
+                <option key={a} value={`${tractate.title} ${a}`}>
+                  {amudLabel(a, lang)}
+                </option>
+              ))
+            : (work?.sections ?? [ref]).map((s) => (
+                <option key={s} value={s}>
+                  {placeLabel(s, lang)}
+                </option>
+              ))}
+        </select>
+      </div>
       {canWrite && !anatomy && !writing && (
         <p className="muted small an-offer">
           <Sparkles size={14} aria-hidden="true" />
@@ -596,16 +605,10 @@ export function SugyaView({
           <div className="segments">
             <div className="sugya-title">
               <h2>
-                <bdi>{lang === 'he' && tractateHe ? tractateHe : sugya.ref}</bdi>
+                <bdi>{placeLabel(sugya.ref, lang)}</bdi>
               </h2>
-              {shown ? (
-                <span className="eyebrow">
-                  <bdi>{lang === 'he' ? sugya.ref : shown.title}</bdi>
-                </span>
-              ) : (
-                work && (
-                  <span className="eyebrow">{lang === 'he' ? work.he_title : work.title}</span>
-                )
+              {lang === 'en' && (shown ?? work) && (
+                <span className="eyebrow">{(shown ?? work)?.title}</span>
               )}
               {fromSefaria && (
                 <span className="source-fetched" title={t('fromSefariaDaf')}>
@@ -683,7 +686,7 @@ export function SugyaView({
                     ))}
                     <LineActions
                       refName={seg.ref}
-                      label={segLabel(seg.ref)}
+                      label={placeLabel(seg.ref, lang)}
                       gemara={!!shown}
                       saved={guest ? undefined : sugya.explained?.[seg.ref]}
                     >
@@ -700,7 +703,7 @@ export function SugyaView({
                             className="ghost"
                             onClick={(e) =>
                               stopped('chavruta', e.currentTarget) ||
-                              onChavruta(seg.ref, segLabel(seg.ref))
+                              onChavruta(seg.ref, placeLabel(seg.ref, lang))
                             }
                           >
                             <MessagesSquare size={15} aria-hidden="true" />
@@ -738,7 +741,7 @@ export function SugyaView({
               {t('connections')}
             </h3>
             {links ? (
-              <ConnectionsMap links={links} onOpen={(r) => setRef(sectionOf(r))} />
+              <ConnectionsMap links={links} onOpen={(r) => go(sectionOf(r), false)} />
             ) : linksFailed ? (
               <p className="muted small" role="status">
                 {t('linksFailed')}{' '}

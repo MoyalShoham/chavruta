@@ -1,0 +1,176 @@
+/*
+ * Daily use: finding a daf by typing, the size of the text, notes, and cards from a step of an
+ * anatomy. Loaded after index.css and door.css; every value is a token from index.css.
+ */
+
+:root {
+  /* the height of the bar over a daf, so what is scrolled to does not end up under it */
+  --bar-h: 58px;
+}
+
+/* ---- the bar over a daf, and finding a daf in it -------------------------------------------- */
+
+.sugya {
+  scroll-margin-top: calc(var(--header-h) + var(--s-3));
+}
+
+.sugya:focus,
+.segment:focus {
+  outline: none;
+}
+
+.segment {
+  scroll-margin-top: calc(var(--header-h) + var(--bar-h) + var(--s-5));
+}
+
+.jump {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  max-width: 400px;
+  min-width: 0;
+}
+
+.jump input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 36px 40px;
+  border-color: transparent;
+  background: var(--surface-sunk);
+  text-overflow: ellipsis;
+}
+
+.jump-icon {
+  position: absolute;
+  inset-inline-start: var(--s-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.jump > .icon-btn {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.jump-pop {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 12;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+}
+
+.jump-pop[hidden] {
+  display: none;
+}
+
+.jump-pop ul {
+  max-height: min(46vh, 340px);
+  margin: 0;
+  padding: var(--s-1);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.jump-pop ul:empty {
+  display: none;
+}
+
+.jump-pop li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.jump-pop li:hover {
+  background: var(--surface-sunk);
+}
+
+.jump-pop li[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.jump-tractate {
+  font-weight: 600;
+}
+
+.jump-says {
+  margin: 0;
+  padding: var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* the two lists, for whoever would rather choose than type */
+.by-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-block: calc(-1 * var(--s-3)) 0;
+}
+
+.by-list select {
+  min-height: 40px;
+  max-width: 100%;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bar-h: 108px;
+  }
+
+  /* a font under 16px makes a phone zoom into the field */
+  .jump input {
+    font-size: 16px;
+  }
+
+  .jump {
+    flex-basis: 0;
+    max-width: none;
+  }
+
+  .sugya-nav .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* what is shown on the daf: one line that slides sideways, so the bar leaves room to read */
+  .sugya-nav .toggles {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .sugya-nav .chip {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .by-list select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .by-list .small {
+    flex-basis: 100%;
+  }
+}

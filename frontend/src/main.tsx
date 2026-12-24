@@ -4,6 +4,7 @@ import { App } from './App'
 import { I18nProvider } from './i18n'
 import './index.css'
 import './door.css'
+import './daily.css'
 
 const root = document.getElementById('root')
 if (root) {

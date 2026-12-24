@@ -1,0 +1,34 @@
+import type { Lang } from '../types'
+
+/** What makes the app one to come back to: finding a daf, reading comfort, notes, and steps to review. */
+export const daily = {
+  // ---- finding a daf --------------------------------------------------------------------------
+  jumpLabel: { he: 'מעבר לדף', en: 'Go to a daf' },
+  jumpPlaceholder: { he: 'לאן? למשל: ברכות לז ב', en: 'Where to? For example: Berakhot 37b' },
+  jumpClear: { he: 'ניקוי', en: 'Clear' },
+  jumpOptions: { he: 'דפים ומסכתות', en: 'Dapim and tractates' },
+  jumpOne: { he: 'אפשרות אחת', en: 'One option' },
+  jumpMany: { he: '{n} אפשרויות', en: '{n} options' },
+  jumpNoTractate: {
+    he: 'אין מסכת בשם הזה. אפשר לכתוב למשל ״ב״מ כא״ או ״ברכות לז ב״.',
+    en: 'There is no tractate by that name. You can type, for example, "bm 21" or "Berakhot 37b".',
+  },
+  jumpNoDaf: {
+    he: 'אין דף כזה: {place}. במסכת {tractate} הדפים הם מ־{first} עד {last}.',
+    en: 'There is no such daf: {place}. {tractate} runs from {first} to {last}.',
+  },
+  jumpNoDafAny: {
+    he: 'אין דף {daf} במסכתות {tractates}.',
+    en: 'None of these has a daf {daf}: {tractates}.',
+  },
+  jumpWhichDaf: {
+    he: 'איזה דף? אפשר לכתוב למשל ״{place}״.',
+    en: 'Which daf? You can type, for example, "{place}".',
+  },
+  byList: { he: 'או מתוך הרשימה:', en: 'Or from the list:' },
+} satisfies Record<string, Record<Lang, string>>
+
+/** A sentence with its blanks filled in: fill('{n} options', { n: 3 }) -> "3 options". */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (blank, name: string) => String(values[name] ?? blank))
+}

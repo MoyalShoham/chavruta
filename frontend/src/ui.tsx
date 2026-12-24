@@ -132,10 +132,11 @@ export function useTheme(): [Theme, () => void] {
 
 const ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט']
 const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ']
-const HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת']
+const HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק']
 
 /** A number in Hebrew letters, as a daf is numbered: 2 -> ב׳, 15 -> ט״ו, 176 -> קע״ו. */
 export function hebrewNumeral(n: number): string {
+  if (n < 1 || n > 999) return String(n)
   let letters = HUNDREDS[Math.floor(n / 100)] ?? ''
   const rest = n % 100
   if (rest === 15) letters += 'טו'

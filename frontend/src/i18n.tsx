@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { daily } from './strings/daily'
 import { door } from './strings/door'
 import type { Lang } from './types'
 
@@ -373,6 +374,7 @@ const strings = {
     en: '{left} of {total} free questions left',
   },
   ...door,
+  ...daily,
 } satisfies Record<string, Record<Lang, string>>
 
 export type Key = keyof typeof strings
