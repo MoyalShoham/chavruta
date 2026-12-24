@@ -12,9 +12,11 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AccountContext } from './account'
 import { api, ApiError, del, onClosed } from './api'
 import { Ask } from './components/Ask'
 import { Corpus } from './components/Corpus'
+import { PlanButton } from './components/Plan'
 import { Closed, Login, Notes, Starting } from './components/Simple'
 import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
@@ -86,14 +88,16 @@ export function App() {
   }, [starting])
 
   const isOpen = status !== null && !status.closed
-  useEffect(() => {
-    // Nothing is requested until the status says the app is open.
-    if (!isOpen) return
-    api<User>('/api/me')
+  const refreshUser = () =>
+    void api<User>('/api/me')
       .then(setUser)
       .catch((e: unknown) => {
         if (e instanceof ApiError && e.status === 401) setUser(null)
       })
+  useEffect(() => {
+    // Nothing is requested until the status says the app is open.
+    if (!isOpen) return
+    refreshUser()
   }, [isOpen])
 
   if (status?.closed) return <Closed status={status} />
@@ -129,102 +133,105 @@ export function App() {
     })
 
   return (
-    <div className="app">
-      <a className="skip-link" href="#content">
-        {t('skipToContent')}
-      </a>
-      <header className="topbar">
-        <div className="brand">
-          <BrandMark />
-          <div className="brand-text">
-            <span className="logo">{t('appName')}</span>
-            <span className="tagline">{t('tagline')}</span>
+    <AccountContext.Provider value={{ user: user ?? null, refresh: refreshUser }}>
+      <div className="app">
+        <a className="skip-link" href="#content">
+          {t('skipToContent')}
+        </a>
+        <header className="topbar">
+          <div className="brand">
+            <BrandMark />
+            <div className="brand-text">
+              <span className="logo">{t('appName')}</span>
+              <span className="tagline">{t('tagline')}</span>
+            </div>
           </div>
-        </div>
-        {user && (
-          <nav className="mainnav" aria-label="main">
-            {navButtons('top')}
-          </nav>
-        )}
-        <div className="header-actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}
-            title={theme === 'dark' ? t('themeLight') : t('themeDark')}
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <button
-            type="button"
-            className="lang-btn"
-            onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
-          >
-            <Languages size={16} aria-hidden="true" />
-            {t('language')}
-          </button>
           {user && (
+            <nav className="mainnav" aria-label="main">
+              {navButtons('top')}
+            </nav>
+          )}
+          <div className="header-actions">
+            {user && <PlanButton />}
             <button
               type="button"
               className="icon-btn"
-              aria-label={t('signOut')}
-              title={t('signOut')}
-              onClick={() => void del('/api/session').then(() => setUser(null))}
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}
+              title={theme === 'dark' ? t('themeLight') : t('themeDark')}
             >
-              <LogOut size={18} className="flip-rtl" />
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-          )}
-        </div>
-      </header>
-      <main id="content" key={tab}>
-        {user === null && (
-          <div className="auth">
-            <Login onSignedIn={setUser} />
+            <button
+              type="button"
+              className="lang-btn"
+              onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
+            >
+              <Languages size={16} aria-hidden="true" />
+              {t('language')}
+            </button>
+            {user && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('signOut')}
+                title={t('signOut')}
+                onClick={() => void del('/api/session').then(() => setUser(null))}
+              >
+                <LogOut size={18} className="flip-rtl" />
+              </button>
+            )}
           </div>
+        </header>
+        <main id="content" key={tab}>
+          {user === null && (
+            <div className="auth">
+              <Login onSignedIn={setUser} canSignUp={!!status?.signup} />
+            </div>
+          )}
+          {user && tab === 'ask' && (
+            <Ask
+              anchorRef={anchor?.ref ?? null}
+              anchorLabel={anchor?.label ?? null}
+              onLeaveChavruta={() => setAnchor(null)}
+              onOpen={open}
+            />
+          )}
+          {user && tab === 'learn' && (
+            <SugyaView
+              initialRef={sugyaRef}
+              initialStep={step}
+              autoplay={play}
+              onNavigate={(ref, at) => {
+                setPlay(false)
+                // a new daf is a new entry in the history; a step within it replaces the entry
+                const how = ref === sugyaRef ? 'replace' : 'push'
+                setSugyaRef(ref)
+                setStep(at)
+                goTo({ tab: 'learn', ref, step: at }, how)
+              }}
+              onChavruta={(ref, label) => {
+                setAnchor({ ref, label })
+                setTab('ask')
+              }}
+            />
+          )}
+          {user && tab === 'study' && <Study onOpen={open} />}
+          {user && tab === 'notes' && <Notes onOpen={open} />}
+          {user && tab === 'corpus' && <Corpus />}
+        </main>
+        <footer>
+          <ShieldCheck size={14} aria-hidden="true" />
+          {lang === 'he'
+            ? 'חברותא היא שותפה ללימוד ואינה פוסקת הלכה. לשאלות למעשה יש לפנות לרב. הטקסטים מספריא, ברישיון פתוח.'
+            : 'Chavruta is a study partner, not a posek. For practical questions, ask a rabbi. Texts from Sefaria, openly licensed.'}
+        </footer>
+        {user && (
+          <nav className="bottomnav" aria-label="main (mobile)">
+            {navButtons('bottom')}
+          </nav>
         )}
-        {user && tab === 'ask' && (
-          <Ask
-            anchorRef={anchor?.ref ?? null}
-            anchorLabel={anchor?.label ?? null}
-            onLeaveChavruta={() => setAnchor(null)}
-            onOpen={open}
-          />
-        )}
-        {user && tab === 'learn' && (
-          <SugyaView
-            initialRef={sugyaRef}
-            initialStep={step}
-            autoplay={play}
-            onNavigate={(ref, at) => {
-              setPlay(false)
-              // a new daf is a new entry in the history; a step within it replaces the entry
-              const how = ref === sugyaRef ? 'replace' : 'push'
-              setSugyaRef(ref)
-              setStep(at)
-              goTo({ tab: 'learn', ref, step: at }, how)
-            }}
-            onChavruta={(ref, label) => {
-              setAnchor({ ref, label })
-              setTab('ask')
-            }}
-          />
-        )}
-        {user && tab === 'study' && <Study onOpen={open} />}
-        {user && tab === 'notes' && <Notes onOpen={open} />}
-        {user && tab === 'corpus' && <Corpus />}
-      </main>
-      <footer>
-        <ShieldCheck size={14} aria-hidden="true" />
-        {lang === 'he'
-          ? 'חברותא היא שותפה ללימוד ואינה פוסקת הלכה. לשאלות למעשה יש לפנות לרב. הטקסטים מספריא, ברישיון פתוח.'
-          : 'Chavruta is a study partner, not a posek. For practical questions, ask a rabbi. Texts from Sefaria, openly licensed.'}
-      </footer>
-      {user && (
-        <nav className="bottomnav" aria-label="main (mobile)">
-          {navButtons('bottom')}
-        </nav>
-      )}
-    </div>
+      </div>
+    </AccountContext.Provider>
   )
 }

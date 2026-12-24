@@ -80,6 +80,10 @@ Configuration (see `.env.example`):
 - **Anatomy of a sugya:** Berakhot 37b, Bava Batra 6a and 6b and Bava Metzia 94a open with theirs,
   with no key. "Map this sugya" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
   it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
+- **Subscriptions, for a public server:** `CHAVRUTA_SIGNUP=true` lets anyone open an account, and
+  `CHAVRUTA_BILLING=true` limits accounts without a subscription to reading and a few questions a
+  day, with payments through Paddle. See
+  [Subscriptions](docs/self-hosting.md#subscriptions).
 
 ### On a Mac
 

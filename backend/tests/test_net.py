@@ -17,11 +17,13 @@ import pytest
 from chavruta.net import ALLOWED_HOSTS, AllowlistTransport, BlockedHostError, http_client, is_allowed
 
 
-def test_allowlist_is_exactly_the_three_services() -> None:
+def test_allowlist_is_exactly_the_four_services() -> None:
     assert {h.removeprefix("www.") for h in ALLOWED_HOSTS} == {
         "sefaria.org",
         "hebcal.com",
         "api.anthropic.com",
+        "api.paddle.com",
+        "sandbox-api.paddle.com",
     }
 
 
