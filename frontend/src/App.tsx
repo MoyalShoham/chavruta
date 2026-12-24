@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AccountContext } from './account'
-import { api, ApiError, onClosed } from './api'
+import { api, ApiError, onClosed, onTakenForGuest } from './api'
 import { AccountPanel } from './components/Account'
 import { Accounts } from './components/Accounts'
 import { Ask } from './components/Ask'
@@ -63,7 +63,6 @@ export function App() {
   const [resetting, setResetting] = useState(isReset)
   // signing in and the account open over the screen, which stays as it is behind them
   const overlay = useOverlay<'signIn' | 'account'>()
-  const afterSignIn = useRef<(() => void) | undefined>(undefined)
   const here = useRef<Route>(initial)
   here.current = tab === 'learn' ? { tab, ref: sugyaRef, step } : { tab }
 
@@ -110,33 +109,45 @@ export function App() {
 
   const isOpen = status !== null && !status.closed
   const [userError, setUserError] = useState<unknown>(null)
-  // the session ended while the app was open: the screen stays, with a way to sign in again
+  // The session ended while the app was open: the screen stays, with a way to sign in again. What was
+  // being done says so itself, opens the sign-in, and goes on after it (ErrorNotice).
   const [expired, setExpired] = useState(false)
   const [session, setSession] = useState(0)
   const lastUser = useRef(user)
   const refreshUser = () => {
     setUserError(null)
-    void api<User>('/api/me')
+    return api<User>('/api/me')
       .then((u) => {
         setUser(u)
         setExpired(false)
       })
       .catch((e: unknown) => {
         if (!(e instanceof ApiError && e.status === 401)) setUserError(e)
-        else if (lastUser.current && status?.guest_reading) setExpired(true)
+        else if (lastUser.current) setExpired(true)
         else setUser(null)
       })
   }
   useEffect(() => {
     // Nothing is requested until the status says the app is open.
     if (!isOpen) return
-    refreshUser()
+    void refreshUser()
     // a tab that was left open overnight finds out when someone is back at it
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && lastUser.current) refreshUser()
+      if (document.visibilityState === 'visible' && lastUser.current) void refreshUser()
     }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    // and at once when the server takes us for a guest: a daf would come without its notes, and
+    // nothing would say why
+    let checking = false
+    const off = onTakenForGuest(() => {
+      if (checking || !lastUser.current) return
+      checking = true
+      void refreshUser().finally(() => (checking = false))
+    })
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      off()
+    }
   }, [isOpen])
 
   // Signing in or out can take away the button that had the focus: it goes back to the screen.
@@ -154,19 +165,13 @@ export function App() {
   const guest = user === null && !!status?.guest_reading
   const canSignUp = !!status?.signup
   const needsCode = !!status?.signup_code
-  const signIn = (after?: () => void) => {
-    afterSignIn.current = after
-    overlay.open('signIn')
-  }
+  const signIn = () => overlay.open('signIn')
   const signedIn = (u: User) => {
-    // what was waiting for the sign-in goes on only for the same person
-    const after = user?.id === u.id ? afterSignIn.current : undefined
     if (user?.id !== u.id) setAnchor(null)
     setUser(u)
     setExpired(false)
     setSession((n) => n + 1)
     overlay.close()
-    after?.()
   }
 
   const open = (ref: string, at = 0, andPlay = false) => {
@@ -204,7 +209,7 @@ export function App() {
     <AccountContext.Provider
       value={{
         user: user ?? null,
-        refresh: refreshUser,
+        refresh: () => void refreshUser(),
         guest,
         session,
         signIn,
@@ -262,12 +267,7 @@ export function App() {
               </button>
             )}
             {guest && !resetting && (
-              <button
-                type="button"
-                className="lang-btn"
-                aria-haspopup="dialog"
-                onClick={() => signIn()}
-              >
+              <button type="button" className="lang-btn" aria-haspopup="dialog" onClick={signIn}>
                 <LogIn size={16} className="flip-rtl" aria-hidden="true" />
                 {t('signIn')}
               </button>
@@ -285,7 +285,7 @@ export function App() {
             <LogIn size={16} className="flip-rtl" aria-hidden="true" />
             <span>
               {t('errSignIn')}{' '}
-              <button type="button" className="link" onClick={() => signIn()}>
+              <button type="button" className="link" onClick={signIn}>
                 {t('signIn')}
               </button>
             </span>
@@ -309,7 +309,7 @@ export function App() {
         ) : (
           <main id="content" key={tab} tabIndex={-1} ref={main}>
             {user === undefined && userError !== null && (
-              <ErrorNotice error={userError} onRetry={refreshUser} />
+              <ErrorNotice error={userError} onRetry={() => void refreshUser()} />
             )}
             {user === null && !guest && (
               <div className="auth">
@@ -348,8 +348,10 @@ export function App() {
                 isAdmin={user?.role === 'ADMIN'}
               />
             )}
-            {(user || guest) && tab === 'study' && <Study key={session} onOpen={open} />}
-            {user && tab === 'notes' && <Notes key={session} onOpen={open} />}
+            {(user || guest) && tab === 'study' && (
+              <Study key={user?.id ?? 'guest'} onOpen={open} />
+            )}
+            {user && tab === 'notes' && <Notes key={user.id} onOpen={open} />}
             {user && tab === 'corpus' && (
               <>
                 {user.role === 'ADMIN' && <Accounts />}

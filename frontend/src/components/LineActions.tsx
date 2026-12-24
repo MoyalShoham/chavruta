@@ -2,7 +2,7 @@ import { ChevronDown, Lightbulb, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useAccount, useForget } from '../account'
 import { api, ApiError, newRequestId, post } from '../api'
-import { explain, isReason } from '../errors'
+import { explain } from '../errors'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation } from '../types'
 import { AnswerView } from './AnswerView'
@@ -73,18 +73,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
       anchor_ref: refName,
       request_id: newRequestId(),
     }
-    show(async () => {
-      let signedOut = false
-      try {
-        return await post<Answer>('/api/ask', question)
-      } catch (e) {
-        signedOut = isReason(e, 'sign_in')
-        throw e
-      } finally {
-        // the free questions left; not after the session ended, so the line stays on the screen
-        if (!signedOut) refresh()
-      }
-    })
+    show(() => post<Answer>('/api/ask', question).finally(refresh)) // the free questions left
   }
 
   const problem = failed && explain(failed.error)

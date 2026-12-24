@@ -13,7 +13,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, newRequestId, post } from '../api'
 import { useAccount } from '../account'
-import { explain, isReason, useAttempt } from '../errors'
+import { explain, useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation, ConversationMessage, ConversationSummary } from '../types'
 import { BrandMark } from '../ui'
@@ -116,7 +116,6 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       { role: 'user', text: q, answer: null },
     ])
     setQuestion('')
-    let signedOut = false
     try {
       const answer = await post<Answer>('/api/ask', {
         question: q,
@@ -131,11 +130,9 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     } catch (e) {
       setFailed({ error: e, question: q, id })
       if (explain(e).edit) setQuestion((now) => now || q)
-      signedOut = isReason(e, 'sign_in')
     } finally {
       setBusy(false)
-      // the free questions left; not after the session ended, so the question stays on the screen
-      if (!signedOut) refresh()
+      refresh() // the free questions left
     }
   }
 

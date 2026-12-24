@@ -905,7 +905,9 @@ nothing about, with an invite code they do not have.
   had explained. An anatomy says whether it was checked against the daf, and when, but the name of who
   checked it goes only to an account, and the reports only to the admin. Who asked for it is told to
   no one. When someone signs out over an open daf, the same things leave the screen with them. A cookie
-  that has expired reads as a guest, so an old link does not turn into an error.
+  that has expired reads as a guest, so an old link does not turn into an error. The answer says that it
+  was read that way (`X-Chavruta-Viewer: guest`), because an app that is still open would otherwise show
+  the daf without its notes and not say why: it checks the session at once, and says that it ended.
 - **What needs an account says so in place,** at the button that was pressed, with one button to sign in.
   The sign-in opens as a dialog over the page, which is not unmounted: the daf, the step, the scroll and
   the open boxes are there after it, with no address to remember and restore, and the focus is on the
@@ -986,8 +988,13 @@ overloaded, a bare 500.
 - **Every screen uses the same notice:** a question, a line explained, suggested cards, a new anatomy, the
   dictionary, reports and corrections. Where the cause alone does not say what did not happen ("the
   report was not sent"), that comes first.
-- **A question that failed stays on the screen,** and sending it again puts it in its own place. When the
-  session has ended, signing in from the message sends it again.
+- **A question that failed stays on the screen,** and sending it again puts it in its own place.
+- **When the session has ended, the sign-in opens by itself** over the screen, from whatever was pressed: a
+  question, a note, a card, a report. Once the same person is back it goes on from there, with what was
+  typed; if someone else signs in, it does not. That is unlike a guest (§27), who has not yet said yes to
+  anything. The screen stays also on a server that is closed to guests, where it used to give way to the
+  sign-in page and take a half-written question with it. Closing the dialog leaves the message with its
+  button, and a line above the page.
 - **No connection is a reason too** (`offline`), given by the app itself. While the server cannot be
   reached, a line above the page says so, and what is open stays open.
 - **A form's error names the field, never the value,** because the value may be a password. FastAPI's own

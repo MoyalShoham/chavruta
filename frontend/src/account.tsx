@@ -9,8 +9,8 @@ interface Account {
   guest?: boolean
   /** counts the sign-ins and sign-outs: what is personal is read again when it changes */
   session?: number
-  /** opens the sign-in over the screen as it is; `after` runs once the same person is back in */
-  signIn?: (after?: () => void) => void
+  /** opens the sign-in over the screen as it is */
+  signIn?: () => void
   /** this server lets anyone open an account ... */
   canSignUp?: boolean
   /** ... who has the invite code */

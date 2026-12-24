@@ -242,6 +242,21 @@ def test_an_expired_or_foreign_cookie_reads_as_a_guest(make: Callable[..., TestC
 
 
 @pytest.mark.db
+def test_what_is_read_as_a_guest_says_so_and_nothing_else_does(make: Callable[..., TestClient]) -> None:
+    """The app of someone whose session ended sees it on the next daf it opens."""
+    client = make()
+    page = {"ref": "Berakhot 2a"}
+    assert client.get("/api/sugya", params=page).headers["X-Chavruta-Viewer"] == "guest"
+    sign_in(client)
+    for path in ("/api/sugya", "/api/links", "/api/notes"):
+        assert "X-Chavruta-Viewer" not in client.get(path, params=page).headers
+    client.cookies.set("chavruta_session", "one that ended", domain="testserver.local", path="/")
+    assert client.get("/api/sugya", params=page).headers["X-Chavruta-Viewer"] == "guest"
+    for path in ("/api/status", "/api/health"):
+        assert "X-Chavruta-Viewer" not in client.get(path).headers
+
+
+@pytest.mark.db
 def test_closed_to_guests_too_on_yom_tov(make: Callable[..., TestClient]) -> None:
     client = make(now=PESACH)
     for method, path in READS:

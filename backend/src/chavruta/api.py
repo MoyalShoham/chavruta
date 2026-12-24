@@ -50,6 +50,7 @@ from chavruta.shas import DafError, DafReader, Shas
 
 COOKIE = "chavruta_session"
 CLIENT_HEADER = "X-Chavruta-Client"
+VIEWER_HEADER = "X-Chavruta-Viewer"
 REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
 WEBHOOK_PATH = "/api/billing/paddle"
 OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
@@ -251,14 +252,17 @@ def get_viewer(request: Request, s: Db) -> User | None:
     return viewer
 
 
-def gate(request: Request, s: Db, st: State) -> None:
-    """Runs before every route: closed to anyone without an account, unless guests.py opens it."""
+def gate(request: Request, response: Response, s: Db, st: State) -> None:
+    """Runs before every route: closed to anyone without an account, unless guests.py opens it. What a
+    guest reads says that it was read as a guest, so that an app whose session ended meanwhile does not
+    take a daf without its notes for one that has none."""
     route = (request.method, request.scope["route"].path)
     if route in guests.OPEN or get_viewer(request, s) is not None:
         return
     if route not in guests.READS or not st.settings.guest_reading:
         raise Problem(401, "sign_in", "sign in first")
     st.guests.take(client_address(request, st.settings.trust_proxy))
+    response.headers[VIEWER_HEADER] = "guest"
 
 
 def get_user(user: Annotated[User | None, Depends(get_viewer)]) -> User:
