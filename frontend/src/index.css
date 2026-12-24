@@ -3739,3 +3739,102 @@ tr.disabled {
 .explained .btn {
   min-height: 40px;
 }
+
+/* ---- review of a written anatomy ---- */
+
+.an-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-block: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.an-review p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.an-review-draft {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.an-review-reviewed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.an-review p > svg {
+  flex: none;
+}
+
+.an-reports {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+}
+
+.an-reports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  padding-block: var(--s-1);
+  border-block-start: 1px solid var(--border);
+}
+
+.an-report-body {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.an-step-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-block-start: var(--s-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.an-step-review > .ghost {
+  align-self: flex-start;
+}
+
+/* room for a thumb */
+.an-review .btn,
+.an-reports .btn,
+.an-reports .ghost,
+.an-step-review .btn,
+.an-step-review .ghost,
+.an-step-review input {
+  min-height: 40px;
+}
+
+.an-step-review textarea,
+.an-step-review input {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+}
+
+.an-correct label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.an-step-review .row {
+  display: flex;
+  gap: var(--s-2);
+}

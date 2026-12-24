@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
 import { moveOf, MOVES, type MoveType } from '../anatomy/moves'
+import { ReviewBar, StepReview, type ReviewProps } from './Review'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
 import { remember, remembered } from '../remember'
 import type { Sugya } from '../types'
@@ -351,6 +352,7 @@ function Flow({
   onStep,
   onShowInDaf,
   onRun,
+  review,
 }: {
   anatomy: Anatomy
   sugya: Sugya
@@ -358,6 +360,7 @@ function Flow({
   onStep: (i: number) => void
   onShowInDaf: (ref: string) => void
   onRun: (set: FigureState) => void
+  review?: ReviewProps | undefined
 }) {
   const { t, lang } = useI18n()
   const [only, setOnly] = useState<MoveType | null>(null)
@@ -417,7 +420,7 @@ function Flow({
           <div className="an-lane-head an-b">{anatomy.laneB}</div>
           {anatomy.steps.map((x, i) => (
             <button
-              key={`${x.line}-${x.kind}`}
+              key={i}
               id={`an-step-${i}`}
               type="button"
               className={`an-node an-${x.lane} move-${moves[i]?.id ?? 'other'}${
@@ -520,6 +523,9 @@ function Flow({
                 {t('next')}
               </button>
             </div>
+            {review && (
+              <StepReview key={step} anatomy={anatomy} index={step} step={s} review={review} />
+            )}
           </article>
         )}
       </div>
@@ -727,6 +733,7 @@ export function AnatomyPanel({
   onStep,
   onShowInDaf,
   autoplay = false,
+  review,
 }: {
   anatomy: Anatomy
   sugya: Sugya
@@ -735,6 +742,8 @@ export function AnatomyPanel({
   onShowInDaf: (ref: string) => void
   /** start playing the sugya as soon as it is shown */
   autoplay?: boolean
+  /** a written anatomy: reporting mistakes, and the admin's review */
+  review?: ReviewProps
 }) {
   const { t } = useI18n()
   const figure = anatomy.figure
@@ -809,6 +818,7 @@ export function AnatomyPanel({
           <Sparkles size={13} aria-hidden="true" />
           {anatomy.generated ? t('anatomyGenerated') : t('anatomyNote')}
         </span>
+        {review && <ReviewBar anatomy={anatomy} review={review} onStep={onStep} />}
         <h3>{anatomy.title}</h3>
         <p className="an-lede">{anatomy.lede}</p>
         <button type="button" className="btn an-play" onClick={play}>
@@ -900,6 +910,7 @@ export function AnatomyPanel({
             onStep(i)
           }}
           onShowInDaf={onShowInDaf}
+          review={review}
           onRun={(set) => {
             pause()
             setFigState((s) => ({ ...s, ...set }))

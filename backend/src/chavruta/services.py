@@ -23,6 +23,7 @@ from chavruta import anatomy
 from chavruta.answer import Answer, Chavruta, Turn
 from chavruta.corpus import Chunk
 from chavruta.db import (
+    AnatomyReport,
     AnatomyRow,
     Card,
     ChunkRow,
@@ -531,9 +532,14 @@ def suggest_cards(
 
 
 def stored_anatomy(s: Session, ref: str) -> AnatomyRow | None:
-    return s.scalars(
-        select(AnatomyRow).where(AnatomyRow.ref == ref, AnatomyRow.prompt_version == anatomy.PROMPT_VERSION)
-    ).first()
+    """The anatomy shown for an amud. One a person worked on (checked against the daf, or corrected)
+    comes first, whichever prompt wrote it, so a newer prompt's draft never takes its place; otherwise
+    the one the current prompt wrote."""
+    rows = s.scalars(select(AnatomyRow).where(AnatomyRow.ref == ref).order_by(AnatomyRow.id.desc())).all()
+    checked = [r for r in rows if r.status == "reviewed"]
+    corrected = [r for r in rows if r.corrections]
+    current = [r for r in rows if r.prompt_version == anatomy.PROMPT_VERSION]
+    return next(iter(checked or corrected or current), None)
 
 
 def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) -> AnatomyRow:
@@ -560,8 +566,130 @@ def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) ->
     return row
 
 
-def anatomy_json(row: AnatomyRow) -> dict[str, Any]:
-    return {"ref": row.ref, "model": row.model, "created_at": row.created_at.isoformat(), "anatomy": row.data}
+def anatomy_json(s: Session, row: AnatomyRow, user: User) -> dict[str, Any]:
+    reviewer = s.get(User, row.reviewed_by) if row.reviewed_by is not None else None
+    out: dict[str, Any] = {
+        "ref": row.ref,
+        "model": row.model,
+        "created_at": row.created_at.isoformat(),
+        "anatomy": row.data,
+        "status": row.status,
+        "reviewed_by": reviewer.display_name if reviewer else None,
+        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+        "corrections": len(row.corrections or []),
+    }
+    if user.role == Role.ADMIN:
+        reports = s.scalars(
+            select(AnatomyReport)
+            .where(AnatomyReport.anatomy_id == row.id, AnatomyReport.resolved.is_(False))
+            .order_by(AnatomyReport.id)
+        ).all()
+        out["reports"] = [_report_json(r) for r in reports]
+    return out
+
+
+CORRECTABLE = ("kind", "who", "title", "gloss")
+OPEN_REPORTS = 30  # of one learner, waiting to be read
+
+
+def _anatomy_for(s: Session, ref: str) -> AnatomyRow:
+    row = stored_anatomy(s, ref)
+    if row is None:
+        raise NotFoundError("no anatomy has been written for this amud")
+    return row
+
+
+def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str) -> dict[str, Any]:
+    """A learner says a written anatomy is wrong somewhere; an admin sees it beside the anatomy."""
+    row = _anatomy_for(s, ref)
+    body = body.strip()
+    if step is not None and not 0 <= step < len(row.data.get("steps", [])):
+        raise InvalidError("no such step")
+    if not body:
+        raise InvalidError("say what is wrong")
+    mine = s.scalars(
+        select(AnatomyReport).where(AnatomyReport.user_id == user.id, AnatomyReport.resolved.is_(False))
+    ).all()
+    for r in mine:
+        if (r.anatomy_id, r.step, r.body) == (row.id, step, body):
+            return {"id": r.id}  # sent twice
+    if len(mine) >= OPEN_REPORTS:
+        raise InvalidError(f"{OPEN_REPORTS} of your reports are still waiting to be read")
+    report = AnatomyReport(anatomy_id=row.id, user_id=user.id, step=step, body=body)
+    s.add(report)
+    s.commit()
+    return {"id": report.id}
+
+
+def open_reports(s: Session, user: User) -> list[dict[str, Any]]:
+    """Every report no one has dealt with yet, over all the amudim, the oldest first (admin)."""
+    require_admin(user)
+    rows = s.execute(
+        select(AnatomyReport, AnatomyRow.ref)
+        .join(AnatomyRow, AnatomyRow.id == AnatomyReport.anatomy_id)
+        .where(AnatomyReport.resolved.is_(False))
+        .order_by(AnatomyReport.id)
+    ).all()
+    return [{"ref": ref, **_report_json(r)} for r, ref in rows]
+
+
+def _report_json(r: AnatomyReport) -> dict[str, Any]:
+    return {"id": r.id, "step": r.step, "body": r.body, "created_at": r.created_at.isoformat()}
+
+
+def review_anatomy(s: Session, user: User, ref: str, status: str) -> AnatomyRow:
+    require_admin(user)
+    if status not in ("draft", "reviewed"):
+        raise InvalidError("status is draft or reviewed")
+    row = _anatomy_for(s, ref)
+    row.status = status
+    row.reviewed_by = user.id if status == "reviewed" else None
+    row.reviewed_at = now() if status == "reviewed" else None
+    s.commit()
+    return row
+
+
+def correct_anatomy(s: Session, user: User, ref: str, step: int, field: str, value: str) -> AnatomyRow:
+    """An admin corrects the words of one step. The text it points to (line, mark, commentary) is
+    not editable here, so the checks the anatomy passed still hold."""
+    require_admin(user)
+    if field not in CORRECTABLE:
+        raise InvalidError(f"only {', '.join(CORRECTABLE)} can be corrected")
+    value = value.strip()
+    if not value:
+        raise InvalidError("a correction cannot be empty")
+    row = _anatomy_for(s, ref)
+    s.refresh(row, with_for_update=True)  # two corrections at once: the second adds to the first
+    steps = list(row.data.get("steps", []))
+    if not 0 <= step < len(steps):
+        raise InvalidError("no such step")
+    before = str(steps[step].get(field, ""))
+    if before == value:
+        return row
+    steps[step] = {**steps[step], field: value}
+    row.data = {**row.data, "steps": steps}  # a new object, so the JSON column is written
+    row.corrections = [
+        *(row.corrections or []),
+        {
+            "step": step,
+            "field": field,
+            "before": before,
+            "after": value,
+            "by": user.id,
+            "at": now().isoformat(),
+        },
+    ]
+    s.commit()
+    return row
+
+
+def resolve_report(s: Session, user: User, report_id: int) -> None:
+    require_admin(user)
+    report = s.get(AnatomyReport, report_id)
+    if report is None:
+        raise NotFoundError("no such report")
+    report.resolved = True
+    s.commit()
 
 
 # ---- study plans --------------------------------------------------------------------------------------
@@ -659,7 +787,7 @@ def delete_plan(s: Session, user: User, plan_id: int) -> None:
 
 def require_admin(user: User) -> None:
     if user.role != Role.ADMIN:
-        raise ForbiddenError("corpus management is for the admin account")
+        raise ForbiddenError("this is for the admin account")
 
 
 def corpus_overview(s: Session) -> list[dict[str, Any]]:

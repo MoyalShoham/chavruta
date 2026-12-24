@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anatomies, anatomyOf } from '../anatomy'
-import { fromApi } from '../anatomy/generated'
+import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import { moveOf } from '../anatomy/moves'
 import type { Mats } from '../anatomy/iso'
 import type { Anatomy, FigureState } from '../anatomy/types'
@@ -11,6 +11,8 @@ import type { Sugya } from '../types'
 import daf from './anatomy-daf.json'
 
 /* The amudim as the app reads them from Sefaria (scripts/anatomy-fixture.py). */
+afterEach(() => vi.unstubAllGlobals())
+
 const DAF = daf as Record<string, { lines: Record<string, string>; commentary: string[] }>
 
 const MATS: Mats = {
@@ -239,10 +241,188 @@ describe('an anatomy written by the model', () => {
         />
       </I18nProvider>,
     )
-    expect(screen.getByText(/נכתב בידי Claude ונבדק מול הטקסט בקוד/)).toBeInTheDocument()
+    expect(screen.getByText('נכתב בידי Claude · לא מקור')).toBeInTheDocument()
     expect(screen.getByText('FIG. 1').nextSibling?.textContent).toBe('מהלך הסוגיה')
     expect(screen.queryByRole('button', { name: /הפעל במכונה/ })).toBeNull()
     expect(screen.getByText('לפי רש״י')).toBeInTheDocument()
+  })
+
+  const written = (extra: Partial<AnatomyResponse> = {}) => {
+    const hand = anatomyOf('Berakhot 37b')!
+    return fromApi({
+      ref: 'Berakhot 37b',
+      model: 'claude-opus-5-5',
+      created_at: '2026-12-02T12:00:00Z',
+      anatomy: {
+        title: hand.title,
+        lede: hand.lede,
+        lane_a: hand.laneA,
+        lane_b: hand.laneB,
+        parts: hand.parts,
+        focus: hand.focus,
+        steps: hand.steps.map(({ set: _set, tosafotNote: _note, ...s }) => s),
+        caveats: [],
+      },
+      ...extra,
+    })
+  }
+
+  const show = (
+    a: Anatomy,
+    { isAdmin = false, step = 1, onChanged = () => undefined, onStep = () => undefined } = {} as {
+      isAdmin?: boolean
+      step?: number
+      onChanged?: () => void
+      onStep?: (i: number) => void
+    },
+  ) =>
+    render(
+      <I18nProvider>
+        <AnatomyPanel
+          anatomy={a}
+          sugya={sugyaOf(a)}
+          step={step}
+          onStep={onStep}
+          onShowInDaf={() => undefined}
+          review={{ isAdmin, onChanged }}
+        />
+      </I18nProvider>,
+    )
+
+  /** what was sent to the server, each answered by `reply` */
+  const server = (reply: (url: string, n: number) => Response) => {
+    const sent: { url: string; method: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        sent.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(reply(url, sent.length))
+      }),
+    )
+    return sent
+  }
+
+  it('is a draft a learner can report a mistake in', async () => {
+    const sent = server(() => new Response('{"id":1}', { status: 201 }))
+    show(written({ status: 'draft' }))
+    expect(screen.getByText(/טיוטה: עוד לא נבדקה.*מצאתם טעות\?/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /סימון כנבדקה/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' }))
+    const box = screen.getByRole('textbox', { name: 'מה לא נכון בשלב הזה?' })
+    expect(box).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'שליחה' })).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'נראה לי שההסבר לא מתאים לשורה' } })
+    fireEvent.click(screen.getByRole('button', { name: 'שליחה' }))
+    expect(await screen.findByText('תודה, הדיווח נשלח.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' })).toHaveFocus()
+    expect(sent).toEqual([
+      {
+        url: '/api/anatomy/reports',
+        method: 'POST',
+        body: { ref: 'Berakhot 37b', step: 1, body: 'נראה לי שההסבר לא מתאים לשורה' },
+      },
+    ])
+  })
+
+  it('keeps the words of a report that was not sent, and says so plainly', async () => {
+    server(() => new Response('{"detail":"Internal Server Error"}', { status: 500 }))
+    show(written())
+    fireEvent.click(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' }))
+    const box = screen.getByRole('textbox', { name: 'מה לא נכון בשלב הזה?' })
+    fireEvent.change(box, { target: { value: 'חסר כאן הסבר' } })
+    fireEvent.click(screen.getByRole('button', { name: 'שליחה' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/הדיווח לא נשלח/)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Internal')
+    expect(box).toHaveValue('חסר כאן הסבר')
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('says who checked it, and no longer that no one did', () => {
+    show(
+      written({
+        status: 'reviewed',
+        reviewed_by: 'Shoham',
+        reviewed_at: '2026-12-06T12:00:00Z',
+        corrections: 1,
+      }),
+    )
+    expect(screen.getByText(/נבדקה מול הדף בידי Shoham/)).toHaveTextContent(/תיקון אחד/)
+    expect(screen.queryByText(/טיוטה/)).toBeNull()
+    expect(screen.queryByText(/לא נבדקה|לא נסקר/)).toBeNull()
+    // a checked anatomy can still have a mistake in it
+    expect(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' })).toBeInTheDocument()
+  })
+
+  it('does not credit the check to an account called Admin', () => {
+    show(written({ status: 'reviewed', reviewed_by: 'Admin' }))
+    expect(screen.getByText('נבדקה מול הדף בידי הנהלת האתר')).toBeInTheDocument()
+  })
+
+  it('shows the admin the reports, and the way to correct a step', async () => {
+    const sent = server(
+      (url) =>
+        new Response(url.endsWith('/resolve') ? null : '{}', {
+          status: url.endsWith('/resolve') ? 204 : 200,
+        }),
+    )
+    let changed = 0
+    const steps: number[] = []
+    show(
+      written({
+        status: 'reviewed',
+        reviewed_by: 'Shoham',
+        reviewed_at: '2026-12-06T12:00:00Z',
+        corrections: 2,
+        reports: [{ id: 7, step: 2, body: 'חסר כאן הסבר', created_at: '2026-12-06T10:00:00Z' }],
+      }),
+      { isAdmin: true, step: 0, onChanged: () => (changed += 1), onStep: (i) => steps.push(i) },
+    )
+    expect(screen.getByText(/2 תיקונים/)).toBeInTheDocument()
+    const reports = screen.getByRole('list', { name: 'דיווחים על טעויות' })
+    expect(within(reports).getByText('חסר כאן הסבר')).toBeInTheDocument()
+    fireEvent.click(within(reports).getByRole('button', { name: 'שלב 3' }))
+    expect(steps).toEqual([2])
+
+    fireEvent.click(screen.getByRole('button', { name: /תיקון השלב/ }))
+    expect(screen.getByRole('button', { name: 'שמירה' })).toBeDisabled()
+    const title = screen.getByRole('textbox', { name: 'כותרת' })
+    fireEvent.change(title, { target: { value: 'כותרת חדשה' } })
+    fireEvent.click(screen.getByRole('button', { name: 'שמירה' }))
+    await vi.waitFor(() => expect(changed).toBe(1))
+    expect(sent[0]).toEqual({
+      url: '/api/anatomy/steps',
+      method: 'PUT',
+      body: { ref: 'Berakhot 37b', step: 0, field: 'title', value: 'כותרת חדשה' },
+    })
+    expect(screen.queryByRole('textbox', { name: 'כותרת' })).toBeNull()
+
+    fireEvent.click(within(reports).getByRole('button', { name: 'טופל' }))
+    await vi.waitFor(() => expect(changed).toBe(2))
+    expect(sent[1]?.url).toBe('/api/anatomy/reports/7/resolve')
+  })
+
+  it('shows what was saved when a later correction fails', async () => {
+    const sent = server((_, n) => new Response('{}', { status: n === 1 ? 200 : 500 }))
+    let changed = 0
+    show(written(), { isAdmin: true, step: 0, onChanged: () => (changed += 1) })
+    fireEvent.click(screen.getByRole('button', { name: /תיקון השלב/ }))
+    for (const [name, value] of [
+      ['כותרת', 'כותרת חדשה'],
+      ['הסבר', 'הסבר חדש'],
+    ] as const)
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'שמירה' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/השינוי לא נשמר/)
+    expect(changed).toBe(1)
+    expect(sent.map((x) => (x.body as { field: string }).field)).toEqual(['title', 'gloss'])
+    expect(screen.getByRole('textbox', { name: 'הסבר' })).toHaveValue('הסבר חדש')
+  })
+
+  it('asks for no reports on an anatomy that people wrote', () => {
+    show(anatomyOf('Berakhot 37b')!, { isAdmin: false })
+    expect(screen.queryByRole('button', { name: 'מצאתי טעות בשלב הזה' })).toBeNull()
+    expect(screen.queryByText(/טיוטה/)).toBeNull()
   })
 })
 

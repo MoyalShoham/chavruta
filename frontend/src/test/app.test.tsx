@@ -295,7 +295,16 @@ describe('Ask', () => {
 })
 
 describe('Corpus dashboard', () => {
-  it('shows skipped versions with the reason', async () => {
+  it('shows skipped versions with the reason, and what learners reported', async () => {
+    const reports = [
+      {
+        id: 3,
+        ref: 'Shabbat 2a',
+        step: 1,
+        body: 'חסר כאן הסבר',
+        created_at: '2026-12-06T10:00:00Z',
+      },
+    ]
     const data: CorpusOverview = {
       works: [
         {
@@ -332,15 +341,19 @@ describe('Corpus dashboard', () => {
     }
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => json(data)),
+      vi.fn((url: string) => json(url === '/api/anatomy/reports' ? reports : data)),
     )
+    const onOpen = vi.fn()
     render(
       <I18nProvider>
-        <Corpus />
+        <Corpus onOpen={onOpen} />
       </I18nProvider>,
     )
     expect(await screen.findByText('license CC-BY-NC is not open')).toBeInTheDocument()
     expect(screen.getByText('לא נכלל')).toBeInTheDocument()
+    // learners' reports, over all the amudim: each opens the step it is about
+    await userEvent.click(await screen.findByRole('button', { name: 'Shabbat 2a שלב 2' }))
+    expect(onOpen).toHaveBeenCalledWith('Shabbat 2a', 1)
   })
 })
 

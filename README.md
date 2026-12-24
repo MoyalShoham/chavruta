@@ -19,7 +19,8 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
 - see the anatomy of a sugya: a machine that runs its opinions on a case you set up, the
   give-and-take step by step with each step's words marked in the daf, and the whole amud in parts.
   Four amudim are drawn by hand; for any other, Claude writes one on request, code checks it
-  against the text before it is shown, and it is marked as not a source;
+  against the text before it is shown, and it is marked as not a source and as a draft until the
+  admin has checked it against the daf. A learner who finds a mistake can report it from the step;
 - study in chavruta mode, where the partner asks you questions about a passage;
 - follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards and
   personal notes.
@@ -307,7 +308,10 @@ flowchart LR
     and every state of the machine reaches a bin. A failed check gets one more request with the
     problems listed, then an error. An amud is written once and kept for everyone (one measured at
     $0.13 before the machine was added), and counts against the account's limit of model calls;
-  - labelled as not a source, with what the reading is unsure of listed above it.
+  - labelled as not a source, with what the reading is unsure of listed above it, and as a draft
+    until the admin checks it against the daf. Learners report mistakes from the step they are in;
+    the admin sees all the reports on the library page and corrects the words of a step, and a newer
+    prompt never replaces what a person checked or corrected.
 - **Shabbat and Yom Tov:** closed from candle lighting to havdalah at the configured location, by
   the API (423), not only on screen. The schedule survives Hebcal outages and restarts.
 - **Network allowlist** (`net.py`):
@@ -327,7 +331,8 @@ Design choices and what was rejected: [docs/decisions.md](docs/decisions.md).
   that runs the opinions. Any other amud can get a map and a machine specified by Claude and
   checked by code: every quoted phrase and commentary id must exist, and every rule and state of
   the machine must hold together (decisions §19). Neither is
-  reviewed by a scholar, the generated ones are not yet evaluated, and the page says so.
+  reviewed by a scholar, and the generated ones are not yet evaluated: each is a draft, and says so,
+  until the admin has checked it.
 - **A small library, and a lookup for the rest.** The curated, measured library is Torah, Berakhot,
   and the laws of prayer and blessings. Anything else is looked up on Sefaria per question, which
   is measured on 85 questions, not on the scale of the library's 224.

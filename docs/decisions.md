@@ -804,3 +804,34 @@ without leaving the daf.
   with four buttons a line the Gemara was hard to see.
 - **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
   prompt has not been tried on the live model yet, and no evaluation set covers it.
+
+## 26. A written anatomy is a draft until a person checks it, and a person's work is never written over
+
+**Decision:** an anatomy the model wrote (decision 19) is stored as a **draft**. Learners can report
+a mistake in any step; the admin sees the reports, corrects the words of a step, and marks the anatomy
+**checked against the daf**. The panel says which it is, and who checked it.
+
+- **Why:** the panel already says "not a source", but there was no way to make one become reliable,
+  and no way for a learner who saw a mistake to say so. The idea is from
+  [talmud.dev](https://github.com/Shaun-Regenbaum/talmud) ("human corrections outrank generated
+  results and are never silently overwritten") and [Iyun](https://github.com/Flipper1Zero/Iyun)
+  (argument markup labelled "Draft" until a person signs it off).
+- **What can be corrected:** a step's move (`kind`), who says it, its title and its explanation.
+  Its line, the words it quotes and the commentary it names cannot: those are what code checked
+  against the text, and the checks must still hold. Each correction is logged on the row (step,
+  field, before, after, who, when).
+- **Kept across prompt versions:** a checked anatomy is shown first, then one that was corrected, and
+  only then the one the current prompt wrote. A new prompt never replaces a person's work, and is not
+  paid to write that amud again; only a draft no one touched gives way to it. The admin can send a
+  checked anatomy back to draft.
+- **Who:** reports come from any signed-in user, at most 30 waiting at a time, and the same one sent
+  twice is kept once. Checking, correcting and dealing with reports are for the admin account (403
+  otherwise). Only the admin sees the reports: beside the anatomy, and all of them together on the
+  library page (`GET /api/anatomy/reports`), where each opens the step it is about. Who sent one is
+  stored, not shown.
+- **Schema:** migration 0005 adds `status`, `reviewed_by`, `reviewed_at` and `corrections` to
+  `anatomies`, and a table `anatomy_reports`. Existing anatomies become drafts. The way down drops the
+  reports and the log of corrections, but not the corrected words.
+- **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no draft
+  state and no report button; a visual editor for the parts and the machine; an answer to the learner
+  who reported.

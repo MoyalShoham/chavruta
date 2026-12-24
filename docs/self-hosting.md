@@ -225,6 +225,10 @@ docker compose exec db psql -U chavruta -c \
   "select sum(micro_usd) / 1e6 as usd from model_spend where day >= date_trunc('month', now())"
 ```
 
+Learners can report a mistake in an anatomy that Claude wrote. Sign in as `admin` and open the library
+page (ספרייה) to see the reports; each opens the step it is about, where you can correct its words and
+mark the anatomy as checked.
+
 There is no password reset yet. The backups are on the same disk as the database, so copy them
 elsewhere now and then (`scp`), or turn on your provider's backups. To restore one, stop the API, load
 it, and start again; it replaces what is in the database:
