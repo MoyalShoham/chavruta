@@ -1623,6 +1623,26 @@ footer {
   transition: opacity 0.15s var(--ease);
 }
 
+.more-actions {
+  display: contents;
+}
+
+.ghost.more-btn {
+  display: none;
+}
+
+.more-btn .chev {
+  transition: transform 0.2s var(--ease);
+}
+
+.more-btn[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+.explain-btn svg {
+  color: var(--gold);
+}
+
 .segment:hover .segment-actions,
 .segment:focus-within .segment-actions {
   opacity: 1;
@@ -2398,6 +2418,26 @@ tr.disabled {
 
   .segment-actions {
     opacity: 1;
+  }
+
+  .segment-actions .ghost {
+    min-height: 40px;
+  }
+
+  /* one button a line, and the others behind "more" */
+  .ghost.more-btn {
+    display: inline-flex;
+  }
+
+  .more-actions {
+    display: none;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+
+  .more-actions.open {
+    display: flex;
   }
 
   .daf-card {
@@ -3654,4 +3694,48 @@ tr.disabled {
 
 .an-node[aria-current='true'] .move-dot {
   box-shadow: 0 0 0 2px var(--accent-ink);
+}
+
+/* ---- a line explained in place ----------------------------------------------------------------- */
+
+.explained {
+  margin-block: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-inline-start: 3px solid var(--gold-line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.explained > p {
+  margin: 0;
+}
+
+.explained .answer-text {
+  font-size: var(--fs-md);
+}
+
+.explained .quota,
+.explain-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.explained .explain-by {
+  margin-block-end: var(--s-2);
+}
+
+.explain-cost {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.explain-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.explained .btn {
+  min-height: 40px;
 }

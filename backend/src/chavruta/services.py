@@ -265,13 +265,17 @@ def ask(
     mode: str,
     anchor_ref: str | None,
     read_line: Callable[[str], Sequence[Chunk]] | None = None,
+    read_context: Callable[[str], Sequence[Chunk]] | None = None,
 ) -> dict[str, Any]:
-    """`read_line` reads an anchored line the library does not hold (a daf read from Sefaria); it
-    runs before anything is stored, so a failure leaves no empty conversation."""
+    """`read_line` reads an anchored line the library does not hold (a daf read from Sefaria), and
+    `read_context`, for explain mode, the text around it as well. A failure, there or in the model
+    call, leaves no empty conversation."""
     if not question.strip():
         raise InvalidError("the question is empty")
-    if mode not in ("ask", "chavruta"):
-        raise InvalidError("mode must be ask or chavruta")
+    if mode not in ("ask", "chavruta", "explain"):
+        raise InvalidError("mode must be ask, chavruta or explain")
+    if mode == "explain" and not anchor_ref and conversation_id is None:
+        raise InvalidError("explain mode explains a line: anchor_ref is needed")
     existing = None
     if conversation_id is not None:
         existing = s.get(Conversation, conversation_id)
@@ -280,7 +284,10 @@ def ask(
     anchored = (existing.anchor_ref if existing else None) or anchor_ref
     anchor: Sequence[Chunk] = ()
     if anchored and anchored not in bot.index.by_ref:
-        anchor = read_line(anchored) if read_line else ()
+        # a later question goes by the conversation's own mode, whatever mode it is sent with
+        explaining = (existing.mode if existing else mode) == "explain"
+        read = read_context if explaining else read_line
+        anchor = read(anchored) if read else ()
         if not anchor:
             raise InvalidError("that passage could not be found")
     if existing is not None:
@@ -295,12 +302,36 @@ def ask(
         if m.text.strip()  # the API rejects empty turns; a refused question may have no text
     ][-12:]
     s.commit()  # do not hold a transaction open across the model call
-    a = bot.ask(question, history, conv.mode, anchored, anchor=anchor)
+    try:
+        a = bot.ask(question, history, conv.mode, anchored, anchor=anchor)
+    except Exception:
+        if existing is None:  # no answer (no budget, no key, model down): nothing for the history
+            s.delete(conv)
+            s.commit()
+        raise
     payload = answer_payload(a)
     s.add(Message(conversation_id=conv.id, role="user", text=question.strip(), payload={}))
     s.add(Message(conversation_id=conv.id, role="assistant", text=a.text or _notice_text(a), payload=payload))
     s.commit()
     return {"conversation_id": conv.id, **payload}
+
+
+def explained_lines(s: Session, user: User, section: str) -> dict[str, int]:
+    """The lines of a section this user has had explained, and the conversation that holds each
+    explanation (the latest), so that it opens again without asking the model."""
+    rows = s.execute(
+        select(Conversation.anchor_ref, Conversation.id)
+        .join(Message, Message.conversation_id == Conversation.id)
+        .where(
+            Conversation.user_id == user.id,
+            Conversation.mode == "explain",
+            Conversation.anchor_ref.startswith(f"{section}:", autoescape=True),
+            Message.role == "assistant",
+            Message.payload["status"].as_string() == "answered",
+        )
+        .order_by(Conversation.id)
+    )
+    return {str(ref): conversation_id for ref, conversation_id in rows}
 
 
 def _notice_text(a: Answer) -> str:

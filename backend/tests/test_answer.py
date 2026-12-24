@@ -9,9 +9,12 @@ from typing import Any
 import pytest
 
 from chavruta.answer import (
+    CHAVRUTA_MODE,
+    EXPLAIN_MODE,
     SYSTEM,
     Chavruta,
     CorpusIndex,
+    ReplayIndex,
     Settings,
     Status,
     Turn,
@@ -520,6 +523,43 @@ def test_any_change_to_the_request_misses_the_recording(tmp_path: Path) -> None:
             replay.create(changed)
 
 
+def test_explain_mode_leaves_the_requests_of_the_other_modes_as_they_were() -> None:
+    """Recordings are keyed on the whole request, so the two older modes may not change by a byte."""
+    sources = [CorpusIndex(CHUNKS).source(0, CHUNKS[0], 1.0)]
+    ask, chavruta, explain = (answer_request("q", sources, (), m) for m in ("ask", "chavruta", "explain"))
+    assert ask["system"] == SYSTEM and "Explain" not in SYSTEM + CHAVRUTA_MODE
+    assert chavruta == {**ask, "system": SYSTEM + CHAVRUTA_MODE}
+    assert explain == {**ask, "system": SYSTEM + EXPLAIN_MODE}
+
+
+def test_a_line_with_many_comments_keeps_room_for_tosafot_and_for_the_lines_around_it() -> None:
+    line = "Berakhot 2a:5"
+    refs = [
+        *(f"Berakhot 2a:{n}" for n in range(1, 9)),
+        *(f"Rashi on {line}:{n}" for n in range(1, 9)),
+        *(f"Tosafot on {line}:{n}" for n in range(1, 5)),
+        "Rashi on Berakhot 2a:55:1",
+    ]
+    text = [chunk(r, f"comment {i}", "en") for i, r in enumerate(refs)]
+    sources = bot(ScriptedLLM(classification())).line_sources(line, text)
+    assert [s.ref for s in sources] == [
+        line,
+        *(f"Rashi on {line}:{n}" for n in range(1, 7)),
+        *(f"Tosafot on {line}:{n}" for n in range(1, 4)),
+        *(f"Berakhot 2a:{n}" for n in (3, 4, 6, 7)),
+    ]
+    assert [s.index for s in sources] == list(range(len(sources))) and all(s.fetched for s in sources)
+
+
+def test_two_explained_lines_are_two_recordings_even_with_the_same_question() -> None:
+    index = CorpusIndex(CHUNKS)
+    a, b = (
+        ReplayIndex.key(answer_request("q", [index.source(0, c, 1.0)], (), "explain"))
+        for c in (CHUNKS[0], next(c for c in CHUNKS if c.ref != CHUNKS[0].ref))
+    )
+    assert a != b
+
+
 def test_answer_request_is_deterministic() -> None:
     llm = ScriptedLLM(classification())
     sources = bot(llm).retrieve("שמע ישראל")
@@ -529,7 +569,6 @@ def test_answer_request_is_deterministic() -> None:
 
 
 def test_keyless_replay_serves_a_recorded_answer_when_retrieval_order_differs(tmp_path: Path) -> None:
-    from chavruta.answer import ReplayIndex
     from chavruta.llm import iter_recordings
 
     blocks = [{"type": "text", "text": "Recorded.", "citations": [cite(0, "x")]}]

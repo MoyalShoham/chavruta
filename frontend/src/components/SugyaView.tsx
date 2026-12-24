@@ -23,7 +23,8 @@ import { amudLabel } from '../ui'
 import { AnatomyPanel } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
-import { Upgrade } from './Plan'
+import { LineActions } from './LineActions'
+import { problemOf, ProblemNotice, type Problem } from './Plan'
 
 interface Props {
   initialRef: string
@@ -183,8 +184,7 @@ export function SugyaView({
   const [step, setStep] = useState(initialStep)
   const [written, setWritten] = useState<Anatomy | null>(null)
   const [writing, setWriting] = useState(false)
-  const [anatomyError, setAnatomyError] = useState<string | null>(null)
-  const [anatomyNeedsPlan, setAnatomyNeedsPlan] = useState(false)
+  const [anatomyProblem, setAnatomyProblem] = useState<Problem | null>(null)
 
   useEffect(() => {
     void api<WorkInfo[]>('/api/works')
@@ -269,8 +269,7 @@ export function SugyaView({
     if (!sugya) return
     setStep(pendingStep.current ?? 0)
     pendingStep.current = null
-    setAnatomyError(null)
-    setAnatomyNeedsPlan(false)
+    setAnatomyProblem(null)
     if (anatomyOf(sugya.ref)) return
     // an anatomy written earlier for this amud, by anyone
     void api<AnatomyResponse>(`/api/anatomy?${query({ ref: sugya.ref })}`)
@@ -281,16 +280,13 @@ export function SugyaView({
   const writeAnatomy = () => {
     if (!sugya) return
     setWriting(true)
-    setAnatomyError(null)
+    setAnatomyProblem(null)
     void post<AnatomyResponse>('/api/anatomy', { ref: sugya.ref })
       .then((r) => {
         setWritten(fromApi(r))
         setAnatomyOn(true)
       })
-      .catch((e: unknown) => {
-        if (e instanceof ApiError && e.status === 402) setAnatomyNeedsPlan(true)
-        else setAnatomyError(e instanceof ApiError ? e.message : String(e))
-      })
+      .catch((e: unknown) => setAnatomyProblem(problemOf(e, t)))
       .finally(() => setWriting(false))
   }
 
@@ -433,8 +429,7 @@ export function SugyaView({
           {t('makingAnatomy')}
         </p>
       )}
-      {anatomyError && <div className="notice notice-error">{anatomyError}</div>}
-      {anatomyNeedsPlan && <Upgrade reason="anatomy" />}
+      {anatomyProblem && <ProblemNotice problem={anatomyProblem} reason="anatomy" />}
       {loading && tractate && !shas?.library.includes(tractate.title) && (
         <p className="muted small" role="status">
           {t('readingDaf')}
@@ -570,7 +565,12 @@ export function SugyaView({
                         </button>
                       </div>
                     ))}
-                    <div className="segment-actions">
+                    <LineActions
+                      refName={seg.ref}
+                      label={segLabel(seg.ref)}
+                      gemara={!!shown}
+                      saved={sugya.explained?.[seg.ref]}
+                    >
                       <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
                       <CardMaker refName={seg.ref} />
                       <button
@@ -581,7 +581,7 @@ export function SugyaView({
                         <MessagesSquare size={15} aria-hidden="true" />
                         {t('learnThis')}
                       </button>
-                    </div>
+                    </LineActions>
                   </div>
                 </article>
               )

@@ -147,7 +147,8 @@ Reading is cheap to serve; the model is what costs. With `CHAVRUTA_BILLING=true`
 |---|---|---|
 | Every daf, with Rashi, Tosafot and its connections | yes | yes |
 | The hand-drawn anatomies, and every anatomy already written | yes | yes |
-| Questions, chavruta mode, card suggestions | `CHAVRUTA_FREE_CALLS_PER_DAY` (3) a day, `CHAVRUTA_FREE_CALLS_PER_MONTH` (20) a month | up to the spend limit, `CHAVRUTA_LLM_CALLS_PER_HOUR` / `_PER_DAY` |
+| A word of the daf in the dictionary | yes | yes |
+| Questions, chavruta mode, a line explained, card suggestions | `CHAVRUTA_FREE_CALLS_PER_DAY` (3) a day, `CHAVRUTA_FREE_CALLS_PER_MONTH` (20) a month | up to the spend limit, `CHAVRUTA_LLM_CALLS_PER_HOUR` / `_PER_DAY` |
 | Mapping a new sugya (about $0.15 each) | no | yes |
 
 The free quota is counted in the database, by day in `CHAVRUTA_TIMEZONE`; a call that fails is not

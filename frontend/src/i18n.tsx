@@ -85,6 +85,31 @@ const strings = {
     he: 'לכל מהלך יש צבע. בחרו סוג כדי לראות מה הוא אומר ואיפה הוא מופיע בסוגיה.',
     en: 'Every move has a color. Choose a type to see what it means and where it comes in the sugya.',
   },
+  explainLine: { he: 'הסבר לשורה', en: 'Explain this line' },
+  explainPassage: { he: 'הסבר לקטע', en: 'Explain this passage' },
+  explainLineQuestion: {
+    he: 'הסבירי לי את השורה, עם רש״י ותוספות.',
+    en: 'Explain this line, with Rashi and Tosafot.',
+  },
+  explainPassageQuestion: { he: 'הסבירי לי את הקטע.', en: 'Explain this passage.' },
+  explainCost: {
+    he: 'Claude יסביר במילים פשוטות מה כתוב כאן. זה עולה שאלה אחת מהשאלות החינמיות, וההסבר נשמר לכם.',
+    en: 'Claude will explain in plain words what this says. It uses one of your free questions, and the explanation is kept for you.',
+  },
+  explainGo: { he: 'כן, הסבירו לי', en: 'Yes, explain it' },
+  explaining: { he: 'רגע, ההסבר בדרך…', en: 'One moment, the explanation is on its way…' },
+  explainBy: { he: 'הסבר של Claude · לא מקור', en: 'Explained by Claude · not a source' },
+  explainKept: { he: 'שמור', en: 'Saved' },
+  explainFailed: {
+    he: 'לא הצלחנו להביא את ההסבר כרגע. אפשר לנסות שוב בעוד רגע.',
+    en: 'The explanation could not be fetched right now. Try again in a moment.',
+  },
+  tryAgain: { he: 'לנסות שוב', en: 'Try again' },
+  tooManyCalls: {
+    he: 'שאלתם הרבה שאלות בזמן קצר. אפשר להמשיך לשאול מאוחר יותר.',
+    en: 'You have asked a lot in a short time. You can ask more later.',
+  },
+  more: { he: 'עוד', en: 'More' },
   dictionary: { he: 'מילון', en: 'Dictionary' },
   lookingUp: { he: 'רגע, מחפשים במילון…', en: 'Looking it up…' },
   noEntry: {

@@ -79,6 +79,24 @@ Chavruta mode: learn together instead of lecturing. Ask the learner one question
 the text, let them try before you explain, raise the questions the Gemara or the commentators raise,
 and point them to the line in the source that settles it. Still cite every source you rely on."""
 
+EXPLAIN_MODE = """
+
+Explain mode: the learner tapped one passage of the text they are learning and asked what it says.
+It is the first source. Rashi and Tosafot on it come next, when there are any, and then the passages
+just before and after it, which are there so you can say where it stands. Explain the tapped passage
+itself, in plain words for someone new to it: what it says, the question it raises or answers, and
+what Rashi and Tosafot add. Do not go on to explain the passages around it. Keep to a few short
+paragraphs. Cite the passage, and each commentary you use. A later question in the conversation is
+about the same passage."""
+
+MODE_PROMPTS = {"chavruta": CHAVRUTA_MODE, "explain": EXPLAIN_MODE}
+
+# What explain mode sends with the line: this many comments of each commentator on it (a line of the
+# Gemara can have a dozen by Rashi), and this many lines on each side of it.
+COMMENTS = (("Rashi", 6), ("Tosafot", 3))
+CONTEXT_LINES = 2
+FOLLOW_UP_SOURCES = 4  # what the library adds for a later question on the same line
+
 
 class Status(StrEnum):
     ANSWERED = "answered"
@@ -205,7 +223,7 @@ def answer_request(
     return {
         "model": ANSWER_MODEL,
         "max_tokens": 8000,
-        "system": SYSTEM + (CHAVRUTA_MODE if mode == "chavruta" else ""),
+        "system": SYSTEM + MODE_PROMPTS.get(mode, ""),
         "messages": messages,
         "output_config": {"effort": "medium"},
     }
@@ -374,8 +392,8 @@ class ReplayIndex:
 
     @staticmethod
     def key(request: dict[str, Any]) -> tuple[str, str, str | None] | None:
-        """System prompt, the whole conversation's text, and in chavruta mode the anchored passage:
-        everything that defines the question except the order retrieval returned sources in."""
+        """System prompt, the whole conversation's text, and in chavruta and explain mode the anchored
+        passage: everything that defines the question except the order retrieval returned sources in."""
         messages = request.get("messages", [])
         last = messages[-1]["content"] if messages else None
         if not isinstance(last, list) or not any(b.get("type") == "search_result" for b in last):
@@ -386,7 +404,7 @@ class ReplayIndex:
             for m in messages
         ]  # fmt: skip
         anchor = None
-        if "Chavruta mode" in request["system"]:
+        if any(f"{mode} mode" in request["system"] for mode in ("Chavruta", "Explain")):
             anchor = next(b["title"] for b in last if b.get("type") == "search_result")
         conversation = hashlib.sha256(json.dumps(texts, ensure_ascii=False).encode()).hexdigest()
         return (request["system"], conversation, anchor)
@@ -454,6 +472,31 @@ class Chavruta:
             ]
             return [fetched, *rest]
         return [self.index.source(i, c, s) for i, (c, s) in enumerate(chunks)]
+
+    def line_sources(self, line: str, amud: Sequence[Chunk] = (), more: str | None = None) -> list[Source]:
+        """What explains a line: the line, Rashi and Tosafot on it, and the lines around it. A
+        question like "explain this line" says nothing of what the line is about, so the library is
+        searched only for a later question, `more`. `amud` is the text the line stands in, with the
+        commentary on it, when the library does not hold it (a daf read from Sefaria)."""
+        held = line in self.index.by_ref
+        index = self.index if held else CorpusIndex(amud)
+        if line not in index.by_ref:
+            return []
+        refs = [line]
+        for work, most in COMMENTS:
+            refs += [r for r in index.refs if r.startswith(f"{work} on {line}:")][:most]
+        section, _, n = line.rpartition(":")
+        if section and n.isdigit():
+            near = range(int(n) - CONTEXT_LINES, int(n) + CONTEXT_LINES + 1)
+            refs += [r for r in (f"{section}:{k}" for k in near) if r in index.by_ref and r != line]
+        out = [
+            replace(index.source(i, index.by_ref[ref][0], 1.0), fetched=not held)
+            for i, ref in enumerate(refs)
+        ]
+        if more:
+            new = [s for s in self.retrieve(more) if s.ref not in refs][:FOLLOW_UP_SOURCES]
+            out += [replace(s, index=i) for i, s in enumerate(new, len(out))]
+        return out
 
     def plan(self, question: str, context: str | None, c: Classification) -> Future[Planned] | None:
         """Plans the Sefaria lookup while the library is searched (it is what turns "בבא בתרא דף ה
@@ -585,8 +628,12 @@ class Chavruta:
         c = classification or classify(self.llm, question, context)
         query = f"{context} {question}" if context else question
         planning = None if anchor_ref else self.plan(question, context, c)
-        sources = self.retrieve(query, anchor_ref, anchor)
-        # In chavruta mode the anchored passage is always relevant: the learner is studying it.
+        if mode == "explain" and anchor_ref:
+            sources = self.line_sources(anchor_ref, anchor, query if context else None)
+        else:
+            sources = self.retrieve(query, anchor_ref, anchor)
+        # In chavruta mode the anchored passage is always relevant: the learner is studying it. So is
+        # the line that explain mode explains (line_sources gives it the highest score).
         best = sources[0].score if sources else None
         threshold = -1e9 if anchor_ref and mode == "chavruta" else self.settings.relevance_threshold
         decision = decide(c, question, best, self.settings.strictness, threshold)

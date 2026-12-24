@@ -99,7 +99,7 @@ export interface ConversationMessage {
 
 export interface Conversation {
   id: number
-  mode: 'ask' | 'chavruta'
+  mode: 'ask' | 'chavruta' | 'explain'
   anchor_ref: string | null
   title: string
   messages: ConversationMessage[]
@@ -142,6 +142,8 @@ export interface Sugya {
   source: 'library' | 'sefaria'
   segments: { ref: string; texts: SugyaText[]; commentary: Commentary[] }[]
   notes: Note[]
+  /** lines this learner has had explained, and the conversation that holds each explanation */
+  explained?: Record<string, number>
   previous: string | null
   next: string | null
   attribution: { language: string; version: string; license: string }[]

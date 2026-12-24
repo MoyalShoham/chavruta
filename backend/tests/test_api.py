@@ -260,6 +260,97 @@ def test_chavruta_mode_on_a_passage(make: Callable[..., TestClient]) -> None:
     )
 
 
+def explain(client: TestClient, ref: str, question: str = "הסבירי לי את השורה", **more: Any) -> Any:
+    body = {"question": question, "mode": "explain", "anchor_ref": ref, **more}
+    return client.post("/api/ask", json=body, headers=H)
+
+
+def test_explain_sends_the_line_its_rashi_and_tosafot_and_the_lines_around_it(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    body = explain(client, "Berakhot 2a:3").json()
+    refs = [x["ref"] for x in body["sources"]]
+    commentary = [r for r in refs if r.startswith(("Rashi on Berakhot 2a:3:", "Tosafot on Berakhot 2a:3:"))]
+    around = [r for r in refs if r.startswith("Berakhot 2a:") and r != "Berakhot 2a:3"]
+    assert commentary and around
+    assert refs == ["Berakhot 2a:3", *commentary, *around]  # and nothing searched for "explain this line"
+    assert set(around) <= {f"Berakhot 2a:{n}" for n in (1, 2, 4, 5)}
+    assert [x["index"] for x in body["sources"]] == list(range(len(refs)))
+    sent = llm.answer_requests[-1]
+    assert "Explain mode" in sent["system"] and "Chavruta mode" not in sent["system"]
+    no_line = {"question": "x", "mode": "explain"}
+    assert client.post("/api/ask", json=no_line, headers=H).status_code == 422
+
+
+def test_explain_a_line_of_a_daf_read_from_sefaria(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    body = explain(client, "Shabbat 2a:2").json()
+    assert [x["ref"] for x in body["sources"]] == [
+        "Shabbat 2a:2",
+        "Rashi on Shabbat 2a:2:1",
+        "Tosafot on Shabbat 2a:2:1",
+        "Shabbat 2a:1",
+    ]
+    assert all(x["fetched"] for x in body["sources"])
+    assert explain(client, "Shabbat 2a:9").status_code == 422
+
+
+def test_a_later_question_on_an_explained_line_keeps_the_line_and_searches_the_library(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    for line in ("Berakhot 2a:3", "Shabbat 2a:2"):
+        first = explain(client, line).json()
+        # the history sends it as an ordinary question; the conversation knows better
+        later = client.post(
+            "/api/ask",
+            json={"question": "מאימתי קורין את שמע", "conversation_id": first["conversation_id"]},
+            headers=H,
+        ).json()
+        refs = [x["ref"] for x in later["sources"]]
+        same = [x["ref"] for x in first["sources"]]
+        assert refs[: len(same)] == same and len(same) < len(refs) <= len(same) + 4
+        assert len(set(refs)) == len(refs)
+        assert "Explain mode" in llm.answer_requests[-1]["system"]
+
+
+def test_an_explained_line_is_kept_for_its_reader_and_opens_without_the_model(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    explain(client, "Shabbat 2a:2")
+    latest = explain(client, "Shabbat 2a:2").json()["conversation_id"]
+    asked = len(llm.answer_requests)
+    kept = client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"]
+    assert kept["Shabbat 2a:2"] == latest
+    again = client.get(f"/api/conversations/{latest}").json()
+    assert again["mode"] == "explain" and again["messages"][1]["answer"]["status"] == "answered"
+    assert len(llm.answer_requests) == asked
+    assert "Shabbat 2a:2" not in client.get("/api/sugya", params={"ref": "Berakhot 2a"}).json()["explained"]
+    other = make()
+    sign_in(other, "admin", ADMIN_PW)
+    assert other.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"] == {}
+
+
+def test_a_question_that_gets_no_answer_leaves_no_empty_conversation(
+    make: Callable[..., TestClient], tmp_path: Path
+) -> None:
+    client = make(RecordingLLM(tmp_path, Mode.REPLAY))  # no key, and nothing recorded
+    sign_in(client)
+    before = client.get("/api/conversations").json()
+    assert explain(client, "Berakhot 2a:1").status_code == 503
+    assert client.post("/api/ask", json={"question": "שמע ישראל"}, headers=H).status_code == 503
+    assert client.get("/api/conversations").json() == before
+
+
 def test_without_a_key_unrecorded_questions_get_a_clear_503(
     make: Callable[..., TestClient], tmp_path: Path
 ) -> None:

@@ -6,7 +6,8 @@ use the model, up to the spend limit in services.CallLimit. With billing on:
 - reading costs nothing and needs no subscription: every daf, its commentaries and connections,
   the four hand-drawn anatomies and every anatomy already written and stored;
 - an account without a subscription (the free plan) has a small quota of model calls, per day and
-  per month, kept in the database: questions (ask and chavruta mode) and card suggestions;
+  per month, kept in the database: questions (ask and chavruta mode), a line explained on the daf,
+  and card suggestions;
 - writing a new anatomy, the most expensive call, needs a subscription;
 - a subscriber, and the admin, have no quota beyond the spend limit.
 

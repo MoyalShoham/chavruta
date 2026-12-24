@@ -9,7 +9,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { dirOf, useI18n } from '../i18n'
 import type { Answer, Notice, Source } from '../types'
 import { CATEGORY_HE, categoryColor } from '../ui'
@@ -73,11 +73,13 @@ function NoticeBox({ notice }: { notice: Notice }) {
 
 function SourceCard({
   source,
+  id,
   cited,
   open,
   onToggle,
 }: {
   source: Source
+  id: string
   cited: boolean
   open: boolean
   onToggle: () => void
@@ -85,7 +87,7 @@ function SourceCard({
   const { t, lang } = useI18n()
   const classes = ['source', open ? 'open' : '', cited ? '' : 'uncited-source'].filter(Boolean)
   return (
-    <li className={classes.join(' ')} id={`source-${source.index}`}>
+    <li className={classes.join(' ')} id={id}>
       <button type="button" className="source-head" onClick={onToggle} aria-expanded={open}>
         <span className="source-num">{source.index + 1}</span>
         <bdi className="source-ref">{source.ref}</bdi>
@@ -131,9 +133,21 @@ function SourceCard({
   )
 }
 
-export function AnswerView({ answer }: { answer: Answer }) {
+export function AnswerView({
+  answer,
+  idPrefix = '',
+  compact = false,
+}: {
+  answer: Answer
+  /** tells the sources of one answer from another's, where a page shows several */
+  idPrefix?: string
+  /** keeps the list of sources folded until a citation, or the list itself, is opened */
+  compact?: boolean
+}) {
   const { t, lang } = useI18n()
   const [open, setOpen] = useState<Set<number>>(new Set())
+  const list = useRef<HTMLDetailsElement>(null)
+  const sourceId = (i: number) => `${idPrefix}source-${i}`
   const toggle = (i: number) =>
     setOpen((prev) => {
       const next = new Set(prev)
@@ -173,7 +187,8 @@ export function AnswerView({ answer }: { answer: Answer }) {
                   title={answer.sources[idx]?.ref}
                   onClick={() => {
                     setOpen((prev) => new Set(prev).add(idx))
-                    document.getElementById(`source-${idx}`)?.scrollIntoView?.({ block: 'nearest' })
+                    if (list.current) list.current.open = true
+                    document.getElementById(sourceId(idx))?.scrollIntoView?.({ block: 'nearest' })
                   }}
                 >
                   {idx + 1}
@@ -192,7 +207,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
         <NoticeBox key={n.kind} notice={n} />
       ))}
       {answer.sources.length > 0 && (
-        <details className="sources" open={cited.size > 0} dir={textDir}>
+        <details ref={list} className="sources" open={!compact && cited.size > 0} dir={textDir}>
           <summary>
             <BookMarked size={17} aria-hidden="true" />
             <span>
@@ -207,6 +222,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
               .map((s) => (
                 <SourceCard
                   key={s.index}
+                  id={sourceId(s.index)}
                   source={s}
                   cited={cited.has(s.index)}
                   open={open.has(s.index)}

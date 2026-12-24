@@ -114,6 +114,31 @@ def test_free_plan_has_a_monthly_quota(make: Callable[..., TestClient]) -> None:
     assert r.status_code == 402 and "month" in r.json()["detail"]
 
 
+def test_a_line_explained_is_one_free_question_and_is_refused_when_none_are_left(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm, free_calls_per_day=2, free_calls_per_month=20)
+    new_account(client)
+    line = {"question": "הסבירי לי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
+    first = client.post("/api/ask", json=line, headers=H)
+    assert first.status_code == 200 and first.json()["status"] == "answered"
+    assert client.get("/api/me").json()["usage"] == {
+        "today": 1, "month": 1, "per_day": 2, "per_month": 20, "left": 1,
+    }  # fmt: skip
+    # opening the explanation again is reading: it costs nothing
+    kept = client.get("/api/sugya", params={"ref": "Berakhot 2a"}).json()["explained"]["Berakhot 2a:1"]
+    assert client.get(f"/api/conversations/{kept}").status_code == 200
+    assert client.get("/api/me").json()["usage"]["left"] == 1
+    # one quota for questions and explanations
+    assert client.post("/api/ask", json=Q, headers=H).status_code == 200
+    asked = len(llm.answer_requests)
+    refused = client.post("/api/ask", json={**line, "anchor_ref": "Berakhot 2a:2"}, headers=H)
+    assert refused.status_code == 402 and "free questions are used up" in refused.json()["detail"]
+    assert len(llm.answer_requests) == asked
+    assert "Berakhot 2a:2" not in client.get("/api/sugya", params={"ref": "Berakhot 2a"}).json()["explained"]
+
+
 def test_a_failed_call_does_not_cost_a_question(make: Callable[..., TestClient], tmp_path: Path) -> None:
     client = make(RecordingLLM(tmp_path, Mode.REPLAY))
     new_account(client)

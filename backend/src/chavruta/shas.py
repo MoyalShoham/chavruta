@@ -143,6 +143,18 @@ class DafReader:
             return []
         return [c for c in self.read(daf).chunks if c.ref == ref]
 
+    def passage_in_context(self, ref: str) -> list[Chunk]:
+        """The amud a line stands in, with Rashi and Tosafot on that line (to explain the line); []
+        where `passage` finds no such line."""
+        daf, _, line = ref.partition(":")
+        if daf not in self.shas or not line.isdigit():
+            return []
+        read = self.read(daf)
+        if not any(c.ref == ref for c in read.chunks):
+            return []
+        on_it = tuple(f"{name} on {ref}:" for name in COMMENTARIES)
+        return [*read.chunks, *(c for c in read.commentary if c.ref.startswith(on_it))]
+
     def _section(self, ref: str, skipped: list[Skipped]) -> list[Chunk]:
         data = self.sefaria.text(ref, ["hebrew", "english"])
         if "error" in data:  # Rashi or Tosafot on an amud they do not cover

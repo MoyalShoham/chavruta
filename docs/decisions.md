@@ -774,3 +774,33 @@ of chips above it counts the types. Choosing one says in a line what it is, and 
   generated step whose term has none is drawn grey, as "other", rather than guessed.
 - **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
   needs Sefaria's topics data.
+
+## 25. "Explain this line": the line, its Rashi and Tosafot, and the lines around it, in place
+
+**Decision:** every line of a daf has an "Explain this line" button. It asks `/api/ask` in a third
+mode, `explain`, anchored on the line, and shows the answer under the line, with its citations,
+without leaving the daf.
+
+- **Why:** the chat and the daf were two screens. A learner stuck on one line had to name it in a
+  question. [PshatGPT](https://github.com/ys770/PshatGPT) showed the value of a click on the line
+  itself; its code is CC BY-NC-SA, so only the idea is taken.
+- **Sources, in order:** the line first (as in chavruta mode, decision 18), then up to six comments
+  of Rashi and three of Tosafot on it, then the two lines before and the two after, from the library
+  or read from Sefaria with the daf. The library is not searched: "explain this line" says nothing of
+  what the line is about, so a search returned whatever is nearest to those words. A later question
+  in the same conversation does have content, and adds up to four sources from a search.
+- **The line is always relevant**, so the relevance threshold does not refuse it. Every other
+  guardrail is unchanged: the citations are the API's (decision 1), and so are the classifier, the
+  notices and the check for unretrieved mentions.
+- **Prompt:** the system prompt gains an "Explain mode" paragraph. Chavruta and ask requests are byte
+  for byte as before, so no recording changes, and a test holds that.
+- **It is a question, and says so.** It goes through the same endpoint, so the free quota (decision
+  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once, after
+  it succeeds. A free account sees that it costs one question, and how many are left, before anything
+  is asked. The messages when it is refused are the ones Ask shows.
+- **An explanation is kept.** It is a conversation, so it is in the history, and `GET /api/sugya` names
+  the lines this learner has had explained: opening one again, also on another day, asks nothing.
+- **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
+  with four buttons a line the Gemara was hard to see.
+- **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
+  prompt has not been tried on the live model yet, and no evaluation set covers it.

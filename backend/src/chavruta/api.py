@@ -72,7 +72,7 @@ class AccountPlanIn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
-    mode: str = Field(default="ask", pattern="^(ask|chavruta)$")
+    mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
 
 
@@ -384,7 +384,15 @@ def create_app(state: AppState) -> FastAPI:
         try:
             result: dict[str, Any] = guarded(
                 lambda: services.ask(
-                    s, st.bot, user, body.question, body.conversation_id, body.mode, anchor, reader.passage
+                    s,
+                    st.bot,
+                    user,
+                    body.question,
+                    body.conversation_id,
+                    body.mode,
+                    anchor,
+                    reader.passage,
+                    reader.passage_in_context,
                 )
             )
         except (SefariaError, DafError) as e:
@@ -434,7 +442,8 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.get("/api/sugya")
     def sugya(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State) -> dict[str, Any]:
-        """A section with its translation, the commentaries on each segment, and the user's notes. A
+        """A section with its translation, the commentaries on each segment, the user's notes, and
+        the lines they have had explained (line -> conversation, to open without a new question). A
         daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
         versions only, the ones passed over listed in "skipped"."""
         ref = st.shas.normalize(ref) or ref
@@ -470,6 +479,7 @@ def create_app(state: AppState) -> FastAPI:
             "source": source,
             "segments": list(segments.values()),
             "notes": services.notes(s, user, ref),
+            "explained": services.explained_lines(s, user, ref),
             "previous": previous,
             "next": following,
             "attribution": _attribution([*chunks, *commentary]),

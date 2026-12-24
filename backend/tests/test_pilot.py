@@ -129,3 +129,18 @@ def test_a_spent_budget_answers_503_and_costs_no_question(
     assert r.status_code == 503 and r.json()["reason"] == "budget"
     assert client.get("/api/me").json()["usage"]["left"] == 3
     assert client.get("/api/sugya", params={"ref": "Berakhot 2a"}).status_code == 200
+
+
+@pytest.mark.db
+def test_a_spent_budget_stops_explaining_a_line_too(
+    make: Callable[..., TestClient], loaded: sessionmaker[Session]
+) -> None:
+    llm = answer_llm()
+    client = make(BudgetLLM(llm, loaded, 0, lambda: date(2031, 3, 1)))
+    sign_up(client, code=CODE)
+    line = {"question": "הסבירי לי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
+    r = client.post("/api/ask", json=line, headers=H)
+    assert r.status_code == 503 and r.json()["reason"] == "budget"
+    assert llm.answer_requests == []
+    assert client.get("/api/me").json()["usage"]["left"] == 3
+    assert client.get("/api/conversations").json() == []
