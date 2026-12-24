@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     #: With signup on: only someone who has this code may open an account. Unset, anyone may.
     signup_code: str | None = None
     signup_code_file: str | None = None
+    #: Reading without an account (guests.py): a daf with Rashi and Tosafot, its words in the dictionary,
+    #: its connections, the Daf Yomi and every anatomy already written. Anything that calls the model,
+    #: writes or is personal still needs one. Off, nothing opens before signing in.
+    guest_reading: bool = True
     #: Paddle Billing, the payment provider: it is a merchant of record that pays out to Israel.
     #: Without these, the subscribe button says that payments are not set up yet.
     paddle_api_key: str | None = None

@@ -617,19 +617,23 @@ def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) ->
     return row
 
 
-def anatomy_json(s: Session, row: AnatomyRow, user: User) -> dict[str, Any]:
-    reviewer = s.get(User, row.reviewed_by) if row.reviewed_by is not None else None
+def anatomy_json(s: Session, row: AnatomyRow, viewer: User | None) -> dict[str, Any]:
+    """An anatomy as `viewer` may see it. A guest (None) learns whether a person checked it and when,
+    not who; the reports are the admin's; who wrote or corrected it is told to no one."""
     out: dict[str, Any] = {
         "ref": row.ref,
         "model": row.model,
         "created_at": row.created_at.isoformat(),
         "anatomy": row.data,
         "status": row.status,
-        "reviewed_by": reviewer.display_name if reviewer else None,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
         "corrections": len(row.corrections or []),
     }
-    if user.role == Role.ADMIN:
+    if viewer is None:
+        return out
+    reviewer = s.get(User, row.reviewed_by) if row.reviewed_by is not None else None
+    out["reviewed_by"] = reviewer.display_name if reviewer else None
+    if viewer.role == Role.ADMIN:
         reports = s.scalars(
             select(AnatomyReport)
             .where(AnatomyReport.anatomy_id == row.id, AnatomyReport.resolved.is_(False))

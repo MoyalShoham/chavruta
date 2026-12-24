@@ -8,6 +8,8 @@
 - With billing on, a model call by an account without a subscription is counted against the free
   plan's quota, and answered 402 when it is spent (billing.py).
 - With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
+- Every route needs an account unless guests.py names it: `gate` runs before all of them. Reading is
+  open to guests while CHAVRUTA_GUEST_READING is on; nothing they can reach calls the model.
 - Every expected failure carries a machine-readable "reason" (problems.py).
 """
 
@@ -19,6 +21,7 @@ import logging
 import re
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Annotated, Any
@@ -32,7 +35,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, dictionary, passwords, problems, services
+from chavruta import anatomy, billing, dictionary, guests, passwords, problems, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
@@ -160,6 +163,7 @@ class AppState:
     lock: threading.Lock
     shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
     paddle: billing.Paddle | None = None  # None until Paddle's key and price are configured
+    guests: guests.GuestLimits = field(default_factory=guests.GuestLimits)
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -221,15 +225,34 @@ Db = Annotated[Session, Depends(get_session)]
 State = Annotated[AppState, Depends(get_state)]
 
 
-def get_user(request: Request, s: Db) -> User:
-    token = request.cookies.get(COOKIE)
-    user = services.user_for(s, token) if token else None
+def get_viewer(request: Request, s: Db) -> User | None:
+    """Who is signed in, or None for a guest. Looked up once per request."""
+    if not hasattr(request.state, "viewer"):
+        token = request.cookies.get(COOKIE)
+        request.state.viewer = services.user_for(s, token) if token else None
+    viewer: User | None = request.state.viewer
+    return viewer
+
+
+def gate(request: Request, s: Db, st: State) -> None:
+    """Runs before every route: closed to anyone without an account, unless guests.py opens it."""
+    route = (request.method, request.scope["route"].path)
+    if route in guests.OPEN or get_viewer(request, s) is not None:
+        return
+    if route not in guests.READS or not st.settings.guest_reading:
+        raise Problem(401, "sign_in", "sign in first")
+    st.guests.take(client_address(request, st.settings.trust_proxy))
+
+
+def get_user(user: Annotated[User | None, Depends(get_viewer)]) -> User:
     if user is None:
         raise Problem(401, "sign_in", "sign in first")
     return user
 
 
 Me = Annotated[User, Depends(get_user)]
+#: On a route that guests may read: the account, or None.
+Viewer = Annotated[User | None, Depends(get_viewer)]
 
 
 def guarded(fn: Callable[[], Any]) -> Any:
@@ -250,12 +273,19 @@ def create_app(state: AppState) -> FastAPI:
         docs_url="/api/docs" if docs else None,
         openapi_url="/api/openapi.json" if docs else None,
         redoc_url=None,
+        dependencies=[Depends(gate)],
     )
     app.add_middleware(ClosedMiddleware)
     app.add_middleware(CsrfMiddleware)
     app.state.chavruta = state
 
     problems.install(app)
+
+    def fetching(request: Request, st: AppState, viewer: User | None) -> AbstractContextManager[None]:
+        """What a guest makes this server ask Sefaria for is limited; an account is not."""
+        if viewer is not None:
+            return nullcontext()
+        return st.guests.fetching(client_address(request, st.settings.trust_proxy))
 
     # ---- status and session --------------------------------------------------------------------
 
@@ -270,6 +300,7 @@ def create_app(state: AppState) -> FastAPI:
             "signup": st.settings.signup,
             "signup_code": st.settings.signup and st.settings.secret("signup_code") is not None,
             "billing": st.settings.billing,
+            "guest_reading": st.settings.guest_reading,
         }
 
     @app.post("/api/session")
@@ -505,7 +536,7 @@ def create_app(state: AppState) -> FastAPI:
     # ---- texts ----------------------------------------------------------------------------------
 
     @app.get("/api/works")
-    def works(user: Me, s: Db, st: State) -> list[dict[str, Any]]:
+    def works(s: Db, st: State) -> list[dict[str, Any]]:
         out = []
         for w in services.corpus_overview(s):
             if w["enabled"]:
@@ -520,19 +551,22 @@ def create_app(state: AppState) -> FastAPI:
         return out
 
     @app.get("/api/shas")
-    def shas(user: Me, st: State) -> dict[str, Any]:
+    def shas(st: State) -> dict[str, Any]:
         """The 37 tractates of the Bavli and their amudim, and which of them the library holds."""
         held = [t.title for t in st.shas.tractates if f"{t.title} {t.amudim[0]}" in st.library.by_section]
         return {"tractates": st.shas.as_json(), "library": held}
 
     @app.get("/api/sugya")
-    def sugya(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State) -> dict[str, Any]:
+    def sugya(
+        ref: Annotated[str, Query(pattern=REF_PATTERN)], request: Request, viewer: Viewer, s: Db, st: State
+    ) -> dict[str, Any]:
         """A section with its translation, the commentaries on each segment, the user's notes, and
         the lines they have had explained (line -> conversation, to open without a new question). A
         daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
         versions only, the ones passed over listed in "skipped"."""
         ref = st.shas.normalize(ref) or ref
-        source, work, chunks, commentary, skipped = _daf_text(st, ref)
+        with fetching(request, st, viewer):
+            source, work, chunks, commentary, skipped = _daf_text(st, ref)
         segments: dict[str, dict[str, Any]] = {}
         for c in chunks:
             seg = segments.setdefault(c.ref, {"ref": c.ref, "texts": [], "commentary": []})
@@ -563,8 +597,8 @@ def create_app(state: AppState) -> FastAPI:
             "work": work,
             "source": source,
             "segments": list(segments.values()),
-            "notes": services.notes(s, user, ref),
-            "explained": services.explained_lines(s, user, ref),
+            "notes": services.notes(s, viewer, ref) if viewer else [],
+            "explained": services.explained_lines(s, viewer, ref) if viewer else {},
             "previous": previous,
             "next": following,
             "attribution": _attribution([*chunks, *commentary]),
@@ -575,12 +609,14 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.get("/api/anatomy")
     def get_anatomy(
-        ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State
+        ref: Annotated[str, Query(pattern=REF_PATTERN)], viewer: Viewer, s: Db, st: State
     ) -> dict[str, Any]:
+        """The anatomy written for an amud, and whether a person checked it. Who checked it is told to
+        an account, and what was reported in it to the admin."""
         row = services.stored_anatomy(s, st.shas.normalize(ref) or ref)
         if row is None:
             raise Problem(404, "no_anatomy", "no anatomy has been written for this amud")
-        return services.anatomy_json(s, row, user)
+        return services.anatomy_json(s, row, viewer)
 
     @app.post("/api/anatomy")
     def write_anatomy(body: AnatomyIn, user: Me, s: Db, st: State) -> dict[str, Any]:
@@ -644,10 +680,17 @@ def create_app(state: AppState) -> FastAPI:
         return services.anatomy_json(s, row, user)
 
     @app.get("/api/links")
-    def links(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, st: State) -> dict[str, Any]:
-        """Connections of a passage from Sefaria, grouped by category, marked when in the library."""
+    def links(
+        ref: Annotated[str, Query(pattern=REF_PATTERN)], request: Request, viewer: Viewer, st: State
+    ) -> dict[str, Any]:
+        """Connections of a passage from Sefaria, grouped by category, marked when in the library. A
+        guest gets those of a place the app can open, not of any reference Sefaria may know."""
+        section = ref.partition(":")[0]
+        if viewer is None and section not in st.library.by_section and not st.shas.normalize(section):
+            raise Problem(404, "not_in_library", "that section is not in the library")
         try:
-            found = st.sefaria.links(ref)
+            with fetching(request, st, viewer):
+                found = st.sefaria.links(ref)
         except SefariaError as e:
             raise Problem(502, "sefaria", "Sefaria could not be reached for links") from e
         groups: dict[str, list[dict[str, Any]]] = {}
@@ -672,17 +715,22 @@ def create_app(state: AppState) -> FastAPI:
     def words(
         word: Annotated[str, Query(min_length=1, max_length=40)],
         ref: Annotated[str, Query(pattern=REF_PATTERN)],
-        user: Me,
+        request: Request,
+        viewer: Viewer,
         st: State,
     ) -> dict[str, Any]:
         """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
         lexicons whose license is not open listed as not shown. No model, so it is free. The passage
-        has to be one the app can open, so this is not a way to send Sefaria anything else."""
+        has to be one the app can open, so this is not a way to send Sefaria anything else; and a
+        guest's word has to stand in it, so there is an end to what guests can make the cache keep."""
         section = re.sub(r"^(Rashi|Tosafot) on ", "", ref).split(":")[0]
         if ref not in st.library.index.by_ref and st.shas.normalize(section) is None:
             raise Problem(422, "not_in_library", "a word is looked up in a passage of the library or a daf")
         try:
-            return dictionary.lookup(st.sefaria, word, ref)
+            with fetching(request, st, viewer):
+                if viewer is None and not _stands_in(st, word, ref, section):
+                    raise dictionary.WordError("that word is not in the passage")
+                return dictionary.lookup(st.sefaria, word, ref)
         except dictionary.WordError as e:
             raise Problem(422, "not_a_word", str(e)) from e
         except SefariaError as e:
@@ -773,12 +821,13 @@ def create_app(state: AppState) -> FastAPI:
         return None
 
     @app.get("/api/daf-yomi")
-    def daf_yomi(user: Me, st: State, day: date | None = None) -> dict[str, Any]:
+    def daf_yomi(request: Request, viewer: Viewer, st: State, day: date | None = None) -> dict[str, Any]:
         today = st.now().astimezone(st.tz).date()
         d = day or today
         if abs((d - today).days) > 400:  # each date is a cached Sefaria request: keep it bounded
             raise Problem(422, "invalid", "choose a date within about a year of today")
-        ref = daf_of(d)
+        with fetching(request, st, viewer):
+            ref = daf_of(d)
         # The calendar names a whole daf ("Arakhin 14"): it opens on its first amud, in the app.
         opens = st.shas.normalize(ref) if ref else None
         return {
@@ -901,6 +950,17 @@ def set_session_cookie(response: Response, token: str, st: AppState) -> None:
         samesite="strict",
         secure=st.settings.secure_cookies,
     )
+
+
+def _stands_in(st: AppState, word: str, ref: str, section: str) -> bool:
+    """Whether a passage has these letters: a line of the library, or of a daf read from Sefaria."""
+    passage = st.library.index.by_ref.get(ref, [])
+    section = st.shas.normalize(section) or section
+    if not passage and section not in st.library.by_section:
+        daf = DafReader(st.sefaria, st.shas).read(section)
+        passage = [c for c in (*daf.chunks, *daf.commentary) if c.ref == ref]
+    letters = dictionary.bare(word)
+    return any(letters in dictionary.bare(c.text) for c in passage)
 
 
 def _daf_text(st: AppState, ref: str) -> tuple[str, str, list[Chunk], list[Chunk], list[dict[str, str]]]:

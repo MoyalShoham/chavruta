@@ -23,6 +23,7 @@ done
 status=$(curl -fsSk "$base/api/status")
 grep -q '"signup_code":true' <<<"$status"
 grep -q '"billing":true' <<<"$status"
+grep -q '"guest_reading":true' <<<"$status"
 
 signup() { # signup CODE [curl options]: prints the HTTP status
   local code=$1; shift

@@ -85,6 +85,7 @@ services:
       CHAVRUTA_LLM_MODE: ${CHAVRUTA_LLM_MODE:-replay}
       CHAVRUTA_CLOSING: ${CHAVRUTA_CLOSING:-auto}
       CHAVRUTA_SEFARIA_LOOKUP: ${CHAVRUTA_SEFARIA_LOOKUP:-true}
+      CHAVRUTA_GUEST_READING: ${CHAVRUTA_GUEST_READING:-true}
       CHAVRUTA_TRUST_PROXY: "true"  # only nginx reaches the API, and it sets X-Forwarded-For
       # The address people open, for the links that chavruta.reset_link prints.
       CHAVRUTA_HOST: ${CHAVRUTA_HOST:-}

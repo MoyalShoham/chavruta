@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,10 @@ from chavruta.net import http_client
 
 BASE = "https://www.sefaria.org/api"
 OPEN_LICENSES = frozenset({"Public Domain", "CC0", "CC-BY", "CC-BY-SA"})
+
+#: Called before each request that is really sent, never for one the cache answers. It may raise to
+#: stop the request: the limit on what guests make this server fetch (guests.py).
+before_request: ContextVar[Callable[[], None] | None] = ContextVar("before_request", default=None)
 
 
 class SefariaError(RuntimeError):
@@ -110,6 +115,8 @@ class SefariaClient:
 
     def _space(self) -> None:
         """Requests may overlap, but start at least min_interval apart."""
+        if allowed := before_request.get():
+            allowed()
         with self._lock:
             wait = self.min_interval - (time.monotonic() - self._last)
             if wait > 0:

@@ -468,7 +468,7 @@ def test_links_are_grouped_and_marked_when_in_the_library(make: Callable[..., Te
 
 
 def test_a_word_is_looked_up_in_open_dictionaries(make: Callable[..., TestClient]) -> None:
-    client = make()
+    client = make(guest_reading=False)  # what a guest may look up is in test_guests.py
     assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 401
     sign_in(client)
     body = client.get("/api/words", params={"word": "וְאָמַר", "ref": "Berakhot 2a:1"}).json()

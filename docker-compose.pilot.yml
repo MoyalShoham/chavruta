@@ -14,6 +14,8 @@ services:
       CHAVRUTA_SECURE_COOKIES: "true"
       # With billing on and no Paddle keys, the quota holds and nobody can pay.
       CHAVRUTA_BILLING: "true"
+      # Dapim and ready anatomies are read without an account; anything that costs needs one.
+      CHAVRUTA_GUEST_READING: ${CHAVRUTA_GUEST_READING:-true}
       CHAVRUTA_SIGNUP: "true"
       CHAVRUTA_SIGNUP_CODE: ${CHAVRUTA_SIGNUP_CODE:?set an invite code in .env}
       CHAVRUTA_MODEL_BUDGET_PER_MONTH: ${CHAVRUTA_MODEL_BUDGET_PER_MONTH:?set a monthly budget in US dollars in .env}
