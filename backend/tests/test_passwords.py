@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
@@ -15,7 +16,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from chavruta import passwords, reset_link, services
 from chavruta.db import PasswordReset, User, now
-from tests.test_api import ADMIN_PW, LEARNER_PW, H, answer_llm, build, sign_in
+from tests.test_api import (
+    ADMIN_PW,
+    LEARNER_PW,
+    H,
+    answer_llm,
+    build,
+    same_account,
+    sign_in,
+    until_one_waits_for_a_lock,
+)
 
 pytestmark = pytest.mark.db
 
@@ -207,6 +217,90 @@ def test_the_accounts_and_the_links_are_for_the_admin(
     assert missing.status_code == 404
 
 
+def test_an_admin_s_session_cannot_make_a_link_to_the_admin_s_own_account(
+    admin: TestClient, loaded: sessionmaker[Session]
+) -> None:
+    """It would turn a session left open somewhere into the account, with no need for its password."""
+    for name in ("admin", " Admin "):
+        r = admin.post(f"/api/accounts/{name}/reset-link", headers=H)
+        assert (r.status_code, r.json()["reason"]) == (409, "own_reset_link"), name
+        assert "path" not in r.json()
+    with loaded() as s:
+        assert open_links(s, "admin") == 0
+
+
+def open_links(s: Session, name: str) -> int:
+    user = services.account(s, name)
+    q = select(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+    return len(s.scalars(q).all())
+
+
+def test_a_password_changed_with_a_link_meanwhile_is_not_overwritten(
+    make: Callable[..., TestClient], admin: TestClient, loaded: sessionmaker[Session]
+) -> None:
+    """Someone who holds a stolen session, and knows the old password, sends a change that was read
+    before the owner's link was used, and is carried out after it."""
+    name = new_account(make())
+    token = link_for(admin, name)
+    with loaded() as late:
+        user = services.account(late, name)  # the old password, as this request read it
+        assert use(make(), token).status_code == 200
+        with pytest.raises(passwords.WrongPasswordError):
+            passwords.change(late, user, OLD, "the-thief-s-password", None)
+    assert enter(make(), name, NEW) == 200
+    assert enter(make(), name, "the-thief-s-password") == 401
+
+
+def test_a_change_waits_for_a_link_that_is_being_used(
+    make: Callable[..., TestClient], loaded: sessionmaker[Session]
+) -> None:
+    client = make()
+    name = new_account(client)
+    with ThreadPoolExecutor() as pool:
+        with loaded() as s:
+            user = s.scalars(select(User).where(User.username == name).with_for_update()).one()
+            late = pool.submit(change, client, OLD, "a-third-password")
+            until_one_waits_for_a_lock(loaded)
+            passwords._set(s, user, NEW)
+        r = late.result()
+    assert (r.status_code, r.json()["reason"]) == (403, "wrong_password")
+    assert enter(make(), name, NEW) == 200
+
+
+def test_a_link_and_a_change_at_the_same_moment_do_not_block_each_other(
+    make: Callable[..., TestClient], admin: TestClient, loaded: sessionmaker[Session]
+) -> None:
+    """Both lock the account before the link. The other way round, each would hold what the other one
+    waits for, and the database would end one of them with an error."""
+    name = new_account(make())
+    token = link_for(admin, name)
+    with ThreadPoolExecutor() as pool:
+        with loaded() as s:
+            user = s.scalars(select(User).where(User.username == name).with_for_update()).one()
+            using = pool.submit(use, make(), token)
+            until_one_waits_for_a_lock(loaded)
+            passwords._set(s, user, "a-third-password")
+        r = using.result()
+    assert (r.status_code, r.json()["reason"]) == (410, "reset_link")
+    assert enter(make(), name, "a-third-password") == 200
+
+
+def test_of_links_issued_at_the_same_moment_one_stays_open(
+    make: Callable[..., TestClient], admin: TestClient, loaded: sessionmaker[Session]
+) -> None:
+    name = new_account(make())
+    others = [same_account(admin) for _ in range(4)]
+    with ThreadPoolExecutor() as pool:
+        with loaded() as s:
+            s.scalars(select(User).where(User.username == name).with_for_update()).one()
+            issued = [pool.submit(link_for, client, name) for client in others]
+            until_one_waits_for_a_lock(loaded, len(others))
+        tokens = [i.result() for i in issued]
+    with loaded() as s:
+        assert open_links(s, name) == 1
+    assert sorted(use(make(), t).status_code for t in tokens) == [200, 410, 410, 410]
+
+
 # ---- signing in and the configured passwords -------------------------------------------------------
 
 
@@ -232,9 +326,19 @@ def test_a_changed_password_survives_a_restart_until_the_configured_one_changes(
             services.ensure_users(s, LEARNER_PW, ADMIN_PW)  # a restart
             assert services.matches(hash_of(), NEW)
             assert services.user_for(s, token) is not None
+            link, _ = passwords.issue_link(s, user)
+            services.ensure_users(s, LEARNER_PW, ADMIN_PW)
+            assert open_links(s, "learner") == 1  # a restart cancels nothing
             services.ensure_users(s, "put-in-the-file-now", ADMIN_PW)
             assert services.matches(hash_of(), "put-in-the-file-now")
             assert services.user_for(s, token) is None  # a new password ends the sessions
+            with pytest.raises(passwords.ResetLinkError):  # and the links that are open
+                passwords.use_link(s, link, "whoever-held-the-link")
+            passwords.issue_link(s, user)
+            passwords.change(s, user, "put-in-the-file-now", "chosen-in-the-app", None)
+            passwords.issue_link(s, user)
+            services.ensure_users(s, "chosen-in-the-app", ADMIN_PW)  # it has this password already
+            assert open_links(s, "learner") == 0
         finally:
             services.ensure_users(s, LEARNER_PW, ADMIN_PW)
         assert services.matches(hash_of(), LEARNER_PW)
@@ -257,6 +361,7 @@ def test_a_database_from_before_this_keeps_working(loaded: sessionmaker[Session]
 
 def test_the_command_line_prints_a_link_that_works(
     make: Callable[..., TestClient],
+    loaded: sessionmaker[Session],
     pg_url: str,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -271,5 +376,10 @@ def test_the_command_line_prints_a_link_that_works(
     assert use(make(), url.partition("#")[2]).json()["username"] == name
     assert reset_link.main(["no-one-here"]) == 1
     assert capsys.readouterr().out == ""
+    assert reset_link.main(["admin"]) == 0  # for the admin too: this is how they get back in
+    assert "/reset#" in capsys.readouterr().out
+    with loaded() as s:
+        services.cancel_reset_links(s, services.account(s, "admin"))
+        s.commit()
     assert reset_link.main([name, "--url", "http://localhost:3200/"]) == 0
     assert capsys.readouterr().out.startswith("http://localhost:3200/reset#")

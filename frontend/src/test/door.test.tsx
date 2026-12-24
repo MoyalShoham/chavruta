@@ -917,6 +917,9 @@ describe('the password', () => {
     await user.click(await screen.findByRole('button', { name: 'קישור לסיסמה חדשה עבור sara' }))
     const link = await screen.findByRole('textbox', { name: 'קישור לסיסמה חדשה עבור sara' })
     expect(link).toHaveValue(`${window.location.origin}/reset#fresh-token`)
+    // the server refuses one for the admin's own account, which has another way
+    expect(screen.queryByRole('button', { name: /עבור admin/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/במסך ״החשבון שלי״/)).toBeInTheDocument()
     expect(screen.getByText(/הקישור מוצג רק עכשיו/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'העתקת הקישור' }))
     expect(await screen.findByRole('button', { name: 'הועתק' })).toBeInTheDocument()

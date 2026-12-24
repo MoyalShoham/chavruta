@@ -940,7 +940,8 @@ address.
 - **The link is used up in one UPDATE** that also checks the time, so two people who hold it cannot both
   use it. A new password that breaks the rules does not use it up.
 - **A new password ends the other sessions,** by a change, a link or the secret file, and cancels a link
-  that is still open. Whoever changes their own password stays signed in where they did it, and whoever
+  that is still open. A password written into the file cancels it even when it is the one the account has
+  already, because whoever writes it there wants it to be the only way in. Whoever changes their own password stays signed in where they did it, and whoever
   uses a link is signed in with it. Changing needs the current password. Both are throttled, 5 a minute.
 - **An operator's command** makes the same link (`python -m chavruta.reset_link admin`), because the one
   who is locked out may be the admin. It needs the server itself, which already holds the database.
@@ -949,11 +950,17 @@ address.
   (`configured_hash`), so a restart changes nothing, and writing another password into the file still
   sets it.
 - **Usernames are matched without regard to capitals or spaces around them.** Phones capitalize the first
+- **The admin's own account gets no link in the app.** A session left open on some computer would otherwise
+  be enough to take the account over, with no need for its password, and to keep it after the session ends.
+  The answer says where the password is changed (`own_reset_link`).
   letter, and accounts are stored in lowercase, so people were locked out with the right password.
 
 **Not built:** the admin is not told when a link is used, and there is no second factor.
 
 ## 29. Every failure has a reason, and the app has the words
+- **Whatever touches a password locks the account's row first** and looks at it again: a change that was
+  sent before a link was used, and is carried out after it, finds that the old password is not right any
+  more, and two links issued at the same moment leave one open.
 
 A learner saw the server's own English ("wrong username or password"), and when Claude's API was
 overloaded, a bare 500.

@@ -142,7 +142,8 @@ To turn it off, set `CHAVRUTA_GUEST_READING=false` and run `docker compose up -d
 - **Someone forgot theirs:** sign in as `admin`, open Library, then Accounts, and make a link for that
   person. Send it to them any way you like; the app sends no mail. It opens a page where they choose a
   new password, works once, for 24 hours, and is shown to you only when you make it. A new link cancels
-  the one before. Send it straight to its owner: whoever holds it can choose the password.
+  the one before. Send it straight to its owner: whoever holds it can choose the password. There is no
+  such button for the admin's own account: a session left open somewhere would be enough to take it.
 - **The admin is the one locked out:** make the same link on the server.
 
   ```bash
@@ -154,7 +155,9 @@ To turn it off, set `CHAVRUTA_GUEST_READING=false` and run `docker compose up -d
   give another one with `--url`.
 - **The files in `secrets/`** hold the passwords `learner` and `admin` start with. A password changed in
   the app stays changed when the server restarts; the file then holds the old one. Writing a new
-  password into the file and restarting `api` sets it again, whatever was chosen in the app.
+  password into the file and restarting `api` sets it again, whatever was chosen in the app. It also ends
+  the account's sessions and cancels a link that is still open, so this is what to do if someone else may
+  have had the password.
 
 ### Serving it beyond your own machine
 

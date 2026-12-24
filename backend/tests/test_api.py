@@ -411,12 +411,12 @@ class SlowLLM(ScriptedLLM):
         return response
 
 
-def until_one_waits_for_a_lock(sessions: sessionmaker[Session]) -> None:
-    """Returns once some connection waits for a row that another holds."""
+def until_one_waits_for_a_lock(sessions: sessionmaker[Session], how_many: int = 1) -> None:
+    """Returns once some connection waits for a row that another holds (or as many as `how_many`)."""
     waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
     for _ in range(500):
         with sessions() as s:
-            if s.scalar(waiting):
+            if (s.scalar(waiting) or 0) >= how_many:
                 return
         time.sleep(0.01)
     raise AssertionError("nothing waited for the lock")

@@ -31,6 +31,7 @@ const REASONS: Record<string, Explanation> = {
   password_rules: { key: 'errPasswordRules' },
   wrong_password: { key: 'errWrongPassword' },
   reset_link: { key: 'errResetLink' },
+  own_reset_link: { key: 'ownPassword' },
   admin_only: { key: 'needLibrary' },
   quota: { key: 'quotaUsedUp', plan: true },
   subscription: { key: 'anatomyForSubscribers', plan: true },

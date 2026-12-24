@@ -412,10 +412,13 @@ def create_app(state: AppState) -> FastAPI:
     @app.post("/api/accounts/{username}/reset-link")
     def reset_link(username: str, user: Me, s: Db) -> dict[str, str]:
         """For the admin: a one-time link with which this account chooses a new password. Shown in
-        this answer only."""
+        this answer only. Not for the admin's own: changing that one takes the current password."""
         guarded(lambda: services.require_admin(user))
         account = guarded(lambda: services.account(s, username))
-        token, expires = passwords.issue_link(s, account)
+        try:
+            token, expires = passwords.issue_link(s, account, by=user)
+        except passwords.OwnLinkError as e:
+            raise Problem(409, "own_reset_link", str(e)) from e
         return {"path": f"{passwords.RESET_PATH}#{token}", "expires_at": expires.isoformat()}
 
     # ---- subscriptions --------------------------------------------------------------------------

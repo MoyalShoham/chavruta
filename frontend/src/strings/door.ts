@@ -141,6 +141,10 @@ export const door = {
     he: 'הקישור מוצג רק עכשיו. שלחו אותו ישירות לבעלי החשבון: מי שמחזיק בו יכול לבחור את הסיסמה.',
     en: 'The link is shown only now. Send it straight to the owner of the account: whoever holds it can choose the password.',
   },
+  ownPassword: {
+    he: 'את הסיסמה שלכם מחליפים במסך ״החשבון שלי״, עם הסיסמה הנוכחית.',
+    en: 'Your own password is changed under “My account”, with the current one.',
+  },
   linkUntil: { he: 'בתוקף עד {time}', en: 'Valid until {time}' },
   copyLink: { he: 'העתקת הקישור', en: 'Copy the link' },
   copied: { he: 'הועתק', en: 'Copied' },

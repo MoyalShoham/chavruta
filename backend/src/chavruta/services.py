@@ -32,6 +32,7 @@ from chavruta.db import (
     LoginSession,
     Message,
     Note,
+    PasswordReset,
     Plan,
     PlanProgress,
     Review,
@@ -93,6 +94,9 @@ def ensure_users(s: Session, learner_password: str, admin_password: str) -> None
         if not matches(user.password_hash, password):
             user.password_hash = user.configured_hash
             end_sessions(s, user)
+        # Whoever writes a password into the file wants it to be the only way in, and a link that was
+        # issued before is another one, whether or not the password itself is new.
+        cancel_reset_links(s, user)
     s.commit()
 
 
@@ -292,6 +296,15 @@ def end_sessions(s: Session, user: User, keep: str | None = None) -> None:
     if keep is not None:
         stmt = stmt.where(LoginSession.token_hash != token_hash(keep))
     s.execute(stmt.values(revoked_at=now()))
+
+
+def cancel_reset_links(s: Session, user: User) -> None:
+    """The account's one-time links to a new password (passwords.py) stop working. The caller commits."""
+    s.execute(
+        update(PasswordReset)
+        .where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+        .values(used_at=now())
+    )
 
 
 def user_for(s: Session, token: str) -> User | None:

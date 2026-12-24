@@ -7,7 +7,8 @@ to an account works. The table holds the token's hash, as it does for a session,
 database nor the admin's screen can show a link twice.
 
 A new password, however it was chosen, signs the account out everywhere else and cancels any link
-still open for it.
+still open for it. Whatever changes a password, or issues a link, locks the account's row first, so
+that two of them take turns: the second one sees what the first one did.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from chavruta.db import PasswordReset, User, now
-from chavruta.services import end_sessions, hash_password, matches, token_hash
+from chavruta.services import cancel_reset_links, end_sessions, hash_password, matches, token_hash
 
 #: The page of the app that takes the link. The token follows a "#": a browser sends that part to no
 #: server, so it is in no access log and in no Referer.
@@ -40,33 +41,41 @@ class ResetLinkError(Exception):
     which: the answer to all of them is a new link."""
 
 
+class OwnLinkError(Exception):
+    """The admin asked for a link to the account they are signed in to."""
+
+
 def _set(s: Session, user: User, password: str, keep: str | None = None) -> None:
+    """The caller holds the account's row, so a sign-in under way sees the change (services.login)."""
     user.password_hash = hash_password(password)
-    s.flush()  # locks the account's row: a sign-in that is under way sees the change (services.login)
     end_sessions(s, user, keep)
-    _cancel_links(s, user)
+    cancel_reset_links(s, user)
     s.commit()
 
 
-def _cancel_links(s: Session, user: User) -> None:
-    s.execute(
-        update(PasswordReset)
-        .where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
-        .values(used_at=now())
-    )
-
-
 def change(s: Session, user: User, current: str, new: str, session_token: str | None) -> None:
-    """A signed-in person's own change. The session it is made from goes on; the others end."""
+    """A signed-in person's own change. The session it is made from goes on; the others end. The
+    current password is checked against the row as it is now, and not as the request found it: a link
+    used meanwhile set another one, and this change must not undo that."""
+    s.refresh(user, with_for_update=True)
     if not matches(user.password_hash, current):
+        s.rollback()
         raise WrongPasswordError("the current password is not right")
     _set(s, user, new, keep=session_token)
 
 
-def issue_link(s: Session, user: User) -> tuple[str, datetime]:
+def issue_link(s: Session, user: User, by: User | None = None) -> tuple[str, datetime]:
     """A new one-time token for the account, and until when it works. It is returned here once and
-    stored only as a hash. Links issued before it stop working."""
-    _cancel_links(s, user)
+    stored only as a hash. Links issued before it stop working, also one that is being issued at this
+    moment by another request.
+
+    `by` is the admin who asks for it in the app, and not for their own account: that would turn a
+    session left open on some computer into the account itself, with no need for the password. The
+    command line on the server (reset_link.py) has no such limit."""
+    if by is not None and by.id == user.id:
+        raise OwnLinkError("an account cannot issue a link for itself; change the password instead")
+    s.refresh(user, with_for_update=True)
+    cancel_reset_links(s, user)
     token = secrets.token_urlsafe(32)
     expires = now() + RESET_VALID
     s.add(PasswordReset(token_hash=token_hash(token), user_id=user.id, expires_at=expires))
@@ -78,18 +87,21 @@ def issue_link(s: Session, user: User) -> tuple[str, datetime]:
 def use_link(s: Session, token: str, new: str) -> User:
     """Sets the new password and spends the link, in one transaction: of two requests with the same
     link, one gets through."""
-    user_id = s.scalar(
+    link = PasswordReset.token_hash == token_hash(token)
+    # The account's row before the link's, as everywhere here: the other way round, a change of the
+    # password and a link used at the same moment would each hold what the other waits for.
+    user = s.scalars(
+        select(User).where(User.id == select(PasswordReset.user_id).where(link).scalar_subquery())
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()  # fmt: skip
+    spent = user and s.scalar(
         update(PasswordReset)
-        .where(
-            PasswordReset.token_hash == token_hash(token),
-            PasswordReset.used_at.is_(None),
-            PasswordReset.expires_at > now(),
-        )
+        .where(link, PasswordReset.used_at.is_(None), PasswordReset.expires_at > now())
         .values(used_at=now())
         .returning(PasswordReset.user_id)
     )
-    user = s.scalars(select(User).where(User.id == user_id)).first() if user_id is not None else None
-    if user is None:
+    if user is None or spent is None:
         s.rollback()
         raise ResetLinkError("this link does not work any more")
     _set(s, user, new)
