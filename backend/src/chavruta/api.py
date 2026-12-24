@@ -8,6 +8,7 @@
 - With billing on, a model call by an account without a subscription is counted against the free
   plan's quota, and answered 402 when it is spent (billing.py).
 - With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
+- Every expected failure carries a machine-readable "reason" (problems.py).
 """
 
 from __future__ import annotations
@@ -31,15 +32,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, dictionary, services
+from chavruta import anatomy, billing, dictionary, problems, services
 from chavruta.answer import Chavruta
-from chavruta.budget import BudgetExceededError
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
 from chavruta.db import Role, Tier, User
 from chavruta.hebcal import Schedule, Status
 from chavruta.library import Library
 from chavruta.llm import LLM, MissingRecordingError
+from chavruta.problems import Problem
 from chavruta.scope import Strictness
 from chavruta.sefaria import SefariaClient, SefariaError
 from chavruta.shas import DafError, DafReader, Shas
@@ -214,7 +215,7 @@ def get_user(request: Request, s: Db) -> User:
     token = request.cookies.get(COOKIE)
     user = services.user_for(s, token) if token else None
     if user is None:
-        raise HTTPException(401, "sign in first")
+        raise Problem(401, "sign_in", "sign in first")
     return user
 
 
@@ -225,11 +226,11 @@ def guarded(fn: Callable[[], Any]) -> Any:
     try:
         return fn()
     except services.NotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+        raise Problem(404, e.reason, str(e)) from e
     except services.ForbiddenError as e:
-        raise HTTPException(403, str(e)) from e
+        raise Problem(403, "admin_only", str(e)) from e
     except services.InvalidError as e:
-        raise HTTPException(422, str(e)) from e
+        raise Problem(422, e.reason, str(e)) from e
 
 
 def create_app(state: AppState) -> FastAPI:
@@ -244,9 +245,7 @@ def create_app(state: AppState) -> FastAPI:
     app.add_middleware(CsrfMiddleware)
     app.state.chavruta = state
 
-    @app.exception_handler(BudgetExceededError)
-    def over_budget(request: Request, exc: BudgetExceededError) -> JSONResponse:
-        return JSONResponse({"detail": str(exc), "reason": "budget"}, status_code=503)
+    problems.install(app)
 
     # ---- status and session --------------------------------------------------------------------
 
@@ -267,11 +266,11 @@ def create_app(state: AppState) -> FastAPI:
     def login(body: Login, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
         key = (client_address(request, st.settings.trust_proxy), body.username)
         if st.throttle.blocked(key):
-            raise HTTPException(429, "too many failed attempts; wait a minute")
+            raise Problem(429, "too_many_attempts", "too many failed attempts; wait a minute")
         result = services.login(s, body.username, body.password, st.settings.session_hours)
         if result is None:
             st.throttle.fail(key)
-            raise HTTPException(401, "wrong username or password")
+            raise Problem(401, "wrong_credentials", "wrong username or password")
         st.throttle.clear(key)
         user, token = result
         set_session_cookie(response, token, st)
@@ -280,19 +279,20 @@ def create_app(state: AppState) -> FastAPI:
     @app.post("/api/signup")
     def signup(body: SignupIn, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
         if not st.settings.signup:
-            raise HTTPException(404, "accounts are opened by the admin here")
+            raise Problem(404, "signup_closed", "accounts are opened by the admin here")
         key = (client_address(request, st.settings.trust_proxy), "signup")
         if st.throttle.blocked(key):
-            raise HTTPException(429, "too many new accounts from here; wait a minute")
+            raise Problem(429, "too_many_attempts", "too many new accounts from here; wait a minute")
         st.throttle.fail(key)  # every attempt counts: 5 a minute from one address
         code = st.settings.secret("signup_code")
         if code and not hmac.compare_digest(body.code.strip().encode(), code.encode()):
-            raise HTTPException(403, "wrong invite code")
-        user, token = guarded(
-            lambda: services.signup(
+            raise Problem(403, "wrong_invite", "wrong invite code")
+        try:
+            user, token = services.signup(
                 s, body.username, body.password, body.display_name, st.settings.session_hours
             )
-        )
+        except services.InvalidError as e:  # the rules of each field were checked with the body
+            raise Problem(422, "username_taken", str(e)) from e
         set_session_cookie(response, token, st)
         return account_json(st, s, user)
 
@@ -323,9 +323,11 @@ def create_app(state: AppState) -> FastAPI:
                     s, user, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
                 )
             except billing.QuotaExceededError as e:
-                raise HTTPException(402, f"{e}; a subscription removes the limit") from e
+                raise Problem(402, "quota", f"{e}; a subscription removes the limit") from e
         if not st.limits.take(user.id):
-            raise HTTPException(429, "this account has reached its limit of model calls; try again later")
+            raise Problem(
+                429, "call_limit", "this account has reached its limit of model calls; try again later"
+            )
         return free
 
     def spent(st: AppState, s: Session, user: User, free: bool) -> None:
@@ -334,24 +336,24 @@ def create_app(state: AppState) -> FastAPI:
 
     def paddle_of(st: AppState) -> billing.Paddle:
         if not st.settings.billing or st.paddle is None:
-            raise HTTPException(503, "payments are not set up on this server yet")
+            raise Problem(503, "payments", "payments are not set up on this server yet")
         return st.paddle
 
     @app.post("/api/billing/checkout")
     def checkout(user: Me, st: State) -> dict[str, str]:
         paddle = paddle_of(st)
         if billing.is_subscriber(user, st.now()):
-            raise HTTPException(409, "this account already has a subscription")
+            raise Problem(409, "already_subscribed", "this account already has a subscription")
         try:
             return {"url": paddle.checkout_url(user)}
         except billing.BillingError as e:
-            raise HTTPException(502, str(e)) from e
+            raise Problem(502, "payments_down", str(e)) from e
 
     @app.get("/api/billing/client")
     def paddle_client(st: State) -> dict[str, Any]:
         """For the checkout page, which needs no sign-in: Paddle's client-side token is public."""
         if not st.settings.billing or not st.settings.paddle_client_token:
-            raise HTTPException(503, "payments are not set up on this server yet")
+            raise Problem(503, "payments", "payments are not set up on this server yet")
         return {"token": st.settings.paddle_client_token, "sandbox": st.settings.paddle_sandbox}
 
     @app.post("/api/billing/portal")
@@ -360,7 +362,7 @@ def create_app(state: AppState) -> FastAPI:
         try:
             return {"url": paddle.portal_url(user)}
         except billing.BillingError as e:
-            raise HTTPException(502, str(e)) from e
+            raise Problem(502, "payments_down", str(e)) from e
 
     @app.post(WEBHOOK_PATH)
     async def paddle_webhook(request: Request) -> dict[str, str]:
@@ -396,7 +398,7 @@ def create_app(state: AppState) -> FastAPI:
     def ask(body: AskIn, user: Me, s: Db, st: State) -> dict[str, Any]:
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
-            raise HTTPException(422, "that passage is not in the library")
+            raise Problem(422, "not_in_library", "that passage is not in the library")
         free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
@@ -414,10 +416,17 @@ def create_app(state: AppState) -> FastAPI:
                 )
             )
         except (SefariaError, DafError) as e:
-            raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
+            raise Problem(
+                502, "sefaria", "Sefaria could not be reached to read that daf; try again later"
+            ) from e
         except MissingRecordingError as e:
-            raise HTTPException(
+            if body.mode == "explain":
+                raise Problem(
+                    503, "no_model", "No API key is configured, so a line cannot be explained here."
+                ) from e
+            raise Problem(
                 503,
+                "samples_only",
                 "No API key is configured and this question has no recorded answer. "
                 "Try one of the sample questions, or set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
             ) from e
@@ -512,7 +521,7 @@ def create_app(state: AppState) -> FastAPI:
     ) -> dict[str, Any]:
         row = services.stored_anatomy(s, st.shas.normalize(ref) or ref)
         if row is None:
-            raise HTTPException(404, "no anatomy has been written for this amud")
+            raise Problem(404, "no_anatomy", "no anatomy has been written for this amud")
         return services.anatomy_json(s, row, user)
 
     @app.post("/api/anatomy")
@@ -522,25 +531,27 @@ def create_app(state: AppState) -> FastAPI:
         against the account's limit of model calls."""
         ref = st.shas.normalize(body.ref)
         if ref is None:
-            raise HTTPException(422, "an anatomy is written for an amud of the Babylonian Talmud")
+            raise Problem(422, "not_in_library", "an anatomy is written for an amud of the Babylonian Talmud")
         row = services.stored_anatomy(s, ref)
         if row is None:
             if free_plan(st, user):
-                raise HTTPException(402, "writing a new anatomy needs a subscription")
+                raise Problem(402, "subscription", "writing a new anatomy needs a subscription")
             _, _, chunks, commentary, _ = _daf_text(st, ref)
             spend(st, s, user)
             try:
                 written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
             except MissingRecordingError as e:
-                raise HTTPException(
+                raise Problem(
                     503,
+                    "no_model",
                     "No API key is configured, so a new anatomy cannot be written here. "
                     "Set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
                 ) from e
             except anatomy.AnatomyError as e:
-                raise HTTPException(502, f"The anatomy could not be written: {e}") from e
+                log.warning("the anatomy of %s was not written: %.500s", ref, e)
+                raise Problem(502, "anatomy_failed", f"The anatomy could not be written: {e}") from e
             except anthropic.APIError as e:
-                raise HTTPException(502, f"Claude's API did not write the anatomy: {e.message[:300]}") from e
+                raise problems.model_problem(e, "write the anatomy") from e
             row = services.store_anatomy(s, ref, written, user)
         return services.anatomy_json(s, row, user)
 
@@ -580,7 +591,7 @@ def create_app(state: AppState) -> FastAPI:
         try:
             found = st.sefaria.links(ref)
         except SefariaError as e:
-            raise HTTPException(502, "Sefaria could not be reached for links") from e
+            raise Problem(502, "sefaria", "Sefaria could not be reached for links") from e
         groups: dict[str, list[dict[str, Any]]] = {}
         seen: set[str] = set()
         for link in found:
@@ -611,13 +622,13 @@ def create_app(state: AppState) -> FastAPI:
         has to be one the app can open, so this is not a way to send Sefaria anything else."""
         section = re.sub(r"^(Rashi|Tosafot) on ", "", ref).split(":")[0]
         if ref not in st.library.index.by_ref and st.shas.normalize(section) is None:
-            raise HTTPException(422, "a word is looked up in a passage of the library or a daf")
+            raise Problem(422, "not_in_library", "a word is looked up in a passage of the library or a daf")
         try:
             return dictionary.lookup(st.sefaria, word, ref)
         except dictionary.WordError as e:
-            raise HTTPException(422, str(e)) from e
+            raise Problem(422, "not_a_word", str(e)) from e
         except SefariaError as e:
-            raise HTTPException(502, "Sefaria could not be reached for the dictionary") from e
+            raise Problem(502, "dictionary", "Sefaria could not be reached for the dictionary") from e
 
     # ---- notes ----------------------------------------------------------------------------------
 
@@ -654,7 +665,7 @@ def create_app(state: AppState) -> FastAPI:
     def add_card(body: CardIn, user: Me, s: Db, st: State) -> dict[str, Any]:
         held = body.ref in st.library.index.by_ref or body.ref in st.library.by_section
         if not held and body.ref.partition(":")[0] not in st.shas:  # a daf read from Sefaria
-            raise HTTPException(422, "that passage is not in the library")
+            raise Problem(422, "not_in_library", "that passage is not in the library")
         result: dict[str, Any] = guarded(
             lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin)
         )
@@ -669,9 +680,11 @@ def create_app(state: AppState) -> FastAPI:
                 lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
             )
         except (SefariaError, DafError) as e:
-            raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
+            raise Problem(
+                502, "sefaria", "Sefaria could not be reached to read that daf; try again later"
+            ) from e
         except MissingRecordingError as e:
-            raise HTTPException(503, "No API key is configured, so cards cannot be suggested.") from e
+            raise Problem(503, "no_model", "No API key is configured, so cards cannot be suggested.") from e
         spent(st, s, user, free)
         return result
 
@@ -706,7 +719,7 @@ def create_app(state: AppState) -> FastAPI:
         today = st.now().astimezone(st.tz).date()
         d = day or today
         if abs((d - today).days) > 400:  # each date is a cached Sefaria request: keep it bounded
-            raise HTTPException(422, "choose a date within about a year of today")
+            raise Problem(422, "invalid", "choose a date within about a year of today")
         ref = daf_of(d)
         # The calendar names a whole daf ("Arakhin 14"): it opens on its first amud, in the app.
         opens = st.shas.normalize(ref) if ref else None
@@ -790,7 +803,7 @@ def client_address(request: Request, trust_proxy: bool) -> str:
 
 def _id(value: int) -> int:
     if not 1 <= value <= 2**31 - 1:
-        raise HTTPException(404, "not found")
+        raise Problem(404, "not_found", "not found")
     return value
 
 
@@ -846,9 +859,11 @@ def _daf_text(st: AppState, ref: str) -> tuple[str, str, list[Chunk], list[Chunk
         try:
             daf = DafReader(st.sefaria, st.shas).read(ref)
         except DafError as e:
-            raise HTTPException(404, str(e)) from e
+            raise Problem(404, "no_open_text", str(e)) from e
         except SefariaError as e:
-            raise HTTPException(502, "Sefaria could not be reached to read this daf; try again later") from e
+            raise Problem(
+                502, "sefaria", "Sefaria could not be reached to read this daf; try again later"
+            ) from e
         source, work = "sefaria", daf.tractate.title
         chunks = sorted(daf.chunks, key=lambda c: (_place(c.ref, ref), c.language != "he"))
         commentary = sorted(
@@ -858,7 +873,7 @@ def _daf_text(st: AppState, ref: str) -> tuple[str, str, list[Chunk], list[Chunk
         passed_over = {(x.version, x.license): x for x in daf.skipped}.values()
         skipped = [{"version": x.version, "license": x.license, "language": x.language} for x in passed_over]
     else:
-        raise HTTPException(404, "that section is not in the library")
+        raise Problem(404, "not_in_library", "that section is not in the library")
     return source, work, chunks, commentary, skipped
 
 

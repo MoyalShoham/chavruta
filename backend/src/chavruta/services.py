@@ -41,7 +41,7 @@ from chavruta.db import (
     now,
 )
 from chavruta.library import Library
-from chavruta.llm import ANSWER_MODEL, LLM
+from chavruta.llm import ANSWER_MODEL, LLM, ModelAnswerError
 from chavruta.srs import CardState, review
 
 _hasher = PasswordHasher()
@@ -49,7 +49,12 @@ _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-password")
 
 
 class NotFoundError(LookupError):
-    pass
+    """`reason` is what the app explains the failure by (problems.py), where the general one is not
+    enough."""
+
+    def __init__(self, detail: str, reason: str = "not_found") -> None:
+        super().__init__(detail)
+        self.reason = reason
 
 
 class ForbiddenError(PermissionError):
@@ -57,7 +62,9 @@ class ForbiddenError(PermissionError):
 
 
 class InvalidError(ValueError):
-    pass
+    def __init__(self, detail: str, reason: str = "invalid") -> None:
+        super().__init__(detail)
+        self.reason = reason
 
 
 # ---- accounts ----------------------------------------------------------------------------------------
@@ -290,7 +297,7 @@ def ask(
         read = read_context if explaining else read_line
         anchor = read(anchored) if read else ()
         if not anchor:
-            raise InvalidError("that passage could not be found")
+            raise InvalidError("that passage could not be found", reason="not_in_library")
     if existing is not None:
         conv = existing
     else:
@@ -305,8 +312,8 @@ def ask(
     s.commit()  # do not hold a transaction open across the model call
     try:
         a = bot.ask(question, history, conv.mode, anchored, anchor=anchor)
-    except Exception:
-        if existing is None:  # no answer (no budget, no key, model down): nothing for the history
+    except Exception:  # no answer came: a new conversation would stay empty in the list
+        if existing is None:
             s.delete(conv)
             s.commit()
         raise
@@ -520,7 +527,10 @@ def suggest_cards(
     text = next((b["text"] for b in response.get("content", []) if b.get("type") == "text"), "")
     if response.get("stop_reason") == "refusal" or not text:
         return []
-    items = json.loads(text).get("cards", [])[:3]
+    try:
+        items = json.loads(text).get("cards", [])[:3]
+    except (ValueError, AttributeError) as e:
+        raise ModelAnswerError("the suggested cards are not the JSON that was asked for") from e
     return [
         {"ref": ref, "front": str(i["front"]).strip(), "back": str(i["back"]).strip()}
         for i in items
@@ -595,7 +605,7 @@ OPEN_REPORTS = 30  # of one learner, waiting to be read
 def _anatomy_for(s: Session, ref: str) -> AnatomyRow:
     row = stored_anatomy(s, ref)
     if row is None:
-        raise NotFoundError("no anatomy has been written for this amud")
+        raise NotFoundError("no anatomy has been written for this amud", reason="no_anatomy")
     return row
 
 
@@ -604,7 +614,7 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
     row = _anatomy_for(s, ref)
     body = body.strip()
     if step is not None and not 0 <= step < len(row.data.get("steps", [])):
-        raise InvalidError("no such step")
+        raise InvalidError("no such step", reason="not_found")
     if not body:
         raise InvalidError("say what is wrong")
     mine = s.scalars(
@@ -614,7 +624,9 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
         if (r.anatomy_id, r.step, r.body) == (row.id, step, body):
             return {"id": r.id}  # sent twice
     if len(mine) >= OPEN_REPORTS:
-        raise InvalidError(f"{OPEN_REPORTS} of your reports are still waiting to be read")
+        raise InvalidError(
+            f"{OPEN_REPORTS} of your reports are still waiting to be read", reason="reports_waiting"
+        )
     report = AnatomyReport(anatomy_id=row.id, user_id=user.id, step=step, body=body)
     s.add(report)
     s.commit()
@@ -662,7 +674,7 @@ def correct_anatomy(s: Session, user: User, ref: str, step: int, field: str, val
     s.refresh(row, with_for_update=True)  # two corrections at once: the second adds to the first
     steps = list(row.data.get("steps", []))
     if not 0 <= step < len(steps):
-        raise InvalidError("no such step")
+        raise InvalidError("no such step", reason="not_found")
     before = str(steps[step].get(field, ""))
     if before == value:
         return row
