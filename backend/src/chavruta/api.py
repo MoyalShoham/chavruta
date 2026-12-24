@@ -102,6 +102,8 @@ class AskIn(Body):
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
     mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
+    #: made up by the client for each question, and the same when it sends that question again
+    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9\-]{16,64}$")
 
 
 class NoteIn(Body):
@@ -505,17 +507,23 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/ask")
     def ask(body: AskIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """Asks Claude, once for each question: one sent again because the connection broke, before
+        its answer came or while it was still being written, gets the answer the first one kept, and
+        is not counted again. It is known by its `request_id`; a line to explain, by the line."""
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise Problem(422, "not_in_library", "that passage is not in the library")
-        if body.mode != "explain" or not anchor or body.conversation_id is not None:
+        line = anchor if body.mode == "explain" and body.conversation_id is None else None
+        if not line and not body.request_id:
             return answer_to(st, s, user, body)
-        s.commit()  # nothing of the database is held while waiting
+        s.commit()  # nothing of the database is held while waiting for the first one
         try:
-            # Asked again after the connection dropped, a line is explained once: the second request
-            # waits for the first, and gets the explanation it kept.
-            with st.asking.turn((user.id, anchor)):
-                return services.kept_explanation(s, user, anchor) or answer_to(st, s, user, body)
+            with st.asking.turn((user.id, line or body.request_id)):
+                return (
+                    services.answer_kept(s, user, body.request_id)
+                    or services.kept_explanation(s, user, line)
+                    or answer_to(st, s, user, body)
+                )
         except services.BusyError as e:
             raise Problem(
                 409, "still_answering", "this question is still being answered; try again in a moment"
@@ -536,6 +544,7 @@ def create_app(state: AppState) -> FastAPI:
                         body.anchor_ref,
                         reader.passage,
                         reader.passage_in_context,
+                        body.request_id,
                     )
                 )
         except (SefariaError, DafError) as e:

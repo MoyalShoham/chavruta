@@ -29,6 +29,14 @@ export function onClosed(listener: ClosedListener): () => void {
   return () => closedListeners.delete(listener)
 }
 
+/** A name for one question. It is sent again with the question when the connection breaks, and the
+ * server then gives the answer it already has, and counts it once. (Not crypto.randomUUID, which a
+ * browser has only over https.) */
+export const newRequestId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = init.method ?? 'GET'
   const headers = new Headers(init.headers)

@@ -354,10 +354,11 @@ def ask(
     anchor_ref: str | None,
     read_line: Callable[[str], Sequence[Chunk]] | None = None,
     read_context: Callable[[str], Sequence[Chunk]] | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """`read_line` reads an anchored line the library does not hold (a daf read from Sefaria), and
     `read_context`, for explain mode, the text around it as well. A failure, there or in the model
-    call, leaves no empty conversation."""
+    call, leaves no empty conversation. `request_id` is kept with the question (see answer_kept)."""
     if not question.strip():
         raise InvalidError("the question is empty")
     if mode not in ("ask", "chavruta", "explain"):
@@ -398,10 +399,42 @@ def ask(
             s.commit()
         raise
     payload = answer_payload(a)
-    s.add(Message(conversation_id=conv.id, role="user", text=question.strip(), payload={}))
+    sent = {"request_id": request_id} if request_id else {}
+    s.add(Message(conversation_id=conv.id, role="user", text=question.strip(), payload=sent))
     s.add(Message(conversation_id=conv.id, role="assistant", text=a.text or _notice_text(a), payload=payload))
     s.commit()
     return {"conversation_id": conv.id, **payload}
+
+
+def answer_kept(s: Session, user: User, request_id: str | None) -> dict[str, Any] | None:
+    """The answer to the question this user sent with this id, as `ask` returned it; None if it has
+    none, because it failed or is new. Whatever was answered counts, a refusal too: this is the same
+    question, sent again by an app that did not hear back."""
+    if not request_id:
+        return None
+    question = s.scalars(
+        select(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.user_id == user.id,
+            Message.role == "user",
+            Message.payload["request_id"].as_string() == request_id,
+        )
+        .limit(1)
+    ).first()
+    if question is None:
+        return None
+    answer = s.scalars(
+        select(Message)
+        .where(
+            Message.conversation_id == question.conversation_id,
+            Message.role == "assistant",
+            Message.id > question.id,
+        )
+        .order_by(Message.id)
+        .limit(1)
+    ).first()
+    return None if answer is None else {"conversation_id": answer.conversation_id, **answer.payload}
 
 
 def _explanations(user: User) -> Select[tuple[str | None, int, dict[str, Any]]]:
@@ -436,8 +469,10 @@ def explained_lines(s: Session, user: User, section: str) -> dict[str, int]:
     return {str(ref): conversation_id for ref, conversation_id, _ in rows}
 
 
-def kept_explanation(s: Session, user: User, ref: str) -> dict[str, Any] | None:
+def kept_explanation(s: Session, user: User, ref: str | None) -> dict[str, Any] | None:
     """The explanation of a line this user already has (the latest), as `ask` returned it."""
+    if ref is None:
+        return None
     row = s.execute(
         _explanations(user).where(Conversation.anchor_ref == ref).order_by(Conversation.id.desc()).limit(1)
     ).first()
@@ -477,7 +512,10 @@ def conversation(s: Session, user: User, conversation_id: int) -> dict[str, Any]
         "mode": c.mode,
         "anchor_ref": c.anchor_ref,
         "title": c.title,
-        "messages": [{"role": m.role, "text": m.text, "answer": m.payload or None} for m in msgs],
+        "messages": [
+            {"role": m.role, "text": m.text, "answer": (m.payload or None) if m.role == "assistant" else None}
+            for m in msgs
+        ],
     }
 
 

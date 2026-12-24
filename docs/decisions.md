@@ -835,7 +835,8 @@ without leaving the daf.
   the quota is touched. If the first request is still running, the second waits for it (in memory, as
   the app is one process; at most two wait, the rest are told to try again in a moment). "Try again"
   sends the same request, with no word on its cost, and shows why in plain Hebrew, never the
-  browser's own error. Only an answer counts as an explanation: a refusal is asked again.
+  browser's own error. Only an answer counts as an explanation: after a refusal the line can be asked
+  about again. Any other question is held to one answer by its id (§29).
 - **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
   with four buttons a line the Gemara was hard to see.
 - **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
@@ -972,9 +973,16 @@ overloaded, a bare 500.
   failure, also when the first model call worked and the second did not, and the app says so. What the
   first call cost still counts against the server's monthly budget, because it was paid. A conversation
   that was opened for a question that failed is removed, so trying again does not leave empty ones.
-- **An explanation can be answered and not arrive:** a phone can drop the connection while Claude
-  writes. It was then counted and kept (§25), so "try again" gets it from the server, which settles this
-  alone: the app used to look for a kept explanation by itself before asking again, and no longer does.
+- **An answer can be written and not arrive:** a phone can drop the connection while Claude writes. The
+  question was then counted and kept, so sending it again must not ask or count it again. The app gives
+  each question an id (`request_id`), and sends the same id when it sends the question again, also when it
+  was typed again. The server keeps the id with the question, in the message's own JSON, so it takes no
+  migration; for an id that has an answer it returns that answer, a refusal too, before the quota is
+  touched. If the first request is still running the second waits for it, as for a line (§25), and past
+  two that wait the reason is `still_answering`. The id is the account's own, and is not part of what the
+  model is sent. The server settles this alone: the app used to look for a kept explanation by itself
+  before asking again, and no longer does. Suggested cards are not kept, so they have no id, and asking
+  for them again is another call.
 - **Every screen uses the same notice:** a question, a line explained, suggested cards, a new anatomy, the
   dictionary, reports and corrections. Where the cause alone does not say what did not happen ("the
   report was not sent"), that comes first.

@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, post } from '../api'
+import { api, newRequestId, post } from '../api'
 import { useAccount } from '../account'
 import { explain, isReason, useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -66,7 +66,9 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   // a question that got no answer: it is still the last message, and the next one takes its place
-  const [failed, setFailed] = useState<{ error: unknown; question: string } | null>(null)
+  const [failed, setFailed] = useState<{ error: unknown; question: string; id: string } | null>(
+    null,
+  )
   const opening = useAttempt()
   const { refresh } = useAccount()
   const [history, setHistory] = useState<ConversationSummary[]>([])
@@ -107,6 +109,8 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     setBusy(true)
     setFailed(null)
     const unanswered = failed ? 1 : 0
+    // the same question again: if the first one was answered, its answer comes, and is counted once
+    const id = failed?.question === q ? failed.id : newRequestId()
     setMessages((m) => [
       ...m.slice(0, m.length - unanswered),
       { role: 'user', text: q, answer: null },
@@ -119,12 +123,13 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
         conversation_id: conversationId,
         mode,
         anchor_ref: anchorRef,
+        request_id: id,
       })
       setConversationId(answer.conversation_id ?? null)
       setMessages((m) => [...m, { role: 'assistant', text: '', answer }])
       void loadHistory()
     } catch (e) {
-      setFailed({ error: e, question: q })
+      setFailed({ error: e, question: q, id })
       if (explain(e).edit) setQuestion((now) => now || q)
       signedOut = isReason(e, 'sign_in')
     } finally {

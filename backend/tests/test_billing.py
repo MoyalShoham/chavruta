@@ -270,6 +270,18 @@ def test_a_line_asked_for_again_is_charged_once(make: Callable[..., TestClient])
     assert usage_today(client) == 1
 
 
+def test_a_question_sent_again_with_its_id_is_charged_once(make: Callable[..., TestClient]) -> None:
+    client = make(free_calls_per_day=1, free_calls_per_month=20)
+    new_account(client)
+    question = {**Q, "request_id": uuid.uuid4().hex}
+    first = client.post("/api/ask", json=question, headers=H).json()
+    again = client.post("/api/ask", json=question, headers=H)
+    assert again.status_code == 200 and again.json() == first
+    assert usage_today(client) == 1
+    other = client.post("/api/ask", json={**question, "request_id": uuid.uuid4().hex}, headers=H)
+    assert (other.status_code, other.json()["reason"]) == (402, "quota")
+
+
 def test_card_suggestions_count_against_the_quota(make: Callable[..., TestClient]) -> None:
     client = make(free_calls_per_day=0)
     new_account(client)

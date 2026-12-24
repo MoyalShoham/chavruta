@@ -550,6 +550,38 @@ describe('a failure in words', () => {
     expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
   })
 
+  it('sends a question that may have been answered again as the same one, and a new one as new', async () => {
+    const sent: { question: string; request_id: string }[] = []
+    server(
+      {
+        '/api/ask': (init) => {
+          sent.push(JSON.parse(String(init?.body)))
+          return sent.length <= 2
+            ? Promise.reject(new TypeError('Failed to fetch')) // with the answer on its way
+            : json(answer)
+        },
+      },
+      sara,
+    )
+    ask()
+    await userEvent.click(screen.getByText(QUESTION))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/אין חיבור לאינטרנט/)
+    // typed again instead of pressing the button, it is still the same question
+    await userEvent.type(screen.getByLabelText('שאלה'), `${QUESTION}{Enter}`)
+    await waitFor(() => expect(sent).toHaveLength(2))
+    await userEvent.click(await screen.findByRole('button', { name: 'לנסות שוב' }))
+    await screen.findByText(/משעה שהכהנים נכנסים/)
+    expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
+    await userEvent.type(screen.getByLabelText('שאלה'), `${QUESTION}{Enter}`)
+    await waitFor(() => expect(document.querySelectorAll('.msg-user')).toHaveLength(2))
+    const ids = sent.map((x) => x.request_id)
+    expect(ids[0]).toMatch(/^[0-9a-f]{32}$/)
+    expect(ids.slice(0, 3)).toEqual([ids[0], ids[0], ids[0]])
+    expect(ids).toHaveLength(4)
+    expect(ids[3]).not.toBe(ids[0]) // it was answered: asking it once more is another question
+  })
+
   it('lets someone whose session ended sign in and go on with the same question', async () => {
     let tries = 0
     server(

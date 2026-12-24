@@ -142,6 +142,7 @@ describe('explaining a line', () => {
         question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי את השורה, עם רש״י ותוספות.',
         mode: 'explain',
         anchor_ref: 'Bava Metzia 94a:4',
+        request_id: expect.stringMatching(/^[0-9a-f]{32}$/),
       },
     ])
     expect(refresh).toHaveBeenCalled() // the free questions left
@@ -227,7 +228,7 @@ describe('explaining a line', () => {
     expect(await screen.findByText(/It was already explained/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(posted).toHaveLength(4)
-    // the same question each time
+    // the same question each time, by its id: the server answers it once and counts it once
     expect(new Set(posted.map((x) => JSON.stringify(x))).size).toBe(1)
   })
 

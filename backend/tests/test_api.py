@@ -8,6 +8,7 @@ import json
 import threading
 import time
 import urllib.parse
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -448,6 +449,94 @@ def test_a_line_asked_again_while_it_is_being_explained_waits_for_that_explanati
         kept = first.result().json()
         assert [a.result().json() for a in again if a not in busy] == [kept, kept]
     assert len(llm.answer_requests) == 1
+
+
+def send_question(client: TestClient, question: str = "שמע ישראל", **more: Any) -> Any:
+    """A question as the app sends it, with the id it gives each question."""
+    body = {"question": question, "request_id": uuid.uuid4().hex, **more}
+    return client.post("/api/ask", json=body, headers=H)
+
+
+def test_a_question_sent_again_with_its_id_gets_the_answer_it_already_has(
+    make: Callable[..., TestClient],
+) -> None:
+    """The connection dropped after the server answered, and "try again" was pressed on the Ask screen."""
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    mine = uuid.uuid4().hex
+    first = send_question(client, request_id=mine).json()
+    assert first["status"] == "answered"
+    assert send_question(client, request_id=mine).json() == first
+    cid = first["conversation_id"]
+    later = uuid.uuid4().hex
+    second = send_question(client, "ומה הלאה?", conversation_id=cid, request_id=later).json()
+    assert send_question(client, "ומה הלאה?", conversation_id=cid, request_id=later).json() == second
+    assert send_question(client, request_id=mine).json() == first  # and not what came after it
+    assert len(llm.answer_requests) == 2
+    kept = client.get(f"/api/conversations/{cid}").json()["messages"]
+    assert [m["role"] for m in kept] == ["user", "assistant"] * 2
+    assert [m["answer"] is None for m in kept] == [True, False] * 2  # the id is not an answer
+
+    # the same words with another id, or with none, are another question; and an id is one's own
+    assert send_question(client).json()["conversation_id"] != cid
+    assert client.post("/api/ask", json={"question": "שמע ישראל"}, headers=H).status_code == 200
+    admin = make(llm)
+    sign_in(admin, "admin", ADMIN_PW)
+    assert send_question(admin, request_id=mine).json()["conversation_id"] != cid
+    assert len(llm.answer_requests) == 5
+    assert send_question(client, request_id="x' OR 1=1").status_code == 422
+
+
+def test_a_question_refused_is_also_answered_once(make: Callable[..., TestClient]) -> None:
+    """A refusal is an answer: the same question again brings it, a line to explain too."""
+    llm = ScriptedLLM(classification(scope="out_of_scope", kind="other"))
+    client = make(llm)
+    sign_in(client)
+    for more in ({}, {"mode": "explain", "anchor_ref": "Berakhot 2a:2"}):
+        body = {"request_id": uuid.uuid4().hex, **more}
+        first = send_question(client, "What is the capital of France?", **body).json()
+        assert first["status"] == "refused"
+        n = len(llm.requests)
+        assert send_question(client, "What is the capital of France?", **body).json() == first
+        assert len(llm.requests) == n
+
+
+def test_a_question_that_failed_is_asked_again_under_the_same_id(
+    make: Callable[..., TestClient], tmp_path: Path
+) -> None:
+    client = make(RecordingLLM(tmp_path, Mode.REPLAY))
+    sign_in(client)
+    mine = uuid.uuid4().hex
+    assert send_question(client, request_id=mine).status_code == 503
+    client.app.state.chavruta.bot.llm = answer_llm()  # type: ignore[attr-defined]
+    assert send_question(client, request_id=mine).json()["status"] == "answered"
+
+
+def test_a_question_sent_again_while_it_is_being_answered_waits_for_that_answer(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = SlowLLM()
+    client = make(llm)
+    sign_in(client)
+    mine = uuid.uuid4().hex
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(send_question, client, request_id=mine)
+        assert llm.started.acquire(timeout=20)
+        again = [pool.submit(send_question, same_account(client), request_id=mine) for _ in range(3)]
+        deadline = time.monotonic() + 20
+        while not any(a.done() for a in again) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        (busy,) = [a for a in again if a.done()]
+        assert (busy.result().status_code, busy.result().json()["reason"]) == (409, "still_answering")
+        # another question of the same account does not wait for this one
+        other = pool.submit(send_question, same_account(client))
+        assert llm.started.acquire(timeout=20)
+        llm.release.set()
+        kept = first.result().json()
+        assert [a.result().json() for a in again if a is not busy] == [kept, kept]
+        assert other.result().json()["conversation_id"] != kept["conversation_id"]
+    assert len(llm.answer_requests) == 2
 
 
 def test_a_question_that_gets_no_answer_leaves_no_empty_conversation(
