@@ -700,3 +700,21 @@ an address that can be sent to a friend.
   A plan stays for three days past its period while Paddle retries a failed renewal.
 - **Sign-up is a username and a password**, with the same hashing and sessions as the built-in
   accounts, throttled per address. Email, password reset and Google sign-in are not built yet.
+
+## 22. A closed pilot: an invite code, and one budget for everyone
+
+- **Billing on, with no payment provider.** The free quota and the block on new maps hold only when
+  billing is on, so a pilot turns it on and leaves Paddle out: nobody can pay, and nobody has more than
+  the quota. `docker-compose.pilot.yml` sets this itself, and will not start without an invite code and
+  a budget.
+- **One invite code for the group,** not a code per person: a pilot is a handful of people who know each
+  other, and changing the code closes sign-up. It is compared in constant time, and a guess counts
+  against the sign-up throttle.
+- **A monthly budget over all accounts** (`budget.py`), because every other limit is per account. It sits
+  under the recordings and around the live client, the one place every paid call goes through, and
+  adds up each call's price from its token counts in the database, so a restart does not reset it.
+  The check comes before the call and the price after it, so concurrent calls can pass the budget by
+  their own cost, a few cents each. The hard limit is the one on the API key's workspace.
+- **The proxy's word is taken from one address.** Behind Caddy every client looked like Caddy, and
+  the throttles would have been shared by all. nginx now believes `X-Forwarded-For` only from the
+  address the pilot gives Caddy.

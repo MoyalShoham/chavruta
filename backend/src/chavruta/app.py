@@ -12,12 +12,13 @@ from chavruta.answer import Chavruta, ReplayIndex
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import AppState, create_app
 from chavruta.billing import Paddle
+from chavruta.budget import BudgetLLM
 from chavruta.config import Settings, load_env_file
 from chavruta.db import make_engine, make_sessions
 from chavruta.embeddings import CHOSEN_MODEL, MODELS, CrossEncoderReranker, SentenceEmbedder
 from chavruta.hebcal import Schedule
 from chavruta.library import Library, check_embeddings
-from chavruta.llm import AnthropicLLM, Mode, RecordingLLM
+from chavruta.llm import LLM, AnthropicLLM, Mode, RecordingLLM
 from chavruta.lookup import SefariaLookup
 from chavruta.net import install_socket_guard
 from chavruta.sefaria import SefariaClient
@@ -35,12 +36,11 @@ def make() -> FastAPI:
     embedder = SentenceEmbedder(MODELS[CHOSEN_MODEL])
     reranker = CrossEncoderReranker()
     library = Library(sessions, embedder, reranker, settings.rerank_top)
-    llm = RecordingLLM(
-        settings.recordings_dir,
-        settings.llm_mode,
-        AnthropicLLM() if settings.llm_mode != Mode.REPLAY else None,
-    )
     tz = ZoneInfo(settings.timezone)
+    live: LLM | None = AnthropicLLM() if settings.llm_mode != Mode.REPLAY else None
+    if live is not None and settings.model_budget_per_month is not None:
+        live = BudgetLLM(live, sessions, settings.model_budget_per_month, lambda: datetime.now(tz).date())
+    llm = RecordingLLM(settings.recordings_dir, settings.llm_mode, live)
     sefaria = SefariaClient(cache_dir=settings.data_dir / "sefaria-cache", min_interval=0.1)
     bot = Chavruta(
         library.retriever,

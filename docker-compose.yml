@@ -99,6 +99,8 @@ services:
     build: ./frontend
     image: chavruta-web
     restart: unless-stopped
+    environment:
+      CHAVRUTA_HOST: ${CHAVRUTA_HOST:-}
     ports:
       - "127.0.0.1:${CHAVRUTA_WEB_PORT:-3200}:80"
     # No depends_on: the page is up at once and shows "the library is loading" until the API

@@ -7,10 +7,12 @@
   provider's webhook is not a learner's request, and is answered then too.)
 - With billing on, a model call by an account without a subscription is counted against the free
   plan's quota, and answered 402 when it is spent (billing.py).
+- With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
 """
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import threading
@@ -30,6 +32,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from chavruta import anatomy, billing, services
 from chavruta.answer import Chavruta
+from chavruta.budget import BudgetExceededError
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
 from chavruta.db import Role, Tier, User
@@ -57,6 +60,7 @@ class SignupIn(BaseModel):
     username: str = Field(pattern=services.USERNAME_PATTERN)
     password: str = Field(min_length=10, max_length=200)
     display_name: str = Field(default="", max_length=120)
+    code: str = Field(default="", max_length=200)
 
 
 class AccountPlanIn(BaseModel):
@@ -221,6 +225,10 @@ def create_app(state: AppState) -> FastAPI:
     app.add_middleware(CsrfMiddleware)
     app.state.chavruta = state
 
+    @app.exception_handler(BudgetExceededError)
+    def over_budget(request: Request, exc: BudgetExceededError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc), "reason": "budget"}, status_code=503)
+
     # ---- status and session --------------------------------------------------------------------
 
     @app.get("/api/health")
@@ -232,6 +240,7 @@ def create_app(state: AppState) -> FastAPI:
         return {
             **_status_json(status_of(st)),
             "signup": st.settings.signup,
+            "signup_code": st.settings.signup and st.settings.secret("signup_code") is not None,
             "billing": st.settings.billing,
         }
 
@@ -257,6 +266,9 @@ def create_app(state: AppState) -> FastAPI:
         if st.throttle.blocked(key):
             raise HTTPException(429, "too many new accounts from here; wait a minute")
         st.throttle.fail(key)  # every attempt counts: 5 a minute from one address
+        code = st.settings.secret("signup_code")
+        if code and not hmac.compare_digest(body.code.strip().encode(), code.encode()):
+            raise HTTPException(403, "wrong invite code")
         user, token = guarded(
             lambda: services.signup(
                 s, body.username, body.password, body.display_name, st.settings.session_hours

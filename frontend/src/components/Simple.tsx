@@ -56,10 +56,13 @@ export function Starting() {
 export function Login({
   onSignedIn,
   canSignUp = false,
+  needsCode = false,
 }: {
   onSignedIn: (u: User) => void
   /** the server lets anyone open an account */
   canSignUp?: boolean
+  /** ... who has the invite code */
+  needsCode?: boolean
 }) {
   const { t } = useI18n()
   const [creating, setCreating] = useState(false)
@@ -67,6 +70,7 @@ export function Login({
   const [username, setUsername] = useState(canSignUp ? '' : 'learner')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -75,11 +79,15 @@ export function Login({
           username: username.trim().toLowerCase(),
           password,
           display_name: displayName,
+          ...(needsCode && { code }),
         })
       : post<User>('/api/session', { username, password })
     request
       .then(onSignedIn)
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : String(err)))
+      .catch((err: unknown) => {
+        if (creating && err instanceof ApiError && err.status === 403) setError(t('wrongInvite'))
+        else setError(err instanceof ApiError ? err.message : String(err))
+      })
   }
   const title = creating ? t('signUp') : t('signIn')
   return (
@@ -119,6 +127,17 @@ export function Login({
           minLength={creating ? 10 : undefined}
         />
       </label>
+      {creating && needsCode && (
+        <label>
+          {t('inviteCode')}
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoComplete="off"
+            required
+          />
+        </label>
+      )}
       {creating && <p className="muted small">{t('signUpHint')}</p>}
       {error && (
         <div className="notice notice-error" role="alert">

@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from chavruta.llm import Mode
@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     #: Model calls (ask, card suggestions) per account: a spend limit.
     llm_calls_per_hour: int = 60
     llm_calls_per_day: int = 300
+    #: US dollars a month for the model, over all accounts together (budget.py). None: no such cap.
+    model_budget_per_month: float | None = Field(default=None, ge=0)
     #: Subscriptions (billing.py). Off, as when you run it for yourself, every account may use the
     #: model up to the spend limit above. On, an account without a subscription can read every daf
     #: and open every anatomy already written, and has a small quota of model calls: questions and
@@ -65,6 +67,9 @@ class Settings(BaseSettings):
     free_calls_per_month: int = 20
     #: Anyone may open an account (a free one, when billing is on).
     signup: bool = False
+    #: With signup on: only someone who has this code may open an account. Unset, anyone may.
+    signup_code: str | None = None
+    signup_code_file: str | None = None
     #: Paddle Billing, the payment provider: it is a merchant of record that pays out to Israel.
     #: Without these, the subscribe button says that payments are not set up yet.
     paddle_api_key: str | None = None

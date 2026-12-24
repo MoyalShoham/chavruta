@@ -30,6 +30,8 @@ export interface ClosedStatus {
   source: string
   /** anyone may open an account */
   signup?: boolean
+  /** ... who has the invite code */
+  signup_code?: boolean
   /** a subscription is needed beyond the free quota */
   billing?: boolean
 }

@@ -3,11 +3,19 @@ import type { ClosedStatus } from './types'
 export class ApiError extends Error {
   status: number
   closed: ClosedStatus | null
+  /** a machine-readable cause, where the server gives one: "budget" */
+  reason: string | null
 
-  constructor(status: number, message: string, closed: ClosedStatus | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    closed: ClosedStatus | null = null,
+    reason: string | null = null,
+  ) {
     super(message)
     this.status = status
     this.closed = closed
+    this.reason = reason
   }
 }
 
@@ -43,7 +51,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       closedListeners.forEach((l) => l({ ...closed, closed: true }))
       throw new ApiError(423, detail, closed)
     }
-    throw new ApiError(response.status, detail)
+    const reason =
+      body && typeof body === 'object' && 'reason' in body
+        ? String((body as { reason: unknown }).reason)
+        : null
+    throw new ApiError(response.status, detail, null, reason)
   }
   return body as T
 }

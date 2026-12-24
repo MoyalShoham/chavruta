@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -75,6 +76,15 @@ class AiUsage(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     calls: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ModelSpend(Base):
+    """What the model cost on a day, in millionths of a dollar, over all accounts: the monthly
+    budget (budget.py)."""
+
+    __tablename__ = "model_spend"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    micro_usd: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
 class LoginSession(Base):

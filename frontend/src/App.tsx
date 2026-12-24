@@ -186,7 +186,11 @@ export function App() {
         <main id="content" key={tab}>
           {user === null && (
             <div className="auth">
-              <Login onSignedIn={setUser} canSignUp={!!status?.signup} />
+              <Login
+                onSignedIn={setUser}
+                canSignUp={!!status?.signup}
+                needsCode={!!status?.signup_code}
+              />
             </div>
           )}
           {user && tab === 'ask' && (

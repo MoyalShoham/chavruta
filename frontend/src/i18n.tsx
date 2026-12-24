@@ -256,6 +256,15 @@ const strings = {
     he: 'שם משתמש באותיות לטיניות קטנות או ספרות, וסיסמה של 10 תווים לפחות.',
     en: 'A username of lowercase letters or digits, and a password of at least 10 characters.',
   },
+  inviteCode: { he: 'קוד הזמנה', en: 'Invite code' },
+  wrongInvite: {
+    he: 'קוד ההזמנה לא נכון. אפשר לבקש אותו ממי שהזמין אתכם.',
+    en: 'That invite code is not right. Ask whoever invited you for it.',
+  },
+  budgetUsedUp: {
+    he: 'השאלות נגמרו לחודש הזה, וייפתחו שוב בתחילת החודש הבא. הלימוד בדפים ממשיך כרגיל.',
+    en: 'Questions are used up for this month, and open again at the start of the next one. Reading goes on as usual.',
+  },
   subscribe: { he: 'הצטרפות למנוי', en: 'Subscribe' },
   manageSubscription: { he: 'ניהול המנוי', en: 'Manage subscription' },
   paymentsSoon: { he: 'המנויים ייפתחו בקרוב', en: 'Subscriptions open soon' },

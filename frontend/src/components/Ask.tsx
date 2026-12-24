@@ -121,6 +121,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       void loadHistory()
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) setNeedsPlan(true)
+      else if (e instanceof ApiError && e.reason === 'budget') setError(t('budgetUsedUp'))
       else setError(e instanceof ApiError ? e.message : String(e))
     } finally {
       setBusy(false)

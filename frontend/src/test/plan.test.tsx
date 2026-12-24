@@ -79,7 +79,57 @@ describe('the free plan', () => {
   })
 })
 
+describe('the monthly budget', () => {
+  it('says in Hebrew that questions open again next month', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/ask' ? json({ detail: 'used up', reason: 'budget' }, 503) : json([]),
+      ),
+    )
+    render(
+      <I18nProvider>
+        <AccountContext.Provider value={{ user: free, refresh: () => undefined }}>
+          <Ask anchorRef={null} onLeaveChavruta={() => undefined} />
+        </AccountContext.Provider>
+      </I18nProvider>,
+    )
+    await userEvent.click(screen.getByText('מאימתי קורין את שמע בערבית?'))
+    expect(await screen.findByText(/השאלות נגמרו לחודש הזה/)).toBeInTheDocument()
+  })
+})
+
 describe('sign-up', () => {
+  it('asks for the invite code where the server needs one, and says when it is wrong', async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/status') return json({ ...open, signup: true, signup_code: true })
+        if (url === '/api/signup') {
+          sent.push(JSON.parse(String(init?.body)))
+          return json({ detail: 'wrong invite code' }, 403)
+        }
+        return json({ detail: 'sign in first' }, 401)
+      }),
+    )
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'אין לי חשבון עדיין' }))
+    await userEvent.type(screen.getByLabelText('שם משתמש'), 'sara')
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'a-good-password')
+    await userEvent.type(screen.getByLabelText('קוד הזמנה'), 'nope')
+    await userEvent.click(screen.getByRole('button', { name: 'פתיחת חשבון' }))
+    expect(await screen.findByText(/קוד ההזמנה לא נכון/)).toBeInTheDocument()
+    expect(sent).toEqual([
+      { username: 'sara', password: 'a-good-password', display_name: '', code: 'nope' },
+    ])
+  })
+
   it('opens an account where the server allows it', async () => {
     const fetch = vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/status') return json({ ...open, signup: true, billing: true })
