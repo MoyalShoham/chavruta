@@ -16,7 +16,7 @@ There are two ways to run it:
 |---|---|---|
 | Docker | Docker Engine 24+ with the Compose plugin (`docker compose`) | Compose's `env_file` with `required: false` needs Compose 2.24 or newer. |
 | Memory | 4 GB free for the API container (its `mem_limit`), plus PostgreSQL | The embedder and the 568M-parameter reranker are loaded in memory. |
-| Disk | About 10 GB | The backend image holds about 3 GB of model weights; the database and the Sefaria cache grow with use. |
+| Disk | About 10 GB | The backend image holds about 3 GB of model weights; the database grows with use, and so does the Sefaria cache, up to `CHAVRUTA_SEFARIA_CACHE_MB`. |
 | CPU / GPU | Any x86-64 or ARM64 CPU works | On a CPU, a question takes a few seconds before the model starts answering (3 s on a 20-core desktop). The Docker image uses CPU PyTorch; see [Performance](#performance). |
 | Network | Outbound HTTPS to `sefaria.org`, `hebcal.com` and `api.anthropic.com` | The backend refuses every other host. Hugging Face is reached only when the image is built. |
 | Anthropic API key | Optional | Without one, recorded answers to the sample questions are replayed. Live answers, the Sefaria lookup and generated anatomies need one. |
@@ -72,6 +72,7 @@ by [`backend/src/chavruta/config.py`](../backend/src/chavruta/config.py) with th
 | `ANTHROPIC_API_KEY` | unset | Your Anthropic API key. Needed for `live` and `record` modes. |
 | `CHAVRUTA_LLM_MODE` | `replay` | `replay` answers only questions whose model responses are recorded in `backend/eval/recordings/llm` (the sample questions). `live` calls the API. `record` calls the API and saves each response as a new recording. |
 | `CHAVRUTA_SEFARIA_LOOKUP` | `true` | Look up texts outside the library on Sefaria. Needs the key, since the planner is a model call. `false` answers from the library only. |
+| `CHAVRUTA_SEFARIA_CACHE_MB` | `2048` | How much disk Sefaria's answers may take, in megabytes. Past it, the ones that were not read for the longest time are removed, and read again when they are asked for. |
 | `CHAVRUTA_LLM_CALLS_PER_HOUR` | `60` | Model calls allowed per account per hour: a spend limit. |
 | `CHAVRUTA_LLM_CALLS_PER_DAY` | `300` | The same, per day. |
 

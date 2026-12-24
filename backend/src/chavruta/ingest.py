@@ -213,7 +213,9 @@ def main(argv: list[str] | None = None) -> None:
     install_socket_guard(extra_hosts=[settings.db_host])
     sessions = make_sessions(make_engine(settings.dsn()))
     specs = preset(args.preset)
-    client = SefariaClient(cache_dir=settings.data_dir / "sefaria-cache")
+    client = SefariaClient(
+        cache_dir=settings.data_dir / "sefaria-cache", max_cache_bytes=settings.sefaria_cache_mb * 1_000_000
+    )
     with sessions() as s:
         local = load_file(args.from_file) if args.from_file else None
         for spec in specs:

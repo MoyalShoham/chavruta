@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND / "data"
     recordings_dir: Path = BACKEND / "eval" / "recordings" / "llm"
     llm_mode: Mode = Mode.REPLAY
+    #: How much of the disk the answers of Sefaria may take, in MB. Past it, the ones that were not read
+    #: for the longest time are removed, and read from Sefaria again when they are asked for (cache.py).
+    sefaria_cache_mb: int = Field(default=2048, ge=50)
     strictness: Strictness = Strictness.BALANCED
     relevance_threshold: float = 0.05
     #: Candidates the reranker scores per question: 20, chosen on dev (recall@10 71% against 74% at
