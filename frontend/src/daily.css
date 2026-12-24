@@ -247,13 +247,139 @@
   font-size: 32px;
 }
 
+/* ---- notes ----------------------------------------------------------------------------------- */
+
+/* the line someone came for: its number is marked, as under the pointer */
+.segment.came .segment-ref {
+  background: var(--gold-soft);
+  color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.note > .notice {
+  flex: 1 1 100%;
+}
+
+.note-deleted {
+  align-items: center;
+  justify-content: space-between;
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.note-deleted .btn,
+.note-editing .btn {
+  min-height: 40px;
+}
+
+.note-editing textarea,
+.note-editor textarea {
+  flex: 1 1 100%;
+  width: 100%;
+  min-height: 84px;
+  field-sizing: content;
+  max-height: 50vh;
+}
+
+.notes-screen {
+  max-width: 760px;
+}
+
+.notes-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-block: var(--s-4) var(--s-3);
+}
+
+.notes-find svg {
+  position: absolute;
+  inset-inline-start: var(--s-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.notes-find input {
+  width: 100%;
+  min-height: 44px;
+  padding-inline-start: 38px;
+}
+
+.notes-book {
+  margin-block-start: var(--s-6);
+}
+
+.notes-book h2 {
+  font-family: var(--text);
+  font-size: var(--fs-xl);
+}
+
+.notes-daf {
+  margin-block-start: var(--s-3);
+}
+
+.notes-daf h3 {
+  margin-block-end: var(--s-2);
+  font-size: var(--fs-md);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.notes-daf ul {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* where it was written and what can be done with it stand over the note, whatever its length */
+.notes-daf .note {
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.notes-daf .note-body {
+  order: 1;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.note-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px var(--s-4);
+  border: none;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+
 @media (max-width: 720px) {
   :root {
     --bar-h: 108px;
   }
 
   /* a font under 16px makes a phone zoom into the field */
-  .jump input {
+  .jump input,
+  .notes-find input,
+  .note-editing textarea,
+  .note-editor textarea {
     font-size: 16px;
   }
 
@@ -264,6 +390,7 @@
     max-width: none;
   }
 
+  .note .icon-btn,
   .sugya-nav .icon-btn {
     width: 40px;
     height: 40px;

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useI18n } from '../i18n'
 import type { Links } from '../types'
 import { CATEGORY_HE as HE, categoryColor } from '../ui'
+import { Place } from './Place'
 
 /** A radial map: the passage in the middle, one spoke per category, sized by link count. */
 export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: string) => void }) {
@@ -85,11 +86,11 @@ export function ConnectionsMap({ links, onOpen }: { links: Links; onOpen: (ref: 
                 <li key={item.ref}>
                   {item.in_library ? (
                     <button type="button" className="link" onClick={() => onOpen(item.ref)}>
-                      <bdi>{item.ref}</bdi> · {t('inLibrary')}
+                      <Place of={item.ref} /> · {t('inLibrary')}
                     </button>
                   ) : (
                     <a href={item.url} target="_blank" rel="noreferrer noopener">
-                      <bdi>{item.ref}</bdi> ↗
+                      <Place of={item.ref} /> ↗
                     </a>
                   )}
                 </li>

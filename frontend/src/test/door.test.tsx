@@ -454,7 +454,7 @@ describe('the other screens, for someone with no account', () => {
     await userEvent.click(nav.getByRole('button', { name: 'הערות' }))
     expect(screen.getByText(/רק אתם רואים אותן/)).toBeInTheDocument()
     await userEvent.click(nav.getByRole('button', { name: 'לימוד יומי' }))
-    expect(await screen.findByText('Arakhin 14')).toBeInTheDocument()
+    expect(await screen.findByText('ערכין י״ד')).toBeInTheDocument()
     expect(screen.getByText(/כדי לשמור תוכנית לימוד/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'ללמוד את הדף' }))
     expect(await screen.findByText(paragraph('מלתא אגב אורחיה'))).toBeInTheDocument()

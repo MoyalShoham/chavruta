@@ -22,10 +22,14 @@ import {
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
 import { moveOf, MOVES, type MoveType } from '../anatomy/moves'
+import { Place } from './Place'
 import { ReviewBar, StepReview, type ReviewProps } from './Review'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
 import { remember, remembered } from '../remember'
 import type { Sugya } from '../types'
+
+/** the id of the step that is open, for whoever came to the daf for it */
+export const STEP_NOW = 'an-now'
 
 const reducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
@@ -441,16 +445,14 @@ function Flow({
           ))}
         </div>
         {s && (
-          <article className="an-detail" aria-live="polite">
+          <article className="an-detail" id={STEP_NOW} tabIndex={-1} aria-live="polite">
             <div className="an-d-meta">
               <span>
                 {s.kind}
                 {moves[step] && !s.kind.startsWith(moves[step].he) && ` (${moves[step][lang]})`}
               </span>
               <span>{s.who}</span>
-              <bdi className="an-mono">
-                {anatomy.ref}:{s.line}
-              </bdi>
+              <Place of={`${anatomy.ref}:${s.line}`} />
             </div>
             <h4>{s.title}</h4>
             <p className="an-gloss">{s.gloss}</p>

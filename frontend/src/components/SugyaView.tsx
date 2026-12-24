@@ -5,18 +5,16 @@ import {
   Layers,
   MessagesSquare,
   Network,
-  Pencil,
   Plus,
   Sparkles,
   StickyNote,
-  Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { useAccount, useForget } from '../account'
-import { api, ApiError, del, post, put, query } from '../api'
+import { api, ApiError, post, query } from '../api'
 import { useArrival, type Arrival } from '../arrive'
 import { useAttempt } from '../errors'
 import { dirOf, useI18n } from '../i18n'
@@ -24,7 +22,7 @@ import { placeLabel, sectionOf } from '../places'
 import { remember, remembered } from '../remember'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
-import { AnatomyPanel } from './Anatomy'
+import { AnatomyPanel, STEP_NOW } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
 import { DisplayMenu } from './DisplayMenu'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
@@ -32,6 +30,8 @@ import { ErrorNotice } from './ErrorNotice'
 import { useNeedsAccount, type Stops } from './Guest'
 import { JumpTo } from './JumpTo'
 import { LineActions } from './LineActions'
+import { NoteItem } from './Notes'
+import { Place } from './Place'
 import { ModelNotice } from './Plan'
 
 export { sectionOf }
@@ -44,6 +44,8 @@ interface Props {
   onNavigate?: (ref: string, step: number) => void
   /** play the anatomy's sugya once it is shown */
   autoplay?: boolean
+  /** the line or step the daf was opened for */
+  arriving?: Arrival | null
   /** learn a passage in chavruta: its ref, and its name as the learner reads it */
   onChavruta: (ref: string, label: string) => void
   /** the admin reviews and corrects written anatomies */
@@ -109,42 +111,6 @@ function NoteEditor({
       </button>
       {failed && <ErrorNotice error={failed.error} onRetry={save} />}
     </form>
-  )
-}
-
-function NoteItem({ note, onChanged }: { note: Note; onChanged: () => Promise<void> }) {
-  const { t } = useI18n()
-  const { failed, attempt } = useAttempt()
-  return (
-    <>
-      <div className="note" dir="auto">
-        <StickyNote size={16} aria-hidden="true" />
-        <span className="note-body">{note.body}</span>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t('delete')}
-          title={t('delete')}
-          onClick={() => attempt(() => del(`/api/notes/${note.id}`).then(onChanged))}
-        >
-          <Trash2 size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t('edit')}
-          title={t('edit')}
-          onClick={() => {
-            const body = window.prompt(t('edit'), note.body)
-            if (body)
-              attempt(() => put(`/api/notes/${note.id}`, { ref: note.ref, body }).then(onChanged))
-          }}
-        >
-          <Pencil size={15} />
-        </button>
-      </div>
-      {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
-    </>
   )
 }
 
@@ -245,6 +211,7 @@ export function SugyaView({
   initialStep = 0,
   onNavigate,
   autoplay = false,
+  arriving = null,
   onChavruta,
   isAdmin = false,
 }: Props) {
@@ -263,7 +230,8 @@ export function SugyaView({
     setStep(0)
     setRefState(r)
   }
-  const [arrival, setArrival] = useState<Arrival | null>(null)
+  const [arrival, setArrival] = useState<Arrival | null>(arriving)
+  useEffect(() => setArrival(arriving), [arriving])
   /** the learner chose another daf: it opens at its beginning, wherever they were in the last one */
   const go = (r: string, quiet = true) => {
     setRef(r)
@@ -367,7 +335,12 @@ export function SugyaView({
   // a step from the address may be past the end of the anatomy
   const at = anatomy ? Math.max(0, Math.min(step, anatomy.steps.length - 1)) : 0
   const marked = anatomy && anatomyOn ? anatomy.steps[at] : undefined
-  useArrival(arrival, DAF_TOP, DAF_TOP, sugya?.ref === ref ? `${ref} ${!!anatomy}` : null)
+  useArrival(
+    arrival,
+    arrival?.at === 'step' ? STEP_NOW : (arrival?.line ?? DAF_TOP),
+    DAF_TOP,
+    sugya?.ref === ref ? `${ref} ${!!anatomy}` : null,
+  )
 
   // Back or Forward (or a link) changed the address: follow it.
   useEffect(() => {
@@ -436,8 +409,8 @@ export function SugyaView({
             type="button"
             className="icon-btn bordered"
             disabled={!sugya?.previous}
-            aria-label={t('previous')}
-            title={t('previous')}
+            aria-label={t(tractate ? 'previousAmud' : 'previous')}
+            title={t(tractate ? 'previousAmud' : 'previous')}
             onClick={() => sugya?.previous && go(sugya.previous)}
           >
             <ChevronLeft size={18} className="flip-rtl" />
@@ -446,8 +419,8 @@ export function SugyaView({
             type="button"
             className="icon-btn bordered"
             disabled={!sugya?.next}
-            aria-label={t('next')}
-            title={t('next')}
+            aria-label={t(tractate ? 'nextAmud' : 'next')}
+            title={t(tractate ? 'nextAmud' : 'next')}
             onClick={() => sugya?.next && go(sugya.next)}
           >
             <ChevronRight size={18} className="flip-rtl" />
@@ -607,7 +580,7 @@ export function SugyaView({
           <div className="segments">
             <div className="sugya-title">
               <h2>
-                <bdi>{placeLabel(sugya.ref, lang)}</bdi>
+                <Place of={sugya.ref} />
               </h2>
               {lang === 'en' && (shown ?? work) && (
                 <span className="eyebrow">{(shown ?? work)?.title}</span>
@@ -638,7 +611,12 @@ export function SugyaView({
                   (c.language === 'he' || show.translation),
               )
               return (
-                <article key={seg.ref} className="segment" id={seg.ref}>
+                <article
+                  key={seg.ref}
+                  className={arrival?.line === seg.ref ? 'segment came' : 'segment'}
+                  id={seg.ref}
+                  tabIndex={-1}
+                >
                   <div className="segment-ref">
                     <bdi>{seg.ref.split(':').slice(-1)[0]}</bdi>
                   </div>
@@ -684,7 +662,7 @@ export function SugyaView({
                       </p>
                     ))}
                     {notes.map((n) => (
-                      <NoteItem key={n.id} note={n} onChanged={() => load(ref)} />
+                      <NoteItem key={n.id} note={n} />
                     ))}
                     <LineActions
                       refName={seg.ref}

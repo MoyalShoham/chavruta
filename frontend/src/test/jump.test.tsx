@@ -477,9 +477,9 @@ describe('on the page of a daf', () => {
   it('opens the next daf at its beginning, and leaves the focus on the button', async () => {
     const { scrolled } = open()
     await screen.findByRole('heading', { name: 'ברכות ל״ז ע״א' })
-    await userEvent.click(screen.getByRole('button', { name: 'הבא' }))
+    await userEvent.click(screen.getByRole('button', { name: 'העמוד הבא' }))
     await screen.findByRole('heading', { name: 'ברכות ל״ח ע״א' })
     expect(scrolled).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'הבא' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'העמוד הבא' })).toHaveFocus()
   })
 })

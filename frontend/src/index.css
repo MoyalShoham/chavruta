@@ -2023,51 +2023,6 @@ footer {
   font-weight: 600;
 }
 
-.notes-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--s-4);
-}
-
-.notes-list li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-5);
-  transition:
-    box-shadow 0.15s var(--ease),
-    transform 0.15s var(--ease);
-}
-
-.notes-list li:hover {
-  box-shadow: var(--shadow-2);
-  transform: translateY(-1px);
-}
-
-.notes-list .note-ref {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 2px 10px;
-  border-radius: var(--r-full);
-  background: var(--gold-soft);
-  color: var(--gold);
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.notes-list p {
-  font-size: var(--fs-md);
-  line-height: 1.7;
-  white-space: pre-wrap;
-  flex: 1;
-}
-
 /* ---- corpus (admin) --------------------------------------------------------------------------- */
 
 .corpus {
@@ -2481,11 +2436,6 @@ tr.disabled {
   margin-block-start: 0;
   padding-block: 0;
   background: none;
-}
-
-.note-ref {
-  border: none;
-  cursor: pointer;
 }
 
 /* ---- Anatomy of a sugya: the machine, the give-and-take, the whole amud ------------------- */

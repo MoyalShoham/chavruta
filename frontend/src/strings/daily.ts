@@ -38,6 +38,20 @@ export const daily = {
   themeSystem: { he: 'כמו במכשיר', en: 'Same as device' },
   themeIsLight: { he: 'בהיר', en: 'Light' },
   themeIsDark: { he: 'כהה', en: 'Dark' },
+
+  previousAmud: { he: 'העמוד הקודם', en: 'Previous amud' },
+  nextAmud: { he: 'העמוד הבא', en: 'Next amud' },
+
+  // ---- notes ----------------------------------------------------------------------------------
+  noteDeleted: { he: 'ההערה נמחקה.', en: 'The note was deleted.' },
+  undoDelete: { he: 'להחזיר אותה', en: 'Bring it back' },
+  findNote: { he: 'חיפוש בהערות', en: 'Find a note' },
+  findNoteHint: { he: 'מילה, מסכת או דף', en: 'A word, a tractate or a daf' },
+  noNoteFound: { he: 'אין הערה עם המילים האלה.', en: 'No note has these words.' },
+  oneNoteFound: { he: 'נמצאה הערה אחת', en: 'One note found' },
+  notesFound: { he: 'נמצאו {n} הערות', en: '{n} notes found' },
+  wholePlace: { he: 'על כל העמוד', en: 'On the whole amud' },
+  openThere: { he: 'לפתוח בדף', en: 'open in the daf' },
 } satisfies Record<string, Record<Lang, string>>
 
 /** A sentence with its blanks filled in: fill('{n} options', { n: 3 }) -> "3 options". */

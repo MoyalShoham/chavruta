@@ -431,7 +431,8 @@ def notes(s: Session, user: User, ref_prefix: str | None) -> list[dict[str, Any]
     q = select(Note).where(Note.user_id == user.id).order_by(Note.updated_at.desc())
     if ref_prefix:
         q = q.where((Note.ref == ref_prefix) | Note.ref.startswith(ref_prefix + ":"))
-    return [_note(n) for n in s.scalars(q.limit(500))]
+    # the notes screen searches and groups what it was given, so it is given all of them
+    return [_note(n) for n in s.scalars(q.limit(2000))]
 
 
 def save_note(s: Session, user: User, ref: str, body: str, note_id: int | None = None) -> dict[str, Any]:

@@ -8,6 +8,7 @@ import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import { ErrorNotice } from './ErrorNotice'
 import { useNeedsAccount } from './Guest'
+import { Place } from './Place'
 
 export interface ReviewProps {
   isAdmin: boolean
@@ -38,7 +39,7 @@ export function Reports({
           return (
             <li key={r.id}>
               <button type="button" className="ghost" onClick={() => onOpen(r)}>
-                {r.ref && <bdi>{r.ref}</bdi>} {where}
+                {r.ref && <Place of={r.ref} />} {where}
               </button>
               <span className="an-report-body" dir="auto">
                 {r.body}

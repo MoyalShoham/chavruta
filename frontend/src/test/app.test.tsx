@@ -352,7 +352,7 @@ describe('Corpus dashboard', () => {
     expect(await screen.findByText('license CC-BY-NC is not open')).toBeInTheDocument()
     expect(screen.getByText('לא נכלל')).toBeInTheDocument()
     // learners' reports, over all the amudim: each opens the step it is about
-    await userEvent.click(await screen.findByRole('button', { name: 'Shabbat 2a שלב 2' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'שבת ב׳ ע״א שלב 2' }))
     expect(onOpen).toHaveBeenCalledWith('Shabbat 2a', 1)
   })
 })

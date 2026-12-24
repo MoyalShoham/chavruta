@@ -13,11 +13,13 @@ import { useEffect, useState } from 'react'
 import { useAccount } from '../account'
 import { api, del, post } from '../api'
 import { useAttempt } from '../errors'
-import { useI18n } from '../i18n'
-import type { Card, DafYomi, PlanSummary, PlanToday, WorkInfo } from '../types'
+import { useI18n, type Key } from '../i18n'
+import { placeLabel } from '../places'
+import type { Card, DafYomi, Lang, PlanSummary, PlanToday, WorkInfo } from '../types'
 import { EmptyState } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
 import { NeedsAccount } from './Guest'
+import { Place } from './Place'
 
 function Review() {
   const { t } = useI18n()
@@ -50,7 +52,7 @@ function Review() {
         <div className="flashcard">
           <div className="face">
             <p className="muted small">
-              <bdi>{card.ref}</bdi>
+              <Place of={card.ref} />
             </p>
             <p className="front" dir="auto">
               {card.front}
@@ -87,6 +89,15 @@ function Review() {
   )
 }
 
+/** A plan's name. The server keeps it in English ("Berakhot, 1 a day"); a Hebrew reader gets it in
+ * theirs. */
+function planTitle(plan: PlanSummary, lang: Lang, t: (k: Key) => string): string {
+  if (plan.kind === 'daf_yomi') return t('dafYomi')
+  const m = /^(.+), (\d+) a day$/.exec(plan.title)
+  if (lang !== 'he' || !m?.[1]) return plan.title
+  return `${placeLabel(m[1], lang)}, ${m[2]} ${t('perDay')}`
+}
+
 function PlanCard({
   plan,
   onOpen,
@@ -96,7 +107,7 @@ function PlanCard({
   onOpen: (ref: string) => void
   onDeleted: () => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [today, setToday] = useState<PlanToday | null>(null)
   const { failed, attempt } = useAttempt()
   const load = () => api<PlanToday>(`/api/plans/${plan.id}/today`).then(setToday)
@@ -106,7 +117,7 @@ function PlanCard({
   return (
     <div className="plan">
       <div className="plan-head">
-        <strong>{plan.title}</strong>
+        <strong>{planTitle(plan, lang, t)}</strong>
         {today?.total ? (
           <span className="muted small">
             {t('progress')}: {today.done}/{today.total}
@@ -137,7 +148,7 @@ function PlanCard({
         {today?.units.map((u) => (
           <li key={u.ref} className={u.done ? 'done' : ''}>
             <button type="button" className="link" onClick={() => onOpen(u.ref)}>
-              <bdi>{u.ref}</bdi>
+              <Place of={u.ref} />
             </button>
             {!u.done && (
               <button
@@ -189,7 +200,7 @@ function DafCard({
             {t('dafYomiMissing')}
           </p>
         ) : (
-          <div className="daf-name">{daf?.ref ? <bdi>{daf.ref}</bdi> : '…'}</div>
+          <div className="daf-name">{daf?.ref ? <Place of={daf.ref} /> : '…'}</div>
         )}
         {daf?.ref && !daf.in_library && <p className="daf-note">{t('notInLibrary')}</p>}
       </div>

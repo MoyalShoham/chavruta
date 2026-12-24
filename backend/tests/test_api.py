@@ -501,9 +501,25 @@ def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
         f"/api/notes/{note['id']}", json={"ref": "Berakhot 2a:1", "body": "edited"}, headers=H
     )
     assert edited.json()["body"] == "edited"
+    # a note is its writer's alone: to anyone else, an admin included, there is no such note
     other = make()
     sign_in(other, "admin", ADMIN_PW)
+    assert other.get("/api/notes").json() == []
+    meddled = other.put(
+        f"/api/notes/{note['id']}", json={"ref": "Berakhot 2a:1", "body": "not mine"}, headers=H
+    )
+    assert meddled.status_code == 404
     assert other.delete(f"/api/notes/{note['id']}", headers=H).status_code == 404
+    assert {n["id"]: n["body"] for n in client.get("/api/notes").json()}[note["id"]] == "edited"
+    # neither may a guest, with no account at all
+    guest = make()
+    assert (
+        guest.put(
+            f"/api/notes/{note['id']}", json={"ref": "Berakhot 2a:1", "body": "x"}, headers=H
+        ).status_code
+        == 401
+    )
+    assert guest.delete(f"/api/notes/{note['id']}", headers=H).status_code == 401
     assert client.delete(f"/api/notes/{note['id']}", headers=H).status_code == 204
     assert client.delete("/api/notes/99999999999", headers=H).status_code == 404
 

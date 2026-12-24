@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { dirOf, useI18n } from '../i18n'
+import { placeLabel } from '../places'
 import type { Answer, Notice, Source } from '../types'
 import { CATEGORY_HE, categoryColor } from '../ui'
 
@@ -90,7 +91,7 @@ function SourceCard({
     <li className={classes.join(' ')} id={id}>
       <button type="button" className="source-head" onClick={onToggle} aria-expanded={open}>
         <span className="source-num">{source.index + 1}</span>
-        <bdi className="source-ref">{source.ref}</bdi>
+        <bdi className="source-ref">{placeLabel(source.ref, lang)}</bdi>
         {source.fetched && (
           <span className="source-fetched" title={t('fetchedTitle')}>
             <Globe size={12} aria-hidden="true" />
@@ -184,7 +185,7 @@ export function AnswerView({
                   key={idx}
                   type="button"
                   className="cite"
-                  title={answer.sources[idx]?.ref}
+                  title={placeLabel(answer.sources[idx]?.ref ?? '', lang)}
                   onClick={() => {
                     setOpen((prev) => new Set(prev).add(idx))
                     if (list.current) list.current.open = true

@@ -1,10 +1,9 @@
-import { NotebookPen } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { api, ApiError, post } from '../api'
+import { useState, type FormEvent } from 'react'
+import { ApiError, post } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
-import type { ClosedStatus, Note, User } from '../types'
-import { BrandMark, EmptyState } from '../ui'
+import type { ClosedStatus, User } from '../types'
+import { BrandMark } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
 import { PasswordField } from './PasswordField'
 
@@ -172,40 +171,5 @@ export function Login({
         </button>
       )}
     </form>
-  )
-}
-
-export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
-  const { t } = useI18n()
-  const [notes, setNotes] = useState<Note[]>([])
-  const { failed, attempt } = useAttempt()
-  useEffect(() => {
-    attempt(() => api<Note[]>('/api/notes').then(setNotes))
-  }, [])
-  if (failed) return <ErrorNotice error={failed.error} onRetry={failed.again} />
-  if (!notes.length)
-    return (
-      <EmptyState icon={<NotebookPen size={24} />} title={t('noNotes')}>
-        {t('notesHint')}
-      </EmptyState>
-    )
-  return (
-    <>
-      <div className="page-head">
-        <h1>{t('notes')}</h1>
-        <span className="count">{notes.length}</span>
-      </div>
-      <ul className="notes-list">
-        {notes.map((n) => (
-          <li key={n.id} className="card">
-            <button type="button" className="note-ref" onClick={() => onOpen(n.ref)}>
-              <bdi>{n.ref}</bdi>
-            </button>
-            <p dir="auto">{n.body}</p>
-            <span className="muted small">{new Date(n.updated_at).toLocaleDateString()}</span>
-          </li>
-        ))}
-      </ul>
-    </>
   )
 }

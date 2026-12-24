@@ -13,6 +13,7 @@ import {
 import { useAccount } from '../account'
 import { api, query } from '../api'
 import { useI18n, type Key } from '../i18n'
+import { placeLabel } from '../places'
 import type { WordLookup, WordRun } from '../types'
 import { ErrorNotice } from './ErrorNotice'
 
@@ -150,12 +151,19 @@ function sefariaUrl(ref: string) {
 }
 
 function Runs({ runs }: { runs: WordRun[] }) {
+  const { lang } = useI18n()
   return (
     <>
       {runs.map((r, i) => {
         const body = r.i ? <i>{r.text}</i> : r.text
         return r.ref ? (
-          <a key={i} href={sefariaUrl(r.ref)} target="_blank" rel="noreferrer" title={r.ref}>
+          <a
+            key={i}
+            href={sefariaUrl(r.ref)}
+            target="_blank"
+            rel="noreferrer"
+            title={placeLabel(r.ref, lang)}
+          >
             {body}
           </a>
         ) : (
