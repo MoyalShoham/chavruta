@@ -3,7 +3,8 @@ import type { ClosedStatus } from './types'
 export class ApiError extends Error {
   status: number
   closed: ClosedStatus | null
-  /** a machine-readable cause, where the server gives one: "budget" */
+  /** a machine-readable cause, where the server gives one ("budget"), or "offline": errors.ts has the
+   * words for each. `message` is the server's own text, for a log and not for the learner. */
   reason: string | null
 
   constructor(
@@ -33,7 +34,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (method !== 'GET') headers.set('X-Chavruta-Client', 'web')
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  let response: Response
+  try {
+    response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  } catch (e) {
+    // no answer at all: the network is down, or the server is
+    throw new ApiError(0, e instanceof Error ? e.message : String(e), null, 'offline')
+  }
   if (response.status === 204) return undefined as T
   let body: unknown = null
   try {

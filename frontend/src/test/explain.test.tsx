@@ -179,14 +179,43 @@ describe('explaining a line', () => {
   it.each([
     ['the quota ran out meanwhile', 402, {}, /השאלות החינמיות לתקופה הזו נוצלו/],
     ['the monthly budget is spent', 503, { reason: 'budget' }, /השאלות נגמרו לחודש הזה/],
-    ['too many questions in a short time', 429, {}, /שאלתם הרבה שאלות בזמן קצר/],
-    ['Sefaria or the model is down', 502, {}, /לא הצלחנו להביא את ההסבר כרגע/],
+    [
+      'too many questions in a short time',
+      429,
+      { reason: 'call_limit' },
+      /נשלחו הרבה שאלות בזמן קצר/,
+    ],
+    ['Sefaria is down', 502, { reason: 'sefaria' }, /הטקסט מספריא.*לא נספרה בשאלות החינם/],
+    ['the model is busy', 503, { reason: 'model_busy' }, /עומס אצל Claude.*לא נספרה בשאלות החינם/],
+    ['the server is not connected to Claude', 503, { reason: 'no_model' }, /הסבר לשורה/],
+    ['the server is down, by its proxy', 502, {}, /השרת לא עונה כרגע/],
   ])('says in Hebrew that %s', async (_, status, more, text) => {
     open(account(1), () => json({ detail: 'in English', ...more }, status))
     await userEvent.click(await button())
     await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.queryByText('in English')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(screen.queryByText(/in English/)).not.toBeInTheDocument()
+  })
+
+  it('asks again on request, and once more only if the answer was not kept', async () => {
+    const page: Partial<Sugya> = {}
+    const replies = [
+      () => json({ detail: 'x', reason: 'model_busy' }, 503),
+      () => {
+        // the connection breaks with the answer on its way: the server counted and kept it
+        page.explained = { 'Bava Metzia 94a:4': 7 }
+        return Promise.reject(new TypeError('Failed to fetch'))
+      },
+    ]
+    open(account(2), () => replies.shift()!(), page)
+    await userEvent.click(await button())
+    await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/אין חיבור לאינטרנט/)
+    expect(posted).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByText(/Kept from last time/)).toBeInTheDocument()
+    expect(posted).toHaveLength(2)
   })
 
   it('opens the source of a citation in its own answer', async () => {

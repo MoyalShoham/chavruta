@@ -144,7 +144,12 @@ describe('the dictionary on the daf', () => {
     const answers = [
       () => json({ ...nothing, letters: 'גמ', abbreviation: true }),
       () => json({ ...nothing, letters: 'אמאי' }),
-      () => json({ detail: 'Sefaria could not be reached for the dictionary' }, 502),
+      () =>
+        json(
+          { detail: 'Sefaria could not be reached for the dictionary', reason: 'dictionary' },
+          502,
+        ),
+      () => json({ ...nothing, letters: 'מתנה' }),
     ]
     serve(() => answers.shift()!())
     open()
@@ -160,6 +165,9 @@ describe('the dictionary on the daf', () => {
     await userEvent.click(screen.getByText('מתנה'))
     expect(await screen.findByText(/המילון לא זמין כרגע/)).toBeInTheDocument()
     expect(screen.queryByText(/Sefaria could not/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByText(/המילה לא נמצאה במילונים/)).toBeInTheDocument()
+    expect(screen.queryByText(/המילון לא זמין כרגע/)).not.toBeInTheDocument()
   })
 
   it('tells a new learner that words can be tapped, and stops once they have', async () => {

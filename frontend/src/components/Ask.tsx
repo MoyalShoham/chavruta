@@ -2,8 +2,6 @@ import {
   ArrowUp,
   BadgeCheck,
   BookOpenText,
-  Cog,
-  MessageCircleQuestionMark,
   History,
   Lightbulb,
   MessageSquare,
@@ -15,14 +13,14 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, post } from '../api'
 import { useAccount } from '../account'
+import { explain, isReason, useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation, ConversationMessage, ConversationSummary } from '../types'
 import { BrandMark } from '../ui'
 import { AnswerView } from './AnswerView'
-import { problemOf, ProblemNotice, QuotaLine, type Problem } from './Plan'
-
-/** The daf the "see a sugya as a machine" card opens: the first hand-written anatomy. */
-const MACHINE_DAF = 'Berakhot 37b'
+import { ErrorNotice } from './ErrorNotice'
+import { ModelNotice, QuotaLine } from './Plan'
+import { Ways } from './Ways'
 
 /** Questions from the dev split, which have recorded answers: they work without an API key. */
 export const SAMPLES = {
@@ -67,7 +65,9 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const [messages, setMessages] = useState<ConversationMessage[]>([])
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<Problem | null>(null)
+  // a question that got no answer: it is still the last message, and the next one takes its place
+  const [failed, setFailed] = useState<{ error: unknown; question: string } | null>(null)
+  const opening = useAttempt()
   const { refresh } = useAccount()
   const [history, setHistory] = useState<ConversationSummary[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -83,6 +83,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   useEffect(() => {
     setMessages([])
     setConversationId(null)
+    setFailed(null)
     void loadHistory()
   }, [anchorRef])
 
@@ -90,7 +91,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   // treats whatever an effect returns as its clean-up (the app went blank after signing in).
   useEffect(() => {
     if (messages.length) void bottom.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
-  }, [messages, busy])
+  }, [messages, busy, failed])
 
   // The box grows with the question, up to the height the stylesheet allows.
   useEffect(() => {
@@ -104,9 +105,14 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     const q = text.trim()
     if (!q || busy) return
     setBusy(true)
-    setProblem(null)
-    setMessages((m) => [...m, { role: 'user', text: q, answer: null }])
+    setFailed(null)
+    const unanswered = failed ? 1 : 0
+    setMessages((m) => [
+      ...m.slice(0, m.length - unanswered),
+      { role: 'user', text: q, answer: null },
+    ])
     setQuestion('')
+    let signedOut = false
     try {
       const answer = await post<Answer>('/api/ask', {
         question: q,
@@ -118,10 +124,13 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       setMessages((m) => [...m, { role: 'assistant', text: '', answer }])
       void loadHistory()
     } catch (e) {
-      setProblem(problemOf(e, t))
+      setFailed({ error: e, question: q })
+      if (explain(e).edit) setQuestion((now) => now || q)
+      signedOut = isReason(e, 'sign_in')
     } finally {
       setBusy(false)
-      refresh() // the free questions left
+      // the free questions left; not after the session ended, so the question stays on the screen
+      if (!signedOut) refresh()
     }
   }
 
@@ -129,13 +138,14 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     const c = await api<Conversation>(`/api/conversations/${id}`)
     setConversationId(c.id)
     setMessages(c.messages)
+    setFailed(null)
     setHistoryOpen(false)
   }
 
   const fresh = () => {
     setMessages([])
     setConversationId(null)
-    setProblem(null)
+    setFailed(null)
     setHistoryOpen(false)
     input.current?.focus()
   }
@@ -171,7 +181,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
               <button
                 type="button"
                 className={c.id === conversationId ? 'current' : undefined}
-                onClick={() => void open(c.id)}
+                onClick={() => opening.attempt(() => open(c.id))}
                 dir="auto"
               >
                 {c.mode === 'chavruta' ? (
@@ -186,6 +196,9 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             </li>
           ))}
         </ul>
+        {opening.failed && (
+          <ErrorNotice error={opening.failed.error} onRetry={opening.failed.again} />
+        )}
       </aside>
       <section className={empty && !anchorRef ? 'thread empty-thread' : 'thread'}>
         {anchorRef && (
@@ -234,27 +247,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
           </div>
         )}
         {empty && !anchorRef && onOpen && (
-          <section className="ways" aria-label={t('waysTitle')}>
-            <button type="button" className="way" onClick={() => input.current?.focus()}>
-              <MessageCircleQuestionMark size={22} aria-hidden="true" />
-              <strong>{t('wayAsk')}</strong>
-              <span>{t('wayAskText')}</span>
-            </button>
-            <button type="button" className="way" onClick={() => onOpen('Berakhot 2a')}>
-              <BookOpenText size={22} aria-hidden="true" />
-              <strong>{t('wayDaf')}</strong>
-              <span>{t('wayDafText')}</span>
-            </button>
-            <button
-              type="button"
-              className="way way-machine"
-              onClick={() => onOpen(MACHINE_DAF, 0, true)}
-            >
-              <Cog size={22} aria-hidden="true" />
-              <strong>{t('wayMachine')}</strong>
-              <span>{t('wayMachineText')}</span>
-            </button>
-          </section>
+          <Ways onAsk={() => input.current?.focus()} onOpen={onOpen} />
         )}
         {messages.map((m, i) =>
           m.role === 'user' ? (
@@ -299,7 +292,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             </div>
           </div>
         )}
-        {problem && <ProblemNotice problem={problem} />}
+        {failed && <ModelNotice error={failed.error} onRetry={() => void send(failed.question)} />}
         <div ref={bottom} />
         <div className="composer">
           <form className="ask-form" onSubmit={submit}>

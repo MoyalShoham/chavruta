@@ -4,6 +4,7 @@ costs nothing."""
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from datetime import date
@@ -17,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
-from chavruta import budget
+from chavruta import budget, problems
 from chavruta.api import AppState
 from chavruta.budget import BudgetLLM
 from chavruta.db import AnatomyRow
@@ -302,3 +303,18 @@ def test_a_report_or_a_correction_that_is_refused_says_why(
     sign_in(learner)
     assert refused("PUT", "/api/anatomy/steps", fix, learner) == (403, "admin_only")
     assert learner.get("/api/anatomy/reports").json()["reason"] == "admin_only"
+
+
+def test_the_app_can_explain_every_reason_the_server_gives() -> None:
+    """The frontend's list of reasons, read from its source: a reason added here and not there would
+    show a learner the general message instead of its own."""
+    root = Path(__file__).resolve().parents[2]
+    server = "\n".join(p.read_text(encoding="utf-8") for p in (root / "backend/src/chavruta").glob("*.py"))
+    given = set(re.findall(r'Problem\(\s*\d+,\s*"(\w+)"', server))
+    given |= set(re.findall(r'reason, why = \d+, "(\w+)"', server))
+    given |= set(re.findall(r'reason(?:: str)? ?= ?"(\w+)"', server))  # raised in services.py
+    given |= set(problems._FIELDS.values())
+    assert {"sign_in", "budget", "model_busy", "model_timeout", "sefaria", "reset_link"} <= given
+    assert {"username_rules", "not_a_word", "dictionary", "no_anatomy", "reports_waiting"} <= given
+    known = (root / "frontend/src/errors.ts").read_text(encoding="utf-8")
+    assert {r for r in given if not re.search(rf"^  {r}: ", known, re.M)} == set()

@@ -1,9 +1,12 @@
 import { NotebookPen } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, post } from '../api'
+import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { ClosedStatus, Note, User } from '../types'
 import { BrandMark, EmptyState } from '../ui'
+import { ErrorNotice } from './ErrorNotice'
+import { PasswordField } from './PasswordField'
 
 export function Closed({ status }: { status: ClosedStatus }) {
   const { lang, t } = useI18n()
@@ -41,13 +44,13 @@ export function Closed({ status }: { status: ClosedStatus }) {
   )
 }
 
-export function Starting() {
+export function Starting({ offline = false }: { offline?: boolean }) {
   const { t } = useI18n()
   return (
     <main className="closed starting" role="main">
       <BrandMark size={44} />
       <h1>{t('appName')}</h1>
-      <p>{t('starting')}</p>
+      <p role="status">{t(offline ? 'errOffline' : 'starting')}</p>
       <span className="spinner" aria-hidden="true" />
     </main>
   )
@@ -57,12 +60,15 @@ export function Login({
   onSignedIn,
   canSignUp = false,
   needsCode = false,
+  returning = false,
 }: {
   onSignedIn: (u: User) => void
   /** the server lets anyone open an account */
   canSignUp?: boolean
   /** ... who has the invite code */
   needsCode?: boolean
+  /** it is open over a screen, which is there again after signing in */
+  returning?: boolean
 }) {
   const { t } = useI18n()
   const [creating, setCreating] = useState(false)
@@ -71,31 +77,41 @@ export function Login({
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { failed, attempt, reset } = useAttempt()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const request = creating
-      ? post<User>('/api/signup', {
-          username: username.trim().toLowerCase(),
-          password,
-          display_name: displayName,
-          ...(needsCode && { code }),
-        })
-      : post<User>('/api/session', { username, password })
-    request.then(onSignedIn).catch((err: unknown) => {
-      if (creating && err instanceof ApiError && err.status === 403) setError(t('wrongInvite'))
-      else setError(err instanceof ApiError ? err.message : String(err))
-    })
+    if (busy) return
+    setBusy(true)
+    const name = username.trim().toLowerCase()
+    attempt(() =>
+      (creating
+        ? post<User>('/api/signup', {
+            username: name,
+            password,
+            display_name: displayName,
+            ...(needsCode && { code }),
+          }).catch((err: unknown) => {
+            // the one thing this route refuses with 403, whether or not it says why
+            if (err instanceof ApiError && err.status === 403)
+              throw new ApiError(403, err.message, null, 'wrong_invite')
+            throw err
+          })
+        : post<User>('/api/session', { username: name, password })
+      )
+        .finally(() => setBusy(false))
+        .then(onSignedIn),
+    )
   }
   const title = creating ? t('signUp') : t('signIn')
   return (
-    <form className="login panel" onSubmit={submit}>
+    <form className="login panel" onSubmit={submit} noValidate>
       <div className="login-head">
         <span className="hero-mark">
           <BrandMark size={32} />
         </span>
         <h2>{title}</h2>
-        <p className="lead">{t('loginLead')}</p>
+        <p className="lead">{t(returning ? 'backHere' : 'loginLead')}</p>
       </div>
       <label>
         {t('username')}
@@ -103,6 +119,10 @@ export function Login({
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          data-autofocus
         />
       </label>
       {creating && (
@@ -115,16 +135,12 @@ export function Login({
           />
         </label>
       )}
-      <label>
-        {t('password')}
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={creating ? 'new-password' : 'current-password'}
-          minLength={creating ? 10 : undefined}
-        />
-      </label>
+      <PasswordField
+        label={t('password')}
+        value={password}
+        onChange={setPassword}
+        kind={creating ? 'new' : 'current'}
+      />
       {creating && needsCode && (
         <label>
           {t('inviteCode')}
@@ -132,24 +148,24 @@ export function Login({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoComplete="off"
-            required
+            autoCapitalize="none"
+            spellCheck={false}
           />
         </label>
       )}
       {creating && <p className="muted small">{t('signUpHint')}</p>}
-      {error && (
-        <div className="notice notice-error" role="alert">
-          {error}
-        </div>
-      )}
-      <button type="submit">{title}</button>
+      {failed && <ErrorNotice error={failed.error} />}
+      <button type="submit" disabled={busy}>
+        {title}
+      </button>
+      {!creating && <p className="muted small">{t('forgotPassword')}</p>}
       {canSignUp && (
         <button
           type="button"
           className="link-btn"
           onClick={() => {
             setCreating(!creating)
-            setError(null)
+            reset()
           }}
         >
           {creating ? t('haveAccount') : t('noAccount')}
@@ -162,9 +178,11 @@ export function Login({
 export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   const { t } = useI18n()
   const [notes, setNotes] = useState<Note[]>([])
+  const { failed, attempt } = useAttempt()
   useEffect(() => {
-    void api<Note[]>('/api/notes').then(setNotes)
+    attempt(() => api<Note[]>('/api/notes').then(setNotes))
   }, [])
+  if (failed) return <ErrorNotice error={failed.error} onRetry={failed.again} />
   if (!notes.length)
     return (
       <EmptyState icon={<NotebookPen size={24} />} title={t('noNotes')}>

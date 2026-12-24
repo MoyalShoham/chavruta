@@ -1,0 +1,232 @@
+/*
+ * The open door: what a guest sees, the dialogs over a screen, passwords, and a failure in words.
+ * Only tokens from index.css, and logical properties, as everywhere.
+ */
+
+:root {
+  --scrim: rgb(12 20 32 / 55%);
+}
+
+main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---- a notice with words and buttons ------------------------------------------------------------ */
+
+.notice-body {
+  display: grid;
+  gap: var(--s-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.notice.offline {
+  margin: var(--s-3) var(--s-4) 0;
+}
+
+.notice.needs-account {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.notice.needs-account > svg {
+  color: var(--accent-text);
+}
+
+.note-editor .notice,
+.card-maker .notice,
+.card-maker > p,
+.an-review > .notice {
+  flex: 1 1 100%;
+}
+
+/* a notice in a form under a passage is read at full strength */
+.segment-actions:has(.notice) {
+  opacity: 1;
+}
+
+.sugya > .notice {
+  margin-block-end: var(--s-4);
+}
+
+/* ---- reading without an account ------------------------------------------------------------------- */
+
+.guest-screen {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.guest-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3) var(--s-4);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.guest-account p {
+  flex: 1 1 280px;
+  max-width: 560px;
+}
+
+/* ---- dialogs ---------------------------------------------------------------------------------- */
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: min(420px, calc(100vw - 2 * var(--s-4)));
+  max-height: calc(100dvh - 2 * var(--s-4));
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog .login {
+  width: 100%;
+  box-shadow: none;
+}
+
+.dialog-close {
+  position: absolute;
+  inset-block-start: var(--s-2);
+  inset-inline-end: var(--s-2);
+}
+
+/* ---- passwords and accounts ----------------------------------------------------------------------- */
+
+.password-field {
+  display: grid;
+  gap: 6px;
+}
+
+.password-box {
+  position: relative;
+  display: block;
+}
+
+.password-box input {
+  width: 100%;
+  padding-inline-end: 44px;
+}
+
+.password-box .icon-btn {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+}
+
+.login h3 {
+  font-size: var(--fs-lg);
+}
+
+.account-form {
+  display: grid;
+  gap: var(--s-4);
+  padding-block-start: var(--s-4);
+  border-block-start: 1px solid var(--border);
+}
+
+.account-name bdi {
+  font-weight: 600;
+}
+
+.accounts {
+  margin-block-end: var(--s-4);
+}
+
+.accounts summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 38px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accounts summary::after {
+  content: '▾';
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+
+.accounts[open] summary::after {
+  content: '▴';
+}
+
+.accounts ul {
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.accounts li {
+  display: grid;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+}
+
+.reset-link {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--gold-soft);
+}
+
+@media (max-width: 720px) {
+  .dialog .login {
+    padding: var(--s-5) var(--s-4);
+  }
+
+  .guest-home .hero {
+    padding-block-start: var(--s-3);
+  }
+
+  .notice-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* the smallest phones: the sign-in stays whole beside the name and the language */
+@media (max-width: 400px) {
+  .topbar {
+    padding-inline: var(--s-3);
+    gap: var(--s-2);
+  }
+
+  .header-actions .lang-btn {
+    padding-inline: var(--s-2);
+  }
+}

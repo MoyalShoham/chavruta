@@ -2,49 +2,45 @@ import { Crown, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, post } from '../api'
 import { useAccount } from '../account'
-import { useI18n, type Key } from '../i18n'
+import { explain, useAttempt } from '../errors'
+import { useI18n } from '../i18n'
+import { ErrorNotice } from './ErrorNotice'
 
-/** Why the model was not asked, or did not answer: the account needs a plan, or a line to read. */
-export type Problem = 'plan' | { text: string }
+/** Payments are not set up on this server yet. */
+const soon = (e: unknown) =>
+  e instanceof ApiError && (e.reason === 'payments' || (e.status === 503 && !e.reason))
 
-/** A failed request to the model, in the same words wherever it was asked from. */
-export function problemOf(e: unknown, t: (k: Key) => string, otherwise?: string): Problem {
-  if (!(e instanceof ApiError)) return { text: otherwise ?? String(e) }
-  if (e.status === 402) return 'plan'
-  if (e.reason === 'budget') return { text: t('budgetUsedUp') }
-  if (e.status === 429) return { text: t('tooManyCalls') }
-  return { text: otherwise ?? e.message }
-}
-
-export function ProblemNotice({
-  problem,
+/** Why Claude was not asked, or did not answer, in the same words wherever it was asked from: the
+ * way to a subscription where that is what is missing, and else what went wrong. */
+export function ModelNotice({
+  error,
+  onRetry,
   reason = 'quota',
 }: {
-  problem: Problem
+  error: unknown
+  onRetry?: () => void
+  /** what was asked for: an answer, or a new anatomy */
   reason?: 'quota' | 'anatomy'
 }) {
-  if (problem === 'plan') return <Upgrade reason={reason} />
-  return (
-    <div className="notice notice-error" role="alert">
-      {problem.text}
-    </div>
-  )
+  if (explain(error).plan) return <Upgrade reason={reason} />
+  return <ErrorNotice error={error} asked {...(onRetry && { onRetry })} />
 }
 
 /** Shown where a free account reaches what needs a subscription: its quota, or a new anatomy. */
 export function Upgrade({ reason }: { reason: 'quota' | 'anatomy' }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { failed, attempt } = useAttempt()
   const subscribe = () => {
     setBusy(true)
-    setError(null)
-    post<{ url: string }>('/api/billing/checkout', {})
-      .then(({ url }) => window.location.assign(url))
-      .catch((e: unknown) => {
-        setError(e instanceof ApiError && e.status === 503 ? t('paymentsSoon') : String(e))
-        setBusy(false)
-      })
+    attempt(() =>
+      post<{ url: string }>('/api/billing/checkout', {})
+        .then(({ url }) => window.location.assign(url))
+        .catch((e: unknown) => {
+          setBusy(false)
+          throw e
+        }),
+    )
   }
   return (
     <div className="notice upgrade" role="alert">
@@ -55,7 +51,12 @@ export function Upgrade({ reason }: { reason: 'quota' | 'anatomy' }) {
         <button type="button" onClick={subscribe} disabled={busy}>
           {t('subscribe')}
         </button>
-        {error && <p className="muted small">{error}</p>}
+        {failed &&
+          (soon(failed.error) ? (
+            <p className="muted small">{t('paymentsSoon')}</p>
+          ) : (
+            <ErrorNotice error={failed.error} onRetry={failed.again} />
+          ))}
       </div>
     </div>
   )
@@ -81,7 +82,7 @@ export function QuotaLine() {
 export function PlanButton() {
   const { t } = useI18n()
   const { user } = useAccount()
-  const [unavailable, setUnavailable] = useState(false)
+  const [failed, setFailed] = useState<unknown>(null)
   if (!user?.plan || (user.subscriber && !user.can_manage)) return null
   const go = () =>
     void post<{ url: string }>(
@@ -89,17 +90,19 @@ export function PlanButton() {
       {},
     )
       .then(({ url }) => window.location.assign(url))
-      .catch(() => setUnavailable(true))
+      .catch(setFailed)
   return (
     <button
       type="button"
       className="lang-btn plan-btn"
       onClick={go}
-      disabled={unavailable}
-      title={unavailable ? t('paymentsSoon') : undefined}
+      disabled={soon(failed)}
+      title={failed === null ? undefined : t(explain(failed).key)}
     >
       <Crown size={16} aria-hidden="true" />
-      {unavailable ? t('paymentsSoon') : user.subscriber ? t('manageSubscription') : t('subscribe')}
+      {soon(failed)
+        ? t('paymentsSoon')
+        : t(failed !== null ? 'tryAgain' : user.subscriber ? 'manageSubscription' : 'subscribe')}
     </button>
   )
 }

@@ -1,32 +1,32 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, post } from '../api'
+import { api, post } from '../api'
 import type { OpenReport } from '../anatomy/types'
+import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { CorpusOverview } from '../types'
+import { ErrorNotice } from './ErrorNotice'
 import { Reports } from './Review'
 
 /** What learners reported in the written anatomies, over all the amudim: where the admin starts. */
 function OpenReports({ onOpen }: { onOpen: (ref: string, step?: number) => void }) {
   const { t } = useI18n()
   const [reports, setReports] = useState<(OpenReport & { ref: string })[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { failed, attempt } = useAttempt()
   const load = () =>
-    api<(OpenReport & { ref: string })[]>('/api/anatomy/reports')
-      .then(setReports)
-      .catch(() => setFailed(true))
-  useEffect(() => {
-    void load()
-  }, [])
+    attempt(() => api<(OpenReport & { ref: string })[]>('/api/anatomy/reports').then(setReports))
+  useEffect(load, [])
   return (
     <section>
       <h2>{t('reports')}</h2>
-      {failed && <p className="notice notice-error">{t('reportsUnread')}</p>}
+      {failed && (
+        <ErrorNotice lead={t('reportsUnread')} error={failed.error} onRetry={failed.again} />
+      )}
       {reports?.length === 0 && <p className="muted">{t('noReports')}</p>}
       {reports && reports.length > 0 && (
         <Reports
           reports={reports}
           onOpen={(r) => r.ref && onOpen(r.ref, r.step ?? 0)}
-          onResolved={() => void load()}
+          onResolved={load}
         />
       )}
     </section>
@@ -36,15 +36,12 @@ function OpenReports({ onOpen }: { onOpen: (ref: string, step?: number) => void 
 export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => void }) {
   const { t, lang } = useI18n()
   const [data, setData] = useState<CorpusOverview | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const load = () =>
-    api<CorpusOverview>('/api/corpus')
-      .then(setData)
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : String(e)))
+  const { failed, attempt } = useAttempt()
+  const load = () => api<CorpusOverview>('/api/corpus').then(setData)
   useEffect(() => {
-    void load()
+    attempt(load)
   }, [])
-  if (error) return <div className="notice notice-error">{error}</div>
+  if (failed) return <ErrorNotice error={failed.error} onRetry={failed.again} />
   if (!data) return <p className="muted">…</p>
   return (
     <div className="corpus">
@@ -58,7 +55,9 @@ export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => voi
           <select
             value={data.strictness}
             onChange={(e) =>
-              void post('/api/corpus/strictness', { strictness: e.target.value }).then(load)
+              attempt(() =>
+                post('/api/corpus/strictness', { strictness: e.target.value }).then(load),
+              )
             }
           >
             <option value="strict">{t('strict')}</option>
@@ -114,9 +113,11 @@ export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => voi
                   checked={w.enabled}
                   aria-label={`${t('enabled')} ${w.title}`}
                   onChange={(e) =>
-                    void post(`/api/corpus/works/${w.id}/enabled`, {
-                      enabled: e.target.checked,
-                    }).then(load)
+                    attempt(() =>
+                      post(`/api/corpus/works/${w.id}/enabled`, {
+                        enabled: e.target.checked,
+                      }).then(load),
+                    )
                   }
                 />
               </td>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../account'
 import { App } from '../App'
 import { Ask } from '../components/Ask'
+import { PlanButton } from '../components/Plan'
 import { I18nProvider } from '../i18n'
 import type { User } from '../types'
 
@@ -56,6 +57,29 @@ describe('the free plan', () => {
     expect(screen.getByText(/לצפות בכל אנטומיה שכבר נכתבה/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'הצטרפות למנוי' }))
     expect(await screen.findByText('המנויים ייפתחו בקרוב')).toBeInTheDocument()
+  })
+
+  it('says that subscriptions are not open only when that is the reason', async () => {
+    let answer: () => Promise<Response> = () => Promise.reject(new TypeError('Failed to fetch'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => answer()),
+    )
+    render(
+      <I18nProvider>
+        <AccountContext.Provider value={{ user: free, refresh: () => undefined }}>
+          <PlanButton />
+        </AccountContext.Provider>
+      </I18nProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'הצטרפות למנוי' }))
+    // a lost connection can be tried again, and is not "coming soon"
+    const again = await screen.findByRole('button', { name: 'לנסות שוב' })
+    expect(again).toBeEnabled()
+    answer = () =>
+      json({ detail: 'payments are not set up on this server yet', reason: 'payments' }, 503)
+    await userEvent.click(again)
+    expect(await screen.findByRole('button', { name: 'המנויים ייפתחו בקרוב' })).toBeDisabled()
   })
 
   it('shows no quota to a subscriber', () => {
