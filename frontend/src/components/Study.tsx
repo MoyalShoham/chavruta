@@ -11,17 +11,21 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAccount } from '../account'
+import { anatomyOf } from '../anatomy'
 import { api, del, post } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n, type Key } from '../i18n'
-import { placeLabel } from '../places'
+import { placeLabel, sectionOf } from '../places'
 import type { Card, DafYomi, Lang, PlanSummary, PlanToday, WorkInfo } from '../types'
 import { EmptyState } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
 import { NeedsAccount } from './Guest'
 import { Place } from './Place'
 
-function Review() {
+/** Opens a daf at the line its ref names, or at a step of its anatomy. */
+type Open = (ref: string, step?: number) => void
+
+function Review({ onOpen }: { onOpen: Open }) {
   const { t } = useI18n()
   const [due, setDue] = useState<Card[]>([])
   const [revealed, setRevealed] = useState(false)
@@ -31,6 +35,9 @@ function Review() {
     attempt(load)
   }, [])
   const card = due[0]
+  const step = card?.step ?? null
+  // where the words of a card from a step come from; an anatomy written by hand needs no notice
+  const written = card && step !== null && !anatomyOf(sectionOf(card.ref))
   const grade = (g: number) => {
     if (!card) return
     attempt(async () => {
@@ -62,6 +69,10 @@ function Review() {
                 {card.back}
               </p>
             )}
+            {written && card.anatomy !== 'reviewed' && (
+              <p className="muted small">{t('cardFromDraft')}</p>
+            )}
+            {written && card.changed && <p className="muted small">{t('cardChanged')}</p>}
           </div>
           {revealed ? (
             <div className="grades">
@@ -81,6 +92,16 @@ function Review() {
           ) : (
             <button type="button" onClick={() => setRevealed(true)}>
               {t('show')}
+            </button>
+          )}
+          {revealed && (
+            <button
+              type="button"
+              className="ghost card-open"
+              onClick={() => (step === null ? onOpen(card.ref) : onOpen(sectionOf(card.ref), step))}
+            >
+              <BookOpenText size={16} aria-hidden="true" />
+              {t(step === null ? 'openLine' : 'openStep')}
             </button>
           )}
         </div>
@@ -104,7 +125,7 @@ function PlanCard({
   onDeleted,
 }: {
   plan: PlanSummary
-  onOpen: (ref: string) => void
+  onOpen: Open
   onDeleted: () => void
 }) {
   const { t, lang } = useI18n()
@@ -171,13 +192,7 @@ function PlanCard({
 }
 
 /** Today's daf, for anyone. `onFollow` adds it as a study plan, where that can be done. */
-function DafCard({
-  onOpen,
-  onFollow,
-}: {
-  onOpen: (ref: string) => void
-  onFollow?: (() => void) | undefined
-}) {
+function DafCard({ onOpen, onFollow }: { onOpen: Open; onFollow?: (() => void) | undefined }) {
   const { t } = useI18n()
   const [daf, setDaf] = useState<DafYomi | null>(null)
   const { failed, attempt } = useAttempt()
@@ -234,7 +249,7 @@ function DafCard({
   )
 }
 
-export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
+export function Study({ onOpen }: { onOpen: Open }) {
   const { guest } = useAccount()
   if (!guest) return <MyStudy onOpen={onOpen} />
   return (
@@ -245,7 +260,7 @@ export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
   )
 }
 
-function MyStudy({ onOpen }: { onOpen: (ref: string) => void }) {
+function MyStudy({ onOpen }: { onOpen: Open }) {
   const { t, lang } = useI18n()
   const [plans, setPlans] = useState<PlanSummary[]>([])
   const [works, setWorks] = useState<WorkInfo[]>([])
@@ -316,7 +331,7 @@ function MyStudy({ onOpen }: { onOpen: (ref: string) => void }) {
           </button>
         </form>
       </section>
-      <Review />
+      <Review onOpen={onOpen} />
     </div>
   )
 }

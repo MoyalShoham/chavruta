@@ -33,6 +33,7 @@ import { LineActions } from './LineActions'
 import { NoteItem } from './Notes'
 import { Place } from './Place'
 import { ModelNotice } from './Plan'
+import { StepCard } from './StepCard'
 
 export { sectionOf }
 
@@ -307,7 +308,7 @@ export function SugyaView({
   // Someone signed in or out over the open daf. Their notes, the lines they had explained and what an
   // account is told of an anatomy leave the screen with them, and are read again for whoever is here.
   useForget(() => {
-    setSugya((s) => s && { ...s, notes: [], explained: {} })
+    setSugya((s) => s && { ...s, notes: [], explained: {}, saved_steps: [] })
     setWritten((w) =>
       w?.review ? { ...w, review: { ...w.review, reviewedBy: null, reports: [] } } : w,
     )
@@ -571,6 +572,23 @@ export function SugyaView({
           autoplay={autoplay && sugya.ref === sectionOf(initialRef)}
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
+          }}
+          stepCard={(i, onUse) => {
+            const step = anatomy.steps[i]
+            return (
+              step && (
+                <StepCard
+                  key={`card-${i}`}
+                  anatomy={anatomy}
+                  index={i}
+                  step={step}
+                  saved={sugya.saved_steps ?? []}
+                  onChange={(now) => setSugya((s) => s && { ...s, saved_steps: now })}
+                  onStale={() => void load(ref)}
+                  onUse={onUse}
+                />
+              )
+            )
           }}
           review={{ isAdmin, onChanged: () => readWritten(anatomy.ref) }}
         />

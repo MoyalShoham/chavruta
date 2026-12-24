@@ -9,6 +9,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from tests.conftest import BACKEND
 
@@ -36,7 +37,7 @@ def config(url: str) -> Config:
 def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
     cfg = config(empty_db)
     script = ScriptDirectory.from_config(cfg)
-    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(6, 0, -1)]
+    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(7, 0, -1)]
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models have something the migrations do not
 
@@ -108,4 +109,41 @@ def test_accounts_survive_reset_links_being_added_taken_back_and_added_again(emp
     command.upgrade(cfg, "head")
     command.check(cfg)
     assert account() == ("rivka", "hash")
+    engine.dispose()
+
+
+def test_cards_keep_their_text_and_progress_when_steps_are_added_and_taken_back(empty_db: str) -> None:
+    cfg = config(empty_db)
+    command.upgrade(cfg, "0006")
+    engine = create_engine(empty_db)
+    insert = (
+        "INSERT INTO cards (user_id, ref, front, back, ease, interval, repetitions, lapses, origin,"
+        " created_at{more}) SELECT id, 'Shabbat 2a:1', :front, 'back', 2.5, 6, 2, 0, 'manual', now(){value}"
+        " FROM users"
+    )
+
+    def fronts() -> list[tuple[str, int]]:
+        with engine.begin() as c:
+            return [tuple(r) for r in c.execute(text("SELECT front, interval FROM cards ORDER BY id"))]
+
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (username, display_name, role, password_hash, created_at, plan)"
+                " VALUES ('rivka', 'Rivka', 'LEARNER', 'hash', now(), 'free')"
+            )
+        )
+        for front in ("one", "two"):  # two cards of one line, as there have always been
+            c.execute(text(insert.format(more="", value="")), {"front": front})
+    command.upgrade(cfg, "0007")
+    assert fronts() == [("one", 6), ("two", 6)]
+    with engine.begin() as c:
+        assert set(c.execute(text("SELECT step FROM cards")).scalars()) == {None}
+        c.execute(text(insert.format(more=", step", value=", 3")), {"front": "step 3"})
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text(insert.format(more=", step", value=", 3")), {"front": "again"})
+    command.downgrade(cfg, "0006")
+    assert fronts() == [("one", 6), ("two", 6), ("step 3", 6)]
+    command.upgrade(cfg, "head")
+    command.check(cfg)
     engine.dispose()

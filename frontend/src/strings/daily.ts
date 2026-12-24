@@ -52,6 +52,28 @@ export const daily = {
   notesFound: { he: 'נמצאו {n} הערות', en: '{n} notes found' },
   wholePlace: { he: 'על כל העמוד', en: 'On the whole amud' },
   openThere: { he: 'לפתוח בדף', en: 'open in the daf' },
+
+  // ---- a review card from a step -----------------------------------------------------------------
+  saveStep: { he: 'שמירה לחזרה', en: 'Save for review' },
+  stepSaved: {
+    he: 'השלב שמור לחזרה. הכרטיס מחכה במסך הלימוד היומי.',
+    en: 'This step is saved for review. Its card is on the Study plan screen.',
+  },
+  removeSaved: { he: 'להסיר מהחזרה', en: 'Stop reviewing it' },
+  cardFromDraft: {
+    he: 'מתוך טיוטה ש-Claude כתב. היא עוד לא נבדקה מול הדף.',
+    en: 'From a draft that Claude wrote. It has not been checked against the daf yet.',
+  },
+  cardChanged: {
+    he: 'השלב הזה השתנה מאז שנשמר. כדאי לפתוח אותו בדף, ואפשר לשמור אותו מחדש.',
+    en: 'This step has changed since it was saved. Open it in the daf to see, and save it again if you like.',
+  },
+  openStep: { he: 'לפתוח את השלב בדף', en: 'Open the step in the daf' },
+  openLine: { he: 'לפתוח בדף', en: 'Open in the daf' },
+  errStepSaved: {
+    he: 'השלב הזה כבר שמור לחזרה.',
+    en: 'This step is already saved for review.',
+  },
 } satisfies Record<string, Record<Lang, string>>
 
 /** A sentence with its blanks filled in: fill('{n} options', { n: 3 }) -> "3 options". */

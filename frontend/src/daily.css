@@ -15,11 +15,13 @@
 }
 
 .sugya:focus,
-.segment:focus {
+.segment:focus,
+.an-detail:focus {
   outline: none;
 }
 
-.segment {
+.segment,
+.an-detail {
   scroll-margin-top: calc(var(--header-h) + var(--bar-h) + var(--s-5));
 }
 
@@ -370,6 +372,77 @@
   cursor: pointer;
 }
 
+/* ---- a review card from a step ---------------------------------------------------------------- */
+
+.step-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding-block-start: var(--s-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.step-card > .notice {
+  flex: 1 1 100%;
+}
+
+.step-card .btn,
+.step-card .ghost,
+.card-open {
+  min-height: 40px;
+}
+
+.step-kept {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.step-kept:focus {
+  outline: none;
+}
+
+.step-kept svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--success);
+}
+
+.step-card-form,
+.step-card-form label {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.step-card-form label {
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.step-card-form textarea {
+  width: 100%;
+  font-family: var(--text);
+  font-size: calc(var(--fs-md) * var(--read));
+  line-height: 1.6;
+  field-sizing: content;
+  max-height: 50vh;
+}
+
+/* the lines of a card made from a step stay lines */
+.flashcard .front,
+.flashcard .back {
+  white-space: pre-line;
+}
+
+.card-open {
+  justify-self: center;
+}
+
 @media (max-width: 720px) {
   :root {
     --bar-h: 108px;
@@ -381,6 +454,10 @@
   .note-editing textarea,
   .note-editor textarea {
     font-size: 16px;
+  }
+
+  .step-card-form textarea {
+    font-size: max(16px, calc(var(--fs-md) * var(--read)));
   }
 
   /* what is offered is as wide as the bar, not as the field */

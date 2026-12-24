@@ -160,6 +160,8 @@ export interface Sugya {
   notes: Note[]
   /** lines this learner has had explained, and the conversation that holds each explanation */
   explained?: Record<string, number>
+  /** steps of the amud's anatomy this learner keeps as review cards */
+  saved_steps?: SavedStep[]
   previous: string | null
   next: string | null
   attribution: { language: string; version: string; license: string }[]
@@ -211,6 +213,19 @@ export interface Card {
   repetitions: number
   ease: number
   origin: string
+  /** the step of the amud's anatomy it was made from, counted from 0; `ref` is then the step's line */
+  step?: number | null
+  /** that anatomy as the server has it now; null when it holds none (one written by hand is in the app) */
+  anatomy?: 'draft' | 'reviewed' | null
+  /** the step was corrected, or written again, after the card was made */
+  changed?: boolean
+}
+
+/** A step of an anatomy that the learner keeps as a review card. */
+export interface SavedStep {
+  id: number
+  ref: string
+  step: number
 }
 
 export interface PlanSummary {

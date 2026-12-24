@@ -356,6 +356,7 @@ function Flow({
   onStep,
   onShowInDaf,
   onRun,
+  stepCard,
   review,
 }: {
   anatomy: Anatomy
@@ -364,6 +365,7 @@ function Flow({
   onStep: (i: number) => void
   onShowInDaf: (ref: string) => void
   onRun: (set: FigureState) => void
+  stepCard?: ReactNode
   review?: ReviewProps | undefined
 }) {
   const { t, lang } = useI18n()
@@ -525,6 +527,7 @@ function Flow({
                 {t('next')}
               </button>
             </div>
+            {stepCard}
             {review && (
               <StepReview key={step} anatomy={anatomy} index={step} step={s} review={review} />
             )}
@@ -735,6 +738,7 @@ export function AnatomyPanel({
   onStep,
   onShowInDaf,
   autoplay = false,
+  stepCard,
   review,
 }: {
   anatomy: Anatomy
@@ -744,6 +748,8 @@ export function AnatomyPanel({
   onShowInDaf: (ref: string) => void
   /** start playing the sugya as soon as it is shown */
   autoplay?: boolean
+  /** keeping the step at this index for review; `onUse` is called when the learner turns to it */
+  stepCard?: (index: number, onUse: () => void) => ReactNode
   /** a written anatomy: reporting mistakes, and the admin's review */
   review?: ReviewProps
 }) {
@@ -912,6 +918,7 @@ export function AnatomyPanel({
             onStep(i)
           }}
           onShowInDaf={onShowInDaf}
+          stepCard={stepCard?.(step, pause)}
           review={review}
           onRun={(set) => {
             pause()

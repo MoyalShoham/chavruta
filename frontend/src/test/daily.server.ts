@@ -148,6 +148,9 @@ export function serve({
         return json({
           ...sugya(ref),
           notes: mine(state.notes).filter((n) => n.ref.startsWith(`${ref}:`)),
+          saved_steps: mine(state.cards)
+            .filter((c) => c.ref.startsWith(`${ref}:`) && c.step != null)
+            .map((c) => ({ id: c.id, ref: c.ref, step: c.step })),
         })
       if (!state.user) return json({ detail: 'sign in first', reason: 'sign_in' }, 401)
       if (path === '/api/me') return json(state.user)
@@ -178,6 +181,11 @@ export function serve({
           return json(null, 204)
         }
         const made = body as unknown as Card
+        if (
+          made.step != null &&
+          state.cards.some((c) => c.ref === made.ref && c.step === made.step)
+        )
+          return json({ detail: 'saved already', reason: 'step_saved' }, 409)
         const card: Card = {
           ...made,
           id: state.next++,
@@ -185,6 +193,9 @@ export function serve({
           interval: 0,
           repetitions: 0,
           ease: 2.5,
+          origin: made.step == null ? 'manual' : 'anatomy',
+          anatomy: made.step != null && anatomies[made.ref.split(':')[0] ?? ''] ? 'draft' : null,
+          changed: false,
         }
         state.cards = [...state.cards, card]
         return json(card, 201)

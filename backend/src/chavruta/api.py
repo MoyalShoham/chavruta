@@ -100,6 +100,8 @@ class CardIn(BaseModel):
     front: str = Field(min_length=1, max_length=1000)
     back: str = Field(min_length=1, max_length=2000)
     origin: str = Field(default="manual", pattern="^(manual|suggested)$")
+    # made from this step of the amud's anatomy, counted from 0; `ref` is then the step's line
+    step: int | None = Field(default=None, ge=0, le=99)
 
 
 class ReviewIn(BaseModel):
@@ -262,6 +264,8 @@ def guarded(fn: Callable[[], Any]) -> Any:
         raise Problem(404, e.reason, str(e)) from e
     except services.ForbiddenError as e:
         raise Problem(403, "admin_only", str(e)) from e
+    except services.ConflictError as e:
+        raise Problem(409, e.reason, str(e)) from e
     except services.InvalidError as e:
         raise Problem(422, e.reason, str(e)) from e
 
@@ -560,10 +564,11 @@ def create_app(state: AppState) -> FastAPI:
     def sugya(
         ref: Annotated[str, Query(pattern=REF_PATTERN)], request: Request, viewer: Viewer, s: Db, st: State
     ) -> dict[str, Any]:
-        """A section with its translation, the commentaries on each segment, the user's notes, and
-        the lines they have had explained (line -> conversation, to open without a new question). A
-        daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
-        versions only, the ones passed over listed in "skipped"."""
+        """A section with its translation, the commentaries on each segment, the user's notes, the
+        lines they have had explained (line -> conversation, to open without a new question) and the
+        steps of its anatomy they keep as review cards. A daf of the Bavli the library does not hold
+        is read from Sefaria ("source": "sefaria"): open versions only, the ones passed over listed in
+        "skipped"."""
         ref = st.shas.normalize(ref) or ref
         with fetching(request, st, viewer):
             source, work, chunks, commentary, skipped = _daf_text(st, ref)
@@ -599,6 +604,7 @@ def create_app(state: AppState) -> FastAPI:
             "segments": list(segments.values()),
             "notes": services.notes(s, viewer, ref) if viewer else [],
             "explained": services.explained_lines(s, viewer, ref) if viewer else {},
+            "saved_steps": services.saved_steps(s, viewer, ref) if viewer else [],
             "previous": previous,
             "next": following,
             "attribution": _attribution([*chunks, *commentary]),
@@ -773,7 +779,7 @@ def create_app(state: AppState) -> FastAPI:
         if not held and body.ref.partition(":")[0] not in st.shas:  # a daf read from Sefaria
             raise Problem(422, "not_in_library", "that passage is not in the library")
         result: dict[str, Any] = guarded(
-            lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin)
+            lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin, body.step)
         )
         return result
 

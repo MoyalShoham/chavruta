@@ -10,13 +10,14 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from chavruta import anatomy
@@ -59,6 +60,14 @@ class NotFoundError(LookupError):
 
 class ForbiddenError(PermissionError):
     pass
+
+
+class ConflictError(ValueError):
+    """What was asked for is there already."""
+
+    def __init__(self, detail: str, reason: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
 
 
 class InvalidError(ValueError):
@@ -473,25 +482,88 @@ def _card(c: Card) -> dict[str, Any]:
         "repetitions": c.repetitions,
         "ease": round(c.ease, 2),
         "origin": c.origin,
+        "step": c.step,
     }
 
 
+def _with_sources(s: Session, cards: Sequence[Card]) -> list[dict[str, Any]]:
+    """The cards, and for each one made from a step what is known now of the anatomy it came from:
+
+    - `anatomy`: "draft" or "reviewed" for one the model wrote; null when the server holds none (the
+      amud's anatomy is written by hand and is part of the app, or is not kept any more);
+    - `changed`: the step was corrected, or the anatomy written again, after the card was made, so the
+      card may say what the daf's page no longer does.
+    """
+    rows = {x: stored_anatomy(s, x) for x in {c.ref.partition(":")[0] for c in cards if c.step is not None}}
+    out = []
+    for c in cards:
+        row = rows.get(c.ref.partition(":")[0]) if c.step is not None else None
+        corrected = [x["at"] for x in (row.corrections or []) if x["step"] == c.step] if row else []
+        out.append(
+            {
+                **_card(c),
+                "anatomy": row.status if row else None,
+                "changed": row is not None
+                and (
+                    row.created_at > c.created_at
+                    or any(datetime.fromisoformat(at) > c.created_at for at in corrected)
+                ),
+            }
+        )
+    return out
+
+
 def add_card(
-    s: Session, user: User, ref: str, front: str, back: str, origin: str = "manual"
+    s: Session,
+    user: User,
+    ref: str,
+    front: str,
+    back: str,
+    origin: str = "manual",
+    step: int | None = None,
 ) -> dict[str, Any]:
     if not front.strip() or not back.strip():
         raise InvalidError("a card needs a question and an answer")
-    c = Card(user_id=user.id, ref=ref, front=front.strip(), back=back.strip(), origin=origin)
+    if step is not None and ":" not in ref:
+        raise InvalidError("a card from a step names the step's line")
+    c = Card(
+        user_id=user.id,
+        ref=ref,
+        front=front.strip(),
+        back=back.strip(),
+        origin="anatomy" if step is not None else origin,
+        step=step,
+    )
     s.add(c)
-    s.commit()
-    return _card(c)
+    try:
+        s.commit()
+    except IntegrityError as e:
+        s.rollback()
+        if step is None:
+            raise
+        raise ConflictError("this step is already saved as a review card", reason="step_saved") from e
+    return _with_sources(s, [c])[0]
+
+
+def saved_steps(s: Session, user: User, section: str) -> list[dict[str, Any]]:
+    """The steps of a section's anatomy this user keeps as review cards."""
+    rows = s.scalars(
+        select(Card)
+        .where(
+            Card.user_id == user.id,
+            Card.step.is_not(None),
+            Card.ref.startswith(f"{section}:", autoescape=True),
+        )
+        .order_by(Card.id)
+    )
+    return [{"id": c.id, "ref": c.ref, "step": c.step} for c in rows]
 
 
 def cards(s: Session, user: User, today: date, due_only: bool) -> list[dict[str, Any]]:
     q = select(Card).where(Card.user_id == user.id)
     if due_only:
         q = q.where((Card.due.is_(None)) | (Card.due <= today))
-    return [_card(c) for c in s.scalars(q.order_by(Card.due.nulls_first(), Card.id).limit(500))]
+    return _with_sources(s, s.scalars(q.order_by(Card.due.nulls_first(), Card.id).limit(500)).all())
 
 
 def review_card(s: Session, user: User, card_id: int, grade: int, today: date) -> dict[str, Any]:
@@ -511,7 +583,7 @@ def review_card(s: Session, user: User, card_id: int, grade: int, today: date) -
     )
     s.add(Review(card_id=c.id, grade=grade))
     s.commit()
-    return _card(c)
+    return _with_sources(s, [c])[0]
 
 
 def delete_card(s: Session, user: User, card_id: int) -> None:
