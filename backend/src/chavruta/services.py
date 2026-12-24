@@ -8,14 +8,15 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Hashable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date, timedelta
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -58,6 +59,10 @@ class ForbiddenError(PermissionError):
 
 class InvalidError(ValueError):
     pass
+
+
+class BusyError(RuntimeError):
+    """The same thing is already being worked on."""
 
 
 # ---- accounts ----------------------------------------------------------------------------------------
@@ -163,6 +168,40 @@ class CallLimit:
             calls.append(t)
             self._calls[user_id] = calls
             return True
+
+
+class OneAtATime:
+    """Work under one key, one at a time. A learner whose connection dropped asks again while the first
+    answer is still being written: the second request waits here for the first, and then finds what it
+    kept instead of asking (and paying) again. In memory, like the limits above: the app is one
+    process. `waiting` requests may wait for a key, for `patience` seconds; past that, BusyError."""
+
+    def __init__(self, waiting: int = 2, patience: float = 240.0) -> None:
+        self.waiting, self.patience = waiting, patience
+        self._turns: dict[Hashable, tuple[threading.Lock, int]] = {}  # and how many hold or await it
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def turn(self, key: Hashable) -> Iterator[None]:
+        with self._lock:
+            mine, users = self._turns.get(key, (threading.Lock(), 0))
+            if users > self.waiting:
+                raise BusyError
+            self._turns[key] = (mine, users + 1)
+        try:
+            if not mine.acquire(timeout=self.patience):
+                raise BusyError
+            try:
+                yield
+            finally:
+                mine.release()
+        finally:
+            with self._lock:
+                mine, users = self._turns[key]
+                if users == 1:
+                    del self._turns[key]
+                else:
+                    self._turns[key] = (mine, users - 1)
 
 
 def load_strictness(settings: Any) -> Any:
@@ -317,22 +356,44 @@ def ask(
     return {"conversation_id": conv.id, **payload}
 
 
+def _explanations(user: User) -> Select[tuple[str | None, int, dict[str, Any]]]:
+    """The explanations this user has: the line, the conversation and the answer. It is the first
+    answer of its conversation, and only one that explained: not a refusal, nor a later question
+    that was answered."""
+    first = (
+        select(func.min(Message.id))
+        .where(Message.conversation_id == Conversation.id, Message.role == "assistant")
+        .correlate(Conversation)
+        .scalar_subquery()
+    )
+    return (
+        select(Conversation.anchor_ref, Conversation.id, Message.payload)
+        .join(Message, Message.id == first)
+        .where(
+            Conversation.user_id == user.id,
+            Conversation.mode == "explain",
+            Message.payload["status"].as_string() == "answered",
+        )
+    )
+
+
 def explained_lines(s: Session, user: User, section: str) -> dict[str, int]:
     """The lines of a section this user has had explained, and the conversation that holds each
     explanation (the latest), so that it opens again without asking the model."""
     rows = s.execute(
-        select(Conversation.anchor_ref, Conversation.id)
-        .join(Message, Message.conversation_id == Conversation.id)
-        .where(
-            Conversation.user_id == user.id,
-            Conversation.mode == "explain",
-            Conversation.anchor_ref.startswith(f"{section}:", autoescape=True),
-            Message.role == "assistant",
-            Message.payload["status"].as_string() == "answered",
-        )
+        _explanations(user)
+        .where(Conversation.anchor_ref.startswith(f"{section}:", autoescape=True))
         .order_by(Conversation.id)
     )
-    return {str(ref): conversation_id for ref, conversation_id in rows}
+    return {str(ref): conversation_id for ref, conversation_id, _ in rows}
+
+
+def kept_explanation(s: Session, user: User, ref: str) -> dict[str, Any] | None:
+    """The explanation of a line this user already has (the latest), as `ask` returned it."""
+    row = s.execute(
+        _explanations(user).where(Conversation.anchor_ref == ref).order_by(Conversation.id.desc()).limit(1)
+    ).first()
+    return None if row is None else {"conversation_id": row[1], **row[2]}
 
 
 def _notice_text(a: Answer) -> str:

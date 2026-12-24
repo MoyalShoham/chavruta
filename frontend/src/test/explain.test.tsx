@@ -139,7 +139,7 @@ describe('explaining a line', () => {
     expect(screen.getByText('הסבר של Claude · לא מקור')).toBeInTheDocument()
     expect(posted).toEqual([
       {
-        question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי לי את השורה, עם רש״י ותוספות.',
+        question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי את השורה, עם רש״י ותוספות.',
         mode: 'explain',
         anchor_ref: 'Bava Metzia 94a:4',
       },
@@ -187,6 +187,30 @@ describe('explaining a line', () => {
     await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.queryByText('in English')).not.toBeInTheDocument()
+  })
+
+  it('says it in plain words when the connection drops, and gets the answer the server kept', async () => {
+    const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
+    const replies = [dropped, dropped, () => json(answer('It was already explained.'))]
+    const user = account(1)
+    open(user, () => replies.shift()!())
+    await userEvent.click(await button())
+    await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^לא הצלחנו להביא את ההסבר כרגע/)
+    expect(screen.queryByText(/Failed to fetch|TypeError/)).not.toBeInTheDocument()
+
+    // it was the last free question: closed and opened, the line still offers to try again, not a plan
+    user.usage!.left = 0
+    await userEvent.click(await button())
+    await userEvent.click(await button())
+    expect(screen.queryByText(/השאלות החינמיות לתקופה הזו נוצלו/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^לא הצלחנו להביא את ההסבר כרגע/)
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByText(/It was already explained/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(posted).toHaveLength(3)
+    expect(new Set(posted.map((x) => JSON.stringify(x))).size).toBe(1) // the same question each time
   })
 
   it('opens the source of a citation in its own answer', async () => {

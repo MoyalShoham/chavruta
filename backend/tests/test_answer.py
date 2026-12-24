@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -523,8 +524,29 @@ def test_any_change_to_the_request_misses_the_recording(tmp_path: Path) -> None:
             replay.create(changed)
 
 
-def test_explain_mode_leaves_the_requests_of_the_other_modes_as_they_were() -> None:
-    """Recordings are keyed on the whole request, so the two older modes may not change by a byte."""
+#: The keys of the requests that ask and chavruta mode sent on main before explain mode was added
+#: (commit aca5312): the classifier's and the answer's, for a first question and for a later one. They
+#: are literal values, computed there with this same scripted bot, so that a change to a prompt, to
+#: the request's shape or to how the sources are chosen cannot agree with itself here.
+REQUESTS_ON_MAIN = {
+    ("ask", 0): ["efe8cfdb2ce340d7b814bd3079d5d19c", "e0232fd102f2f99b0b565247a28b6805"],
+    ("ask", 2): ["9641cdae2d73208d1188d47a34370648", "5affdd2b205efb9e617fc4761c575f2d"],
+    ("chavruta", 0): ["efe8cfdb2ce340d7b814bd3079d5d19c", "4485860519255604d3e31cd37808f547"],
+    ("chavruta", 2): ["9641cdae2d73208d1188d47a34370648", "1c8daa7fbbc7c4fcc4f4229036c9f725"],
+}
+
+
+@pytest.mark.parametrize(("mode", "turns"), REQUESTS_ON_MAIN)
+def test_the_requests_of_ask_and_chavruta_are_byte_for_byte_those_of_main(mode: str, turns: int) -> None:
+    """Recordings, and so the evaluation, are keyed on the whole request."""
+    history = [Turn("user", "מאימתי קורין את שמע"), Turn("assistant", "משעה שהכהנים נכנסים")][:turns]
+    llm = ScriptedLLM(classification(), [{"type": "text", "text": "x"}])
+    anchor = "Mishnah Berakhot 1:1" if mode == "chavruta" else None
+    bot(llm).ask("ולמה פותחים בערב?", history, mode, anchor)
+    assert [request_key(r) for r in llm.requests] == REQUESTS_ON_MAIN[mode, turns]
+
+
+def test_the_modes_differ_only_in_the_system_prompt() -> None:
     sources = [CorpusIndex(CHUNKS).source(0, CHUNKS[0], 1.0)]
     ask, chavruta, explain = (answer_request("q", sources, (), m) for m in ("ask", "chavruta", "explain"))
     assert ask["system"] == SYSTEM and "Explain" not in SYSTEM + CHAVRUTA_MODE
@@ -549,6 +571,58 @@ def test_a_line_with_many_comments_keeps_room_for_tosafot_and_for_the_lines_arou
         *(f"Berakhot 2a:{n}" for n in (3, 4, 6, 7)),
     ]
     assert [s.index for s in sources] == list(range(len(sources))) and all(s.fetched for s in sources)
+
+
+def test_what_opened_an_explained_line_is_never_searched_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ "Explain this line" says nothing of what the line is about: searched together with a later
+    question, it would pull in whatever is nearest to those words."""
+    b = bot(ScriptedLLM(classification(), [{"type": "text", "text": "x"}]))
+    searched: list[str] = []
+    retrieve = b.retrieve
+
+    def spy(query: str, *args: Any) -> Any:
+        searched.append(query)
+        return retrieve(query, *args)
+
+    monkeypatch.setattr(b, "retrieve", spy)
+    opening = "ברכות ב׳ ע״א, שורה 1: הסבירי את השורה, עם רש״י ותוספות."
+    line = "Mishnah Berakhot 1:1"
+    b.ask(opening, (), "explain", line)
+    assert searched == []
+    history = [Turn("user", opening), Turn("assistant", "...")]
+    b.ask("מאימתי קורין את שמע?", history, "explain", line)
+    assert searched == ["מאימתי קורין את שמע?"]
+    # a question after that one is searched together with it, as in the other modes
+    history += [Turn("user", "מאימתי קורין את שמע?"), Turn("assistant", "...")]
+    b.ask("ולמה?", history, "explain", line)
+    assert searched[1:] == ["מאימתי קורין את שמע? ולמה?"]
+    # and the classifier still sees the question before, so it knows what the later one is about
+    asked = [r["messages"][0]["content"] for r in b.llm.requests if r["model"] == "claude-haiku-5-5"]  # type: ignore[attr-defined]
+    assert opening in asked[1]
+
+
+def explain_wordings() -> list[str]:
+    """What the app sends to have a line or a passage explained, in both languages (i18n.tsx)."""
+    strings = (Path(__file__).parents[2] / "frontend" / "src" / "i18n.tsx").read_text(encoding="utf-8")
+    entries = re.findall(r"explain(?:Line|Passage)Question: \{(.*?)\}", strings, re.DOTALL)
+    return [w for e in entries for w in re.findall(r"(?:he|en): '([^']+)'", e)]
+
+
+def test_a_line_of_niddah_is_explained_with_no_notice_to_ask_a_rabbi() -> None:
+    """The safety check reads "to me" as a question about the asker's own life, as it should. The
+    app's own wording, on a line of a tractate whose name is a sensitive word, must not say it."""
+    wordings = explain_wordings()
+    assert len(wordings) == 4
+    for name in ("נדה ב׳ ע״א, שורה 3", "Niddah 2a, line 3"):
+        assert keyword_sensitivity(name) == "family_purity"
+        for wording in wordings:
+            llm = ScriptedLLM(classification(), [{"type": "text", "text": "x"}])
+            a = bot(llm).ask(f"{name}: {wording}", (), "explain", "Mishnah Berakhot 1:1")
+            assert a.status == Status.ANSWERED
+            assert "ask_rabbi_first" not in [n.kind for n in a.notices], wording
+    personal = bot(ScriptedLLM(classification(), [{"type": "text", "text": "x"}]))
+    asked = personal.ask("נדה ב׳ ע״א: מה זה אומר לי?", (), "explain", "Mishnah Berakhot 1:1")
+    assert "ask_rabbi_first" in [n.kind for n in asked.notices]
 
 
 def test_two_explained_lines_are_two_recordings_even_with_the_same_question() -> None:

@@ -1,7 +1,7 @@
 import { ChevronDown, Lightbulb, Sparkles } from 'lucide-react'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { useAccount } from '../account'
-import { api, ApiError, post } from '../api'
+import { api, post } from '../api'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation } from '../types'
 import { AnswerView } from './AnswerView'
@@ -38,37 +38,42 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
   // the choice of the cost goes away once made: the keyboard goes back to the line's button
   const opener = useRef<HTMLButtonElement>(null)
 
-  const show = (reading: Promise<Answer | null>) => {
+  const last = useRef<() => Promise<Answer | null>>(null)
+  const show = (read: () => Promise<Answer | null>) => {
+    last.current = read
     setView('open')
     setBusy(true)
     setProblem(null)
-    reading
+    read()
       .then((a) => (a ? setAnswer(a) : setProblem({ text: t('explainFailed') })))
-      .catch((e: unknown) => {
-        const quiet = e instanceof ApiError && e.status !== 429 ? t('explainFailed') : undefined
-        setProblem(problemOf(e, t, quiet))
-      })
+      // also with no answer at all, as when the connection drops
+      .catch((e: unknown) => setProblem(problemOf(e, t, t('explainFailed'))))
       .finally(() => setBusy(false))
   }
 
   const ask = () =>
     show(
-      post<Answer>('/api/ask', {
-        question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
-        mode: 'explain',
-        anchor_ref: refName,
-      }).finally(refresh), // the free questions left
+      () =>
+        post<Answer>('/api/ask', {
+          question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
+          mode: 'explain',
+          anchor_ref: refName,
+        }).finally(refresh), // the free questions left
     )
 
   const openSaved = (id: number) =>
-    show(
+    show(() =>
       api<Conversation>(`/api/conversations/${id}`).then(
         (c) => c.messages.find((m) => m.answer?.status === 'answered')?.answer ?? null,
       ),
     )
 
+  // The same request once more, with no word on its cost: the first may have reached the server and
+  // been answered with nobody there to read it, and then this one gets that answer and is not counted.
+  const again = () => last.current && show(last.current)
+
   const start = () => {
-    if (answer || busy) setView('open')
+    if (answer || busy || (problem && problem !== 'plan')) setView('open')
     else if (saved !== undefined) openSaved(saved)
     else if (usage) {
       refresh()
@@ -116,7 +121,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
               <>
                 <ProblemNotice problem={problem} />
                 {problem !== 'plan' && (
-                  <button type="button" className="btn secondary" onClick={start}>
+                  <button type="button" className="btn secondary" onClick={again}>
                     {t('tryAgain')}
                   </button>
                 )}

@@ -690,8 +690,16 @@ an address that can be sent to a friend.
   and has a small quota of questions: 3 a day and 20 a month by default. Writing a new anatomy, the
   dearest call, is for subscribers only. Off by default, so running it for yourself is unchanged.
 - **The quota is in the database** (`ai_usage`, one row per account and day), not in memory like
-  the spend limit, so a restart does not refill it. A call is counted after it succeeds: a missing
-  key or a Sefaria outage does not cost a question. The spend limit still applies to everyone.
+  the spend limit, so a restart does not refill it. The spend limit still applies to everyone.
+- **A call is reserved before it is made, and given back if it fails** (`billing.reserve_call`,
+  `release_call`). It used to be checked before the call and counted after it, so questions sent
+  together all passed on the same last question. The check and the count are now one short
+  transaction that locks the account's row; nothing is locked while the model answers. Any failure
+  gives the question back: a missing key, a Sefaria outage, the budget, the spend limit, a bug.
+- **If the server dies in between,** the question stays counted, and no more than that: a reservation
+  is only one more in the count of its day, not a lock, so it is gone with the day (and the month),
+  like any question that was asked. A sweeper that returns lost reservations would need a table and
+  a guess at how long a call may take, for one free question.
 - **Paddle, not Stripe.** Stripe does not open accounts for Israeli businesses, and Lemon Squeezy
   stopped taking sellers and closes in March 2027. Paddle is a merchant of record that pays out to
   Israel and handles VAT, and the app never sees a card. The backend creates the transaction
@@ -788,18 +796,30 @@ without leaving the daf.
   of Rashi and three of Tosafot on it, then the two lines before and the two after, from the library
   or read from Sefaria with the daf. The library is not searched: "explain this line" says nothing of
   what the line is about, so a search returned whatever is nearest to those words. A later question
-  in the same conversation does have content, and adds up to four sources from a search.
+  in the same conversation does have content, and adds up to four sources from a search. The first
+  one is searched for alone, not together with "explain this line", which it follows.
+- **The wording is not personal.** "הסבירי לי" on a line of Niddah read as a question about the
+  asker's own life, and got the notice to ask a rabbi. The safety check is right about those words,
+  so the app's own question says "הסבירי את השורה"; a test holds that for both languages.
 - **The line is always relevant**, so the relevance threshold does not refuse it. Every other
   guardrail is unchanged: the citations are the API's (decision 1), and so are the classifier, the
   notices and the check for unretrieved mentions.
 - **Prompt:** the system prompt gains an "Explain mode" paragraph. Chavruta and ask requests are byte
-  for byte as before, so no recording changes, and a test holds that.
+  for byte as before, so no recording changes. A test holds that against the keys those requests had
+  on main before this mode, written out as literal values.
 - **It is a question, and says so.** It goes through the same endpoint, so the free quota (decision
-  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once, after
-  it succeeds. A free account sees that it costs one question, and how many are left, before anything
-  is asked. The messages when it is refused are the ones Ask shows.
+  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once. A
+  free account sees that it costs one question, and how many are left, before anything is asked. The
+  messages when it is refused are the ones Ask shows.
 - **An explanation is kept.** It is a conversation, so it is in the history, and `GET /api/sugya` names
   the lines this learner has had explained: opening one again, also on another day, asks nothing.
+- **One line, one question, also when the connection drops.** The server may finish, count and keep
+  an explanation that never reached the learner, and "try again" would ask and count again. So a new
+  request to explain a line this learner already has an explanation of is answered with it, before
+  the quota is touched. If the first request is still running, the second waits for it (in memory, as
+  the app is one process; at most two wait, the rest are told to try again in a moment). "Try again"
+  sends the same request, with no word on its cost, and shows why in plain Hebrew, never the
+  browser's own error. Only an answer counts as an explanation: a refusal is asked again.
 - **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
   with four buttons a line the Gemara was hard to see.
 - **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The

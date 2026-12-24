@@ -6,7 +6,8 @@
   the app is closed on Shabbat and Yom Tov in the backend, not only on screen. (The payment
   provider's webhook is not a learner's request, and is answered then too.)
 - With billing on, a model call by an account without a subscription is counted against the free
-  plan's quota, and answered 402 when it is spent (billing.py).
+  plan's quota before it is made and given back if it fails, and answered 402 when the quota is
+  spent (billing.py).
 - With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
 """
 
@@ -18,6 +19,7 @@ import logging
 import re
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Annotated, Any
@@ -149,6 +151,7 @@ class AppState:
     lock: threading.Lock
     shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
     paddle: billing.Paddle | None = None  # None until Paddle's key and price are configured
+    explaining: services.OneAtATime = field(default_factory=services.OneAtATime)  # by account and line
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -313,24 +316,29 @@ def create_app(state: AppState) -> FastAPI:
     def free_plan(st: AppState, user: User) -> bool:
         return st.settings.billing and not billing.is_subscriber(user, st.now())
 
-    def spend(st: AppState, s: Session, user: User) -> bool:
-        """Checks that the account may make a model call now. Returns whether the call counts against
-        the free plan's quota, so the caller records it once it succeeded."""
-        free = free_plan(st, user)
-        if free:
+    @contextmanager
+    def model_call(st: AppState, s: Session, user: User) -> Iterator[None]:
+        """One call of the model for this account: refused if it may not make one now, counted against
+        the free plan's quota before it is made (billing.reserve_call), and given back if it fails,
+        whatever the failure."""
+        reserved: tuple[int, date] | None = None
+        if free_plan(st, user):
+            today = today_of(st)
             try:
-                billing.check_quota(
-                    s, user, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
+                billing.reserve_call(
+                    s, user, today, st.settings.free_calls_per_day, st.settings.free_calls_per_month
                 )
             except billing.QuotaExceededError as e:
                 raise HTTPException(402, f"{e}; a subscription removes the limit") from e
-        if not st.limits.take(user.id):
-            raise HTTPException(429, "this account has reached its limit of model calls; try again later")
-        return free
-
-    def spent(st: AppState, s: Session, user: User, free: bool) -> None:
-        if free:
-            billing.record_call(s, user, today_of(st))
+            reserved = user.id, today
+        try:
+            if not st.limits.take(user.id):
+                raise HTTPException(429, "this account has reached its limit of model calls; try again later")
+            yield
+        except BaseException:
+            if reserved:
+                billing.release_call(s, *reserved)
+            raise
 
     def paddle_of(st: AppState) -> billing.Paddle:
         if not st.settings.billing or st.paddle is None:
@@ -397,22 +405,34 @@ def create_app(state: AppState) -> FastAPI:
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise HTTPException(422, "that passage is not in the library")
-        free = spend(st, s, user)
+        if body.mode == "explain" and anchor and body.conversation_id is None:
+            s.commit()  # nothing of the database is held while waiting
+            try:
+                # Asked again after the connection dropped, a line is explained once: the second
+                # request waits for the first, and gets the explanation it kept.
+                with st.explaining.turn((user.id, anchor)):
+                    return services.kept_explanation(s, user, anchor) or answer_to(st, s, user, body)
+            except services.BusyError as e:
+                raise HTTPException(409, "this line is still being explained; try again in a moment") from e
+        return answer_to(st, s, user, body)
+
+    def answer_to(st: AppState, s: Session, user: User, body: AskIn) -> dict[str, Any]:
         reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
-            result: dict[str, Any] = guarded(
-                lambda: services.ask(
-                    s,
-                    st.bot,
-                    user,
-                    body.question,
-                    body.conversation_id,
-                    body.mode,
-                    anchor,
-                    reader.passage,
-                    reader.passage_in_context,
+            with model_call(st, s, user):
+                result: dict[str, Any] = guarded(
+                    lambda: services.ask(
+                        s,
+                        st.bot,
+                        user,
+                        body.question,
+                        body.conversation_id,
+                        body.mode,
+                        body.anchor_ref,
+                        reader.passage,
+                        reader.passage_in_context,
+                    )
                 )
-            )
         except (SefariaError, DafError) as e:
             raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
@@ -421,7 +441,6 @@ def create_app(state: AppState) -> FastAPI:
                 "No API key is configured and this question has no recorded answer. "
                 "Try one of the sample questions, or set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
             ) from e
-        spent(st, s, user, free)
         return result
 
     @app.get("/api/conversations")
@@ -528,9 +547,9 @@ def create_app(state: AppState) -> FastAPI:
             if free_plan(st, user):
                 raise HTTPException(402, "writing a new anatomy needs a subscription")
             _, _, chunks, commentary, _ = _daf_text(st, ref)
-            spend(st, s, user)
             try:
-                written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
+                with model_call(st, s, user):
+                    written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
             except MissingRecordingError as e:
                 raise HTTPException(
                     503,
@@ -662,17 +681,16 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/cards/suggest")
     def suggest(body: ProgressIn, user: Me, s: Db, st: State) -> list[dict[str, str]]:
-        free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)
         try:
-            result: list[dict[str, str]] = guarded(
-                lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
-            )
+            with model_call(st, s, user):
+                result: list[dict[str, str]] = guarded(
+                    lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
+                )
         except (SefariaError, DafError) as e:
             raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
             raise HTTPException(503, "No API key is configured, so cards cannot be suggested.") from e
-        spent(st, s, user, free)
         return result
 
     @app.post("/api/cards/{card_id}/review")
