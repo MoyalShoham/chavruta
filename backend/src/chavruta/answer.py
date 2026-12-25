@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from chavruta.corpus import Chunk
-from chavruta.llm import ANSWER_MODEL, LLM, MissingRecordingError, iter_recordings
+from chavruta.llm import ANSWER_MODEL, LLM, MissingRecordingError, ModelAnswerError, iter_recordings
 from chavruta.lookup import MAX_VERSES, Found, Plan, Planned, SefariaLookup, start_of
 from chavruta.mentions import Mention, named_in, unretrieved
 from chavruta.retrieval import Retriever, matches
@@ -240,7 +240,7 @@ def parse_answer(response: dict[str, Any], sources: Sequence[Source]) -> list[Se
                 continue
             i = int(c["search_result_index"])
             if not 0 <= i < len(sources):
-                raise ValueError(f"citation points at search result {i}, which was not sent")
+                raise ModelAnswerError(f"citation points at search result {i}, which was not sent")
             s = sources[i]
             start = int(c.get("start_block_index", 0))
             language = s.texts[start].language if start < len(s.texts) else "?"

@@ -36,7 +36,7 @@ def config(url: str) -> Config:
 def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
     cfg = config(empty_db)
     script = ScriptDirectory.from_config(cfg)
-    assert [r.revision for r in script.walk_revisions()] == ["0005", "0004", "0003", "0002", "0001"]
+    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(6, 0, -1)]
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models have something the migrations do not
 
@@ -71,4 +71,41 @@ def test_an_anatomy_written_before_reviews_becomes_a_draft_and_survives_the_way_
     command.upgrade(cfg, "head")
     with engine.begin() as c:
         assert c.execute(text("SELECT status FROM anatomies")).scalar_one() == "draft"
+    engine.dispose()
+
+
+def test_accounts_survive_reset_links_being_added_taken_back_and_added_again(empty_db: str) -> None:
+    cfg = config(empty_db)
+    command.upgrade(cfg, "0005")
+    engine = create_engine(empty_db)
+
+    def account() -> tuple[str, str]:
+        with engine.begin() as c:
+            return tuple(c.execute(text("SELECT username, password_hash FROM users")).one())
+
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (username, display_name, role, password_hash, created_at, plan)"
+                " VALUES ('rivka', 'Rivka', 'LEARNER', 'hash', now(), 'free')"
+            )
+        )
+    command.upgrade(cfg, "0006")
+    with engine.begin() as c:
+        assert c.execute(text("SELECT configured_hash FROM users")).scalar_one() is None
+        c.execute(
+            text(
+                "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at)"
+                " SELECT 'token', id, now(), now() FROM users"
+            )
+        )
+    command.downgrade(cfg, "0005")
+    with engine.begin() as c:
+        assert "password_resets" not in inspect(c).get_table_names()
+        assert "configured_hash" not in {x["name"] for x in inspect(c).get_columns("users")}
+        assert "anatomy_reports" in inspect(c).get_table_names()  # 0005 is still there
+    assert account() == ("rivka", "hash")
+    command.upgrade(cfg, "head")
+    command.check(cfg)
+    assert account() == ("rivka", "hash")
     engine.dispose()

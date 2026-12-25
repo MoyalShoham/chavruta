@@ -3,7 +3,8 @@ import type { ClosedStatus } from './types'
 export class ApiError extends Error {
   status: number
   closed: ClosedStatus | null
-  /** a machine-readable cause, where the server gives one: "budget" */
+  /** a machine-readable cause, where the server gives one ("budget"), or "offline": errors.ts has the
+   * words for each. `message` is the server's own text, for a log and not for the learner. */
   reason: string | null
 
   constructor(
@@ -19,6 +20,9 @@ export class ApiError extends Error {
   }
 }
 
+/** on what a guest may read: "guest" when that is how it was read (guests.py) */
+const VIEWER = 'X-Chavruta-Viewer'
+
 type ClosedListener = (status: ClosedStatus) => void
 const closedListeners = new Set<ClosedListener>()
 
@@ -28,12 +32,39 @@ export function onClosed(listener: ClosedListener): () => void {
   return () => closedListeners.delete(listener)
 }
 
+type GuestListener = (refused: boolean) => void
+const guestListeners = new Set<GuestListener>()
+
+/** Called when the server took a request for one of someone who is not signed in: it refused it for
+ * that (`refused`), or answered as it does a guest, with nothing personal. */
+export function onTakenForGuest(listener: GuestListener): () => void {
+  guestListeners.add(listener)
+  return () => guestListeners.delete(listener)
+}
+
+/** A name for one question. It is sent again with the question when the connection breaks, and the
+ * server then gives the answer it already has, and counts it once. (Not crypto.randomUUID, which a
+ * browser has only over https.) */
+export const newRequestId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = init.method ?? 'GET'
   const headers = new Headers(init.headers)
   if (method !== 'GET') headers.set('X-Chavruta-Client', 'web')
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  let response: Response
+  try {
+    response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  } catch (e) {
+    // no answer at all: the network is down, or the server is
+    throw new ApiError(0, e instanceof Error ? e.message : String(e), null, 'offline')
+  }
+  // not of /api/me, which is how the listener finds out for certain
+  if (path !== '/api/me' && (response.status === 401 || response.headers.get(VIEWER) === 'guest'))
+    guestListeners.forEach((l) => l(response.status === 401))
   if (response.status === 204) return undefined as T
   let body: unknown = null
   try {

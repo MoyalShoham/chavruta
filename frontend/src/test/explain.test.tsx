@@ -142,6 +142,7 @@ describe('explaining a line', () => {
         question: 'בבא מציעא צ״ד ע״א, שורה 4: הסבירי את השורה, עם רש״י ותוספות.',
         mode: 'explain',
         anchor_ref: 'Bava Metzia 94a:4',
+        request_id: expect.stringMatching(/^[0-9a-f]{32}$/),
       },
     ])
     expect(refresh).toHaveBeenCalled() // the free questions left
@@ -179,38 +180,68 @@ describe('explaining a line', () => {
   it.each([
     ['the quota ran out meanwhile', 402, {}, /השאלות החינמיות לתקופה הזו נוצלו/],
     ['the monthly budget is spent', 503, { reason: 'budget' }, /השאלות נגמרו לחודש הזה/],
-    ['too many questions in a short time', 429, {}, /שאלתם הרבה שאלות בזמן קצר/],
-    ['Sefaria or the model is down', 502, {}, /לא הצלחנו להביא את ההסבר כרגע/],
+    [
+      'too many questions in a short time',
+      429,
+      { reason: 'call_limit' },
+      /נשלחו הרבה שאלות בזמן קצר/,
+    ],
+    ['Sefaria is down', 502, { reason: 'sefaria' }, /הטקסט מספריא.*לא נספרה בשאלות החינם/],
+    ['the model is busy', 503, { reason: 'model_busy' }, /עומס אצל Claude.*לא נספרה בשאלות החינם/],
+    ['the server is not connected to Claude', 503, { reason: 'no_model' }, /הסבר לשורה/],
+    ['the server is down, by its proxy', 502, {}, /השרת לא עונה כרגע/],
   ])('says in Hebrew that %s', async (_, status, more, text) => {
     open(account(1), () => json({ detail: 'in English', ...more }, status))
     await userEvent.click(await button())
     await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.queryByText('in English')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(screen.queryByText(/in English/)).not.toBeInTheDocument()
   })
 
-  it('says it in plain words when the connection drops, and gets the answer the server kept', async () => {
+  it('sends the same question again on request, and shows the answer the server kept', async () => {
     const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
-    const replies = [dropped, dropped, () => json(answer('It was already explained.'))]
+    const replies = [
+      () => json({ detail: 'x', reason: 'model_busy' }, 503),
+      dropped, // with the answer on its way: the server counted and kept it
+      () => json({ detail: 'x', reason: 'still_answering' }, 409),
+      () => json(answer('It was already explained.')),
+    ]
     const user = account(1)
     open(user, () => replies.shift()!())
     await userEvent.click(await button())
     await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^לא הצלחנו להביא את ההסבר כרגע/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/עומס אצל Claude/)
+    await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^אין חיבור לאינטרנט/)
     expect(screen.queryByText(/Failed to fetch|TypeError/)).not.toBeInTheDocument()
 
     // it was the last free question: closed and opened, the line still offers to try again, not a plan
     user.usage!.left = 0
     await userEvent.click(await button())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(await button())
     expect(screen.queryByText(/השאלות החינמיות לתקופה הזו נוצלו/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/זה עולה שאלה אחת/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^לא הצלחנו להביא את ההסבר כרגע/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/עוד עונה על השאלה הזו/)
     await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }))
     expect(await screen.findByText(/It was already explained/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(posted).toHaveLength(3)
-    expect(new Set(posted.map((x) => JSON.stringify(x))).size).toBe(1) // the same question each time
+    expect(posted).toHaveLength(4)
+    // the same question each time, by its id: the server answers it once and counts it once
+    expect(new Set(posted.map((x) => JSON.stringify(x))).size).toBe(1)
+  })
+
+  it('goes back to the cost, or the plan, after a failure that trying again will not change', async () => {
+    const user = account(1)
+    open(user, () => json({ detail: 'x', reason: 'quota' }, 402))
+    await userEvent.click(await button())
+    await userEvent.click(screen.getByRole('button', { name: 'כן, הסבירו לי' }))
+    expect(await screen.findByText(/השאלות החינמיות לתקופה הזו נוצלו/)).toBeInTheDocument()
+    await userEvent.click(await button())
+    await userEvent.click(await button()) // on the next day
+    expect(screen.getByText(/זה עולה שאלה אחת מהשאלות החינמיות/)).toBeInTheDocument()
+    expect(posted).toHaveLength(1)
   })
 
   it('opens the source of a citation in its own answer', async () => {

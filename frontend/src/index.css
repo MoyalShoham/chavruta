@@ -3722,15 +3722,13 @@ tr.disabled {
 /* ---- a line explained in place ----------------------------------------------------------------- */
 
 .explained {
-  margin-block: var(--s-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   border-inline-start: 3px solid var(--gold-line);
   border-radius: var(--r-sm);
   background: var(--surface-2);
-}
-
-.explained > p {
-  margin: 0;
 }
 
 /* "not a source" is there to be read */
@@ -3749,25 +3747,6 @@ tr.disabled {
   gap: 6px;
 }
 
-.explained .explain-by {
-  margin-block-end: var(--s-2);
-}
-
-.explain-cost {
-  display: grid;
-  gap: var(--s-2);
-}
-
-.explain-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
-.explained .btn {
-  min-height: 40px;
-}
-
 /* ---- review of a written anatomy ---- */
 
 .an-review {
@@ -3781,11 +3760,10 @@ tr.disabled {
   font-size: var(--fs-sm);
 }
 
-.an-review p {
+.an-review > p {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
 }
 
 .an-review-draft {
@@ -3798,7 +3776,7 @@ tr.disabled {
   color: var(--success);
 }
 
-.an-review p > svg {
+.an-review > p > svg {
   flex: none;
 }
 
@@ -3841,7 +3819,6 @@ tr.disabled {
 .an-review .btn,
 .an-reports .btn,
 .an-reports .ghost,
-.an-step-review .btn,
 .an-step-review .ghost,
 .an-step-review input {
   min-height: 40px;
@@ -3860,9 +3837,4 @@ tr.disabled {
   gap: 4px;
   font-size: var(--fs-sm);
   color: var(--ink-2);
-}
-
-.an-step-review .row {
-  display: flex;
-  gap: var(--s-2);
 }

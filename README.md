@@ -67,8 +67,9 @@ docker compose up --build
 1. Open http://localhost:3200. The page is up at once and shows that the library is loading.
 2. The first start loads the corpus snapshot and its precomputed vectors from `backend/corpus/`, so
    nothing has to be embedded. The one-time image build downloads about 3 GB of model weights.
-3. Sign in as `learner`, or as `admin` for the library dashboard. The passwords are generated on the
-   first run, into `secrets/learner_password` and `secrets/admin_password`.
+3. Read any daf at once, with no account. To ask questions and keep notes, sign in as `learner`, or as
+   `admin` for the library dashboard. The passwords are generated on the first run, into
+   `secrets/learner_password` and `secrets/admin_password`.
 
 To serve it beyond your own machine, set the Shabbat location, back it up, or run it without
 Docker, see the [self-hosting guide](docs/self-hosting.md).
@@ -83,6 +84,8 @@ Configuration (see `.env.example`):
 - **Anatomy of a sugya:** Berakhot 37b, Bava Batra 6a and 6b and Bava Metzia 94a open with theirs,
   with no key. "Map this sugya" on any other amud needs the API key and `CHAVRUTA_LLM_MODE=live`; without them
   it says so. Each amud is written once, for about $0.15, and kept in the database for everyone.
+- **Reading without an account:** on by default, so a link to a daf opens for whoever gets it, with the
+  dictionary. It never reaches the model. `CHAVRUTA_GUEST_READING=false` asks for a sign-in on every screen.
 - **Subscriptions, for a public server:** `CHAVRUTA_SIGNUP=true` lets anyone open an account, and
   `CHAVRUTA_BILLING=true` limits accounts without a subscription to reading and a few questions a
   day, with payments through Paddle. See
@@ -320,7 +323,9 @@ flowchart LR
 
   Model weights are fetched at image build time, and the running app is offline from Hugging Face.
 - **Limits:** model calls per account (60 an hour, 300 a day by default); login throttling per
-  client and username.
+  client and username; reading without an account, per address.
+- **Accounts:** every API route needs one unless it is on a short list of reading routes. A forgotten
+  password is reset with a one-time link that the admin makes and passes on.
 
 Design choices and what was rejected: [docs/decisions.md](docs/decisions.md).
 
@@ -367,8 +372,8 @@ Design choices and what was rejected: [docs/decisions.md](docs/decisions.md).
   reranker or a hosted one.
 - **Generated secrets** in `./secrets` are readable by any local user of the machine running
   compose. They are meant for a personal deployment.
-- **Single household, no SSO.** Two local accounts, server-side sessions, no MFA or per-user
-  administration.
+- **Small groups, no SSO.** Local accounts with server-side sessions. No MFA, and the app sends no
+  mail: a forgotten password needs the admin (decisions §28).
 - **Next:**
   - more works with open translations, chosen by what learners look up most;
   - a second annotator for the question set;

@@ -1,11 +1,13 @@
 import { ChevronDown, Lightbulb, Sparkles } from 'lucide-react'
-import { useId, useRef, useState, type ReactNode } from 'react'
-import { useAccount } from '../account'
-import { api, post } from '../api'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useAccount, useForget } from '../account'
+import { api, ApiError, newRequestId, post } from '../api'
+import { explain } from '../errors'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation } from '../types'
 import { AnswerView } from './AnswerView'
-import { problemOf, ProblemNotice, QuotaLine, Upgrade, type Problem } from './Plan'
+import { useNeedsAccount, type Stops } from './Guest'
+import { ModelNotice, QuotaLine, Upgrade } from './Plan'
 
 interface Props {
   refName: string
@@ -16,89 +18,102 @@ interface Props {
   /** the conversation that holds an explanation this learner already has */
   saved?: number | undefined
   /** what else can be done with the line, behind "more" on a phone */
-  children: ReactNode
+  children: (stops: Stops) => ReactNode
 }
 
 /**
  * What a learner can do with one line. Explaining it is first, and opens under the line. It is a
  * question to the model like any other, so a free account sees what it costs before it is asked,
- * and an explanation it already has opens again without asking.
+ * and an explanation it already has opens again without asking. A guest sees the same buttons, and
+ * each says what it takes.
  */
 export function LineActions({ refName, label, gemara, saved, children }: Props) {
   const { t } = useI18n()
-  const { user, refresh } = useAccount()
+  const { user, away, refresh } = useAccount()
+  const { need, stops, prompt } = useNeedsAccount()
   const [view, setView] = useState<'closed' | 'cost' | 'open'>('closed')
   const [busy, setBusy] = useState(false)
   const [answer, setAnswer] = useState<Answer | null>(null)
-  const [problem, setProblem] = useState<Problem | null>(null)
+  const [failed, setFailed] = useState<{ error: unknown; again: () => void } | null>(null)
   const [more, setMore] = useState(false)
   const panel = useId()
   const others = useId()
   const usage = user?.usage
-  // the choice of the cost goes away once made: the keyboard goes back to the line's button
   const opener = useRef<HTMLButtonElement>(null)
+  // an answer that comes after the one who asked has left is not shown to whoever is here now
+  const turn = useRef(0)
 
-  const last = useRef<() => Promise<Answer | null>>(null)
-  const show = (read: () => Promise<Answer | null>) => {
-    last.current = read
+  const show = (read: () => Promise<Answer>) => {
+    const mine = ++turn.current
+    const here = (then: () => void) => mine === turn.current && then()
+    // the button that led here goes away: the keyboard stays with the line
+    opener.current?.focus({ preventScroll: true })
     setView('open')
     setBusy(true)
-    setProblem(null)
+    setFailed(null)
     read()
-      .then((a) => (a ? setAnswer(a) : setProblem({ text: t('explainFailed') })))
-      // also with no answer at all, as when the connection drops
-      .catch((e: unknown) => setProblem(problemOf(e, t, t('explainFailed'))))
-      .finally(() => setBusy(false))
+      .then((a) => here(() => setAnswer(a)))
+      .catch((error: unknown) => here(() => setFailed({ error, again: () => show(read) })))
+      .finally(() => here(() => setBusy(false)))
   }
 
-  const ask = () =>
-    show(
-      () =>
-        post<Answer>('/api/ask', {
-          question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
-          mode: 'explain',
-          anchor_ref: refName,
-        }).finally(refresh), // the free questions left
-    )
+  const kept = async (id: number) => {
+    const c = await api<Conversation>(`/api/conversations/${id}`)
+    const found = c.messages.find((m) => m.answer?.status === 'answered')?.answer
+    if (!found) throw new ApiError(404, 'no answer in that conversation', null, 'not_found')
+    return found
+  }
 
-  const openSaved = (id: number) =>
-    show(() =>
-      api<Conversation>(`/api/conversations/${id}`).then(
-        (c) => c.messages.find((m) => m.answer?.status === 'answered')?.answer ?? null,
-      ),
-    )
+  /** "Try again" sends this very question once more, with no word on its cost: the first may have been
+   * answered with nobody there to read it. The server then gives that answer, and counts it once. */
+  const ask = () => {
+    const question = {
+      question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
+      mode: 'explain',
+      anchor_ref: refName,
+      request_id: newRequestId(),
+    }
+    show(() => post<Answer>('/api/ask', question).finally(refresh)) // the free questions left
+  }
 
-  // The same request once more, with no word on its cost: the first may have reached the server and
-  // been answered with nobody there to read it, and then this one gets that answer and is not counted.
-  const again = () => last.current && show(last.current)
+  const problem = failed && explain(failed.error)
+  /** closed and opened, a question that can still get its answer is where it was, not at its cost */
+  const goesOn = !!problem && !!(problem.retry || problem.signIn)
 
   const start = () => {
-    if (answer || busy || (problem && problem !== 'plan')) setView('open')
-    else if (saved !== undefined) openSaved(saved)
+    if (answer || busy) setView('open')
+    else if (saved !== undefined) show(() => kept(saved))
+    else if (goesOn) setView('open')
     else if (usage) {
       refresh()
-      setProblem(null)
+      setFailed(null)
       setView('cost')
     } else ask()
   }
 
+  // what they had explained is read a moment after they sign in: it opens, and costs nothing
+  useEffect(() => {
+    if (view === 'cost' && saved !== undefined) show(() => kept(saved))
+  }, [saved])
+
+  useForget(() => {
+    turn.current += 1
+    setView('closed')
+    setBusy(false)
+    setAnswer(null)
+    setFailed(null)
+  })
+
   return (
     <>
-      <div id={panel} aria-live="polite">
+      <div id={panel} aria-live="polite" hidden={!!away}>
         {view === 'cost' && usage && usage.left <= 0 && <Upgrade reason="quota" />}
         {view === 'cost' && usage && usage.left > 0 && (
-          <div className="explained explain-cost">
+          <div className="explained">
             <p>{t('explainCost')}</p>
             <QuotaLine />
-            <div className="explain-choice">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  opener.current?.focus()
-                  ask()
-                }}
-              >
+            <div className="notice-actions">
+              <button type="button" className="btn" onClick={ask}>
                 {t('explainGo')}
               </button>
               <button
@@ -114,44 +129,42 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
             </div>
           </div>
         )}
-        {view === 'open' && (
+        {view === 'open' && busy && (
           <div className="explained">
-            {busy && <p className="muted small">{t('explaining')}</p>}
-            {!busy && problem && (
-              <>
-                <ProblemNotice problem={problem} />
-                {problem !== 'plan' && (
-                  <button type="button" className="btn secondary" onClick={again}>
-                    {t('tryAgain')}
-                  </button>
-                )}
-              </>
-            )}
-            {answer && (
-              <>
-                <p className="muted small explain-by">
-                  <Sparkles size={13} aria-hidden="true" />
-                  {t('explainBy')}
-                </p>
-                <AnswerView answer={answer} idPrefix={panel} compact />
-              </>
-            )}
+            <p className="muted small">{t('explaining')}</p>
+          </div>
+        )}
+        {view === 'open' && !busy && failed && (
+          <ModelNotice error={failed.error} onRetry={failed.again} />
+        )}
+        {view === 'open' && answer && (
+          <div className="explained">
+            <p className="muted small explain-by">
+              <Sparkles size={13} aria-hidden="true" />
+              {t('explainBy')}
+            </p>
+            <AnswerView answer={answer} idPrefix={panel} compact />
           </div>
         )}
       </div>
+      {prompt}
       <div className="segment-actions">
         <button
           ref={opener}
           type="button"
           className="ghost explain-btn"
-          aria-expanded={view !== 'closed'}
+          aria-expanded={view !== 'closed' || need === 'explain'}
           aria-controls={panel}
-          onClick={() => (view === 'closed' ? start() : setView('closed'))}
+          onClick={(e) => {
+            if (stops('explain', e.currentTarget)) return
+            if (view === 'closed') start()
+            else setView('closed')
+          }}
         >
           <Lightbulb size={16} aria-hidden="true" />
           {t(gemara ? 'explainLine' : 'explainPassage')}{' '}
           <span className="sr-only">{refName.split(':').slice(-1)[0]}</span>
-          {(answer?.status === 'answered' || saved !== undefined) && (
+          {!away && (answer?.status === 'answered' || saved !== undefined) && (
             <span className="tag">{t('explainKept')}</span>
           )}
         </button>
@@ -166,7 +179,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
           <ChevronDown size={15} className="chev" aria-hidden="true" />
         </button>
         <div id={others} className={more ? 'more-actions open' : 'more-actions'}>
-          {children}
+          {children(stops)}
         </div>
       </div>
     </>

@@ -11,11 +11,13 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
+import { Personal, useAccount, useForget } from '../account'
 import { api, ApiError, del, post, put, query } from '../api'
+import { useAttempt } from '../errors'
 import { dirOf, useI18n } from '../i18n'
 import { remember, remembered } from '../remember'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
@@ -23,8 +25,10 @@ import { amudLabel } from '../ui'
 import { AnatomyPanel } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
+import { ErrorNotice } from './ErrorNotice'
+import { useNeedsAccount, type Stops } from './Guest'
 import { LineActions } from './LineActions'
-import { problemOf, ProblemNotice, type Problem } from './Plan'
+import { ModelNotice } from './Plan'
 
 interface Props {
   initialRef: string
@@ -46,112 +50,195 @@ export function sectionOf(ref: string): string {
   return i === -1 ? ref : ref.slice(0, i)
 }
 
-function NoteEditor({ refName, onSaved }: { refName: string; onSaved: () => void }) {
+function NoteEditor({
+  refName,
+  stops,
+  onSaved,
+}: {
+  refName: string
+  stops: Stops
+  onSaved: () => void
+}) {
   const { t } = useI18n()
   const [body, setBody] = useState('')
   const [open, setOpen] = useState(false)
+  const { failed, attempt } = useAttempt()
+  useForget(() => {
+    setOpen(false)
+    setBody('')
+  })
   if (!open)
     return (
-      <button type="button" className="ghost" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="ghost"
+        onClick={(e) => stops('note', e.currentTarget) || setOpen(true)}
+      >
         <StickyNote size={15} aria-hidden="true" />
         {t('addNote')}
       </button>
     )
+  const save = () =>
+    attempt(() =>
+      post<Note>('/api/notes', { ref: refName, body }).then(() => {
+        setBody('')
+        setOpen(false)
+        onSaved()
+      }),
+    )
   return (
-    <form
-      className="note-editor"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void post<Note>('/api/notes', { ref: refName, body }).then(() => {
-          setBody('')
-          setOpen(false)
-          onSaved()
-        })
-      }}
-    >
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        dir="auto"
-        rows={2}
-        aria-label={t('addNote')}
-      />
-      <button type="submit" disabled={!body.trim()}>
-        {t('save')}
-      </button>
-      <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
-        {t('cancel')}
-      </button>
-    </form>
+    <Personal>
+      <form
+        className="note-editor"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          dir="auto"
+          rows={2}
+          aria-label={t('addNote')}
+        />
+        <button type="submit" disabled={!body.trim()}>
+          {t('save')}
+        </button>
+        <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+          {t('cancel')}
+        </button>
+        {failed && <ErrorNotice error={failed.error} onRetry={save} />}
+      </form>
+    </Personal>
   )
 }
 
-function CardMaker({ refName }: { refName: string }) {
+function NoteItem({ note, onChanged }: { note: Note; onChanged: () => Promise<void> }) {
+  const { t } = useI18n()
+  const { failed, attempt } = useAttempt()
+  return (
+    <>
+      <div className="note" dir="auto">
+        <StickyNote size={16} aria-hidden="true" />
+        <span className="note-body">{note.body}</span>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('delete')}
+          title={t('delete')}
+          onClick={() => attempt(() => del(`/api/notes/${note.id}`).then(onChanged))}
+        >
+          <Trash2 size={15} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('edit')}
+          title={t('edit')}
+          onClick={() => {
+            const body = window.prompt(t('edit'), note.body)
+            if (body)
+              attempt(() => put(`/api/notes/${note.id}`, { ref: note.ref, body }).then(onChanged))
+          }}
+        >
+          <Pencil size={15} />
+        </button>
+      </div>
+      {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
+    </>
+  )
+}
+
+function CardMaker({ refName, stops }: { refName: string; stops: Stops }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [front, setFront] = useState('')
   const [back, setBack] = useState('')
   const [suggested, setSuggested] = useState<{ front: string; back: string }[]>([])
   const [message, setMessage] = useState<string | null>(null)
+  const { failed, attempt } = useAttempt()
+  const { user, refresh } = useAccount()
+  useForget(() => {
+    setOpen(false)
+    setFront('')
+    setBack('')
+    setSuggested([])
+    setMessage(null)
+  })
   if (!open)
     return (
-      <button type="button" className="ghost" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="ghost"
+        onClick={(e) => stops('cards', e.currentTarget) || setOpen(true)}
+      >
         <Layers size={15} aria-hidden="true" />
         {t('makeCards')}
       </button>
     )
-  const add = (f: string, b: string, origin: string) =>
-    post<Card>('/api/cards', { ref: refName, front: f, back: b, origin }).then(() =>
-      setMessage('✓'),
+  const add = (f: string, b: string, origin: string) => {
+    setMessage(null)
+    attempt(() =>
+      post<Card>('/api/cards', { ref: refName, front: f, back: b, origin }).then(() =>
+        setMessage('✓'),
+      ),
     )
+  }
   return (
-    <div className="card-maker">
-      <input
-        value={front}
-        onChange={(e) => setFront(e.target.value)}
-        placeholder={t('question')}
-        dir="auto"
-      />
-      <input
-        value={back}
-        onChange={(e) => setBack(e.target.value)}
-        placeholder={t('answer')}
-        dir="auto"
-      />
-      <button
-        type="button"
-        className="btn"
-        disabled={!front.trim() || !back.trim()}
-        onClick={() => void add(front, back, 'manual')}
-      >
-        {t('addCard')}
-      </button>
-      <button
-        type="button"
-        className="btn secondary"
-        onClick={() =>
-          void post<{ front: string; back: string }[]>('/api/cards/suggest', { unit: refName })
-            .then(setSuggested)
-            .catch((e: unknown) => setMessage(e instanceof ApiError ? e.message : String(e)))
-        }
-      >
-        {t('suggestCards')}
-      </button>
-      {suggested.map((s) => (
-        <div key={s.front} className="suggested" dir="auto">
-          <strong>{s.front}</strong> — {s.back}{' '}
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('addCard')}
-            onClick={() => void add(s.front, s.back, 'suggested')}
-          >
-            <Plus size={15} />
-          </button>
-        </div>
-      ))}
-      {message && <span className="muted">{message}</span>}
-    </div>
+    <Personal>
+      <div className="card-maker">
+        <input
+          value={front}
+          onChange={(e) => setFront(e.target.value)}
+          placeholder={t('question')}
+          dir="auto"
+        />
+        <input
+          value={back}
+          onChange={(e) => setBack(e.target.value)}
+          placeholder={t('answer')}
+          dir="auto"
+        />
+        <button
+          type="button"
+          className="btn"
+          disabled={!front.trim() || !back.trim()}
+          onClick={() => add(front, back, 'manual')}
+        >
+          {t('addCard')}
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() =>
+            attempt(() =>
+              post<{ front: string; back: string }[]>('/api/cards/suggest', { unit: refName })
+                .then(setSuggested)
+                .then(refresh),
+            )
+          }
+        >
+          {t('suggestCards')}
+        </button>
+        {suggested.map((s) => (
+          <div key={s.front} className="suggested" dir="auto">
+            <strong>{s.front}</strong> — {s.back}{' '}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('addCard')}
+              onClick={() => add(s.front, s.back, 'suggested')}
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+        ))}
+        {user?.usage && <p className="muted small">{t('suggestCost')}</p>}
+        {message && <span className="muted">{message}</span>}
+        {failed && <ModelNotice error={failed.error} onRetry={failed.again} />}
+      </div>
+    </Personal>
   )
 }
 
@@ -164,6 +251,8 @@ export function SugyaView({
   isAdmin = false,
 }: Props) {
   const { t, lang } = useI18n()
+  const { guest, session } = useAccount()
+  const { stops, prompt, clear } = useNeedsAccount()
   const [works, setWorks] = useState<WorkInfo[]>([])
   const [shas, setShas] = useState<Shas | null>(null)
   const [ref, setRefState] = useState(sectionOf(initialRef))
@@ -179,15 +268,16 @@ export function SugyaView({
   const [sugya, setSugya] = useState<Sugya | null>(null)
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
+  const [linksFailed, setLinksFailed] = useState(false)
   const [lookup, setLookup] = useState<OpenWord | null>(null)
   const [wordHint, setWordHint] = useState(() => !remembered('chavruta-word-opened'))
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [show, setShow] = useState({ translation: true, Rashi: true, Tosafot: false })
   const [anatomyOn, setAnatomyOn] = useState(true)
   const [step, setStep] = useState(initialStep)
   const [written, setWritten] = useState<Anatomy | null>(null)
   const [writing, setWriting] = useState(false)
-  const [anatomyProblem, setAnatomyProblem] = useState<Problem | null>(null)
+  const [anatomyError, setAnatomyError] = useState<unknown>(null)
 
   useEffect(() => {
     void api<WorkInfo[]>('/api/works')
@@ -198,26 +288,42 @@ export function SugyaView({
       .catch(() => undefined)
   }, [])
 
+  // an answer about a daf that was left, or for someone who signed out, comes too late to be shown
+  const reading = useRef(0)
+  const linking = useRef(0)
   const load = (r: string) => {
+    const mine = ++reading.current
+    const here = () => mine === reading.current
     setLoading(true)
     return api<Sugya>(`/api/sugya?${query({ ref: r })}`)
       .then((s) => {
+        if (!here()) return
         setSugya(s)
         setError(null)
         if (s.ref !== r) setRef(s.ref) // a whole daf ("Arakhin 14") opens on its first amud
       })
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : String(e)))
-      .finally(() => setLoading(false))
+      .catch((e: unknown) => {
+        if (here()) setError(e)
+      })
+      .finally(() => {
+        if (here()) setLoading(false)
+      })
+  }
+
+  const loadLinks = () => {
+    const mine = ++linking.current
+    setLinks(null)
+    setLinksFailed(false)
+    void api<Links>(`/api/links?${query({ ref })}`)
+      .then((x) => mine === linking.current && setLinks(x))
+      .catch(() => mine === linking.current && setLinksFailed(true))
   }
 
   useEffect(() => {
-    setLinks(null)
     setLookup(null)
     setWordHint(!remembered('chavruta-word-opened'))
     void load(ref)
-    void api<Links>(`/api/links?${query({ ref })}`)
-      .then(setLinks)
-      .catch(() => setLinks(null))
+    loadLinks()
   }, [ref])
 
   const openWord = useCallback((w: OpenWord) => {
@@ -225,6 +331,25 @@ export function SugyaView({
     remember('chavruta-word-opened') // the hint stays until the next daf, so the lines do not jump
   }, [])
   const closeLookup = useCallback(() => setLookup(null), [])
+
+  // Someone signed in or out over the open daf. Their notes, the lines they had explained and what an
+  // account is told of an anatomy leave the screen with them, and are read again for whoever is here.
+  useForget(() => {
+    setSugya((s) => s && { ...s, notes: [], explained: {} })
+    setWritten((w) =>
+      w?.review ? { ...w, review: { ...w.review, reviewedBy: null, reports: [] } } : w,
+    )
+    setAnatomyError(null)
+  })
+  const readIn = useRef(session)
+  useEffect(() => {
+    if (readIn.current === session) return
+    readIn.current = session
+    void load(ref)
+    if (linksFailed) loadLinks()
+    if (sugya && !anatomyOf(sugya.ref)) readWritten(sugya.ref)
+  }, [session])
+
   const work = works.find((w) => w.title === sugya?.work)
   const tractate = shas?.tractates.find(
     (x) => ref.startsWith(`${x.title} `) && x.amudim.includes(ref.slice(x.title.length + 1)),
@@ -268,11 +393,13 @@ export function SugyaView({
   }, [sugya?.ref, ref, at, !!anatomy])
   const canWrite = !!sugya && !handMade && !!shas && !!tractate && sugya.ref === ref
 
+  // what a guest was told of one amud is never on the screen with the next
+  useLayoutEffect(clear, [sugya?.ref])
   useEffect(() => {
     if (!sugya) return
     setStep(pendingStep.current ?? 0)
     pendingStep.current = null
-    setAnatomyProblem(null)
+    setAnatomyError(null)
     if (anatomyOf(sugya.ref)) return
     readWritten(sugya.ref)
   }, [sugya?.ref])
@@ -289,13 +416,13 @@ export function SugyaView({
   const writeAnatomy = () => {
     if (!sugya) return
     setWriting(true)
-    setAnatomyProblem(null)
+    setAnatomyError(null)
     void post<AnatomyResponse>('/api/anatomy', { ref: sugya.ref })
       .then((r) => {
         setWritten(fromApi(r))
         setAnatomyOn(true)
       })
-      .catch((e: unknown) => setAnatomyProblem(problemOf(e, t)))
+      .catch(setAnatomyError)
       .finally(() => setWriting(false))
   }
 
@@ -416,7 +543,7 @@ export function SugyaView({
                 className="chip an-chip"
                 title={t('makeAnatomyTitle')}
                 disabled={writing}
-                onClick={writeAnatomy}
+                onClick={(e) => stops('anatomy', e.currentTarget) || writeAnatomy()}
               >
                 <Sparkles size={14} aria-hidden="true" />
                 {t('makeAnatomy')}
@@ -431,14 +558,25 @@ export function SugyaView({
           {t('makeAnatomyExplain')}
         </p>
       )}
-      {error && <div className="notice notice-error">{error}</div>}
+      {error !== null && (
+        <ErrorNotice
+          error={error}
+          onRetry={() => {
+            void load(ref)
+            loadLinks()
+          }}
+        />
+      )}
       {writing && (
         <p className="muted small an-writing" role="status">
           <Sparkles size={14} aria-hidden="true" />
           {t('makingAnatomy')}
         </p>
       )}
-      {anatomyProblem && <ProblemNotice problem={anatomyProblem} reason="anatomy" />}
+      {anatomyError !== null && (
+        <ModelNotice error={anatomyError} onRetry={writeAnatomy} reason="anatomy" />
+      )}
+      {prompt}
       {loading && tractate && !shas?.library.includes(tractate.title) && (
         <p className="muted small" role="status">
           {t('readingDaf')}
@@ -492,7 +630,7 @@ export function SugyaView({
             {sugya.segments.map((seg) => {
               const he = seg.texts.find((x) => x.language === 'he')
               const en = seg.texts.find((x) => x.language === 'en')
-              const notes = sugya.notes.filter((n) => n.ref === seg.ref)
+              const notes = guest ? [] : sugya.notes.filter((n) => n.ref === seg.ref)
               const commentary = seg.commentary.filter(
                 (c) =>
                   ((c.work.startsWith('Rashi') && show.Rashi) ||
@@ -545,52 +683,38 @@ export function SugyaView({
                         )}
                       </p>
                     ))}
-                    {notes.map((n) => (
-                      <div key={n.id} className="note" dir="auto">
-                        <StickyNote size={16} aria-hidden="true" />
-                        <span className="note-body">{n.body}</span>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={t('delete')}
-                          title={t('delete')}
-                          onClick={() => void del(`/api/notes/${n.id}`).then(() => load(ref))}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={t('edit')}
-                          title={t('edit')}
-                          onClick={() => {
-                            const body = window.prompt(t('edit'), n.body)
-                            if (body)
-                              void put(`/api/notes/${n.id}`, { ref: n.ref, body }).then(() =>
-                                load(ref),
-                              )
-                          }}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                      </div>
-                    ))}
+                    <Personal>
+                      {notes.map((n) => (
+                        <NoteItem key={n.id} note={n} onChanged={() => load(ref)} />
+                      ))}
+                    </Personal>
                     <LineActions
                       refName={seg.ref}
                       label={segLabel(seg.ref)}
                       gemara={!!shown}
-                      saved={sugya.explained?.[seg.ref]}
+                      saved={guest ? undefined : sugya.explained?.[seg.ref]}
                     >
-                      <NoteEditor refName={seg.ref} onSaved={() => void load(ref)} />
-                      <CardMaker refName={seg.ref} />
-                      <button
-                        type="button"
-                        className="ghost"
-                        onClick={() => onChavruta(seg.ref, segLabel(seg.ref))}
-                      >
-                        <MessagesSquare size={15} aria-hidden="true" />
-                        {t('learnThis')}
-                      </button>
+                      {(stopped) => (
+                        <>
+                          <NoteEditor
+                            refName={seg.ref}
+                            stops={stopped}
+                            onSaved={() => void load(ref)}
+                          />
+                          <CardMaker refName={seg.ref} stops={stopped} />
+                          <button
+                            type="button"
+                            className="ghost"
+                            onClick={(e) =>
+                              stopped('chavruta', e.currentTarget) ||
+                              onChavruta(seg.ref, segLabel(seg.ref))
+                            }
+                          >
+                            <MessagesSquare size={15} aria-hidden="true" />
+                            {t('learnThis')}
+                          </button>
+                        </>
+                      )}
                     </LineActions>
                   </div>
                 </article>
@@ -622,6 +746,13 @@ export function SugyaView({
             </h3>
             {links ? (
               <ConnectionsMap links={links} onOpen={(r) => setRef(sectionOf(r))} />
+            ) : linksFailed ? (
+              <p className="muted small" role="status">
+                {t('linksFailed')}{' '}
+                <button type="button" className="link" onClick={loadLinks}>
+                  {t('tryAgain')}
+                </button>
+              </p>
             ) : (
               <p className="muted">…</p>
             )}

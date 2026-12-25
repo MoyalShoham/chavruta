@@ -34,6 +34,22 @@ export interface ClosedStatus {
   signup_code?: boolean
   /** a subscription is needed beyond the free quota */
   billing?: boolean
+  /** dapim and ready anatomies can be read without an account */
+  guest_reading?: boolean
+}
+
+/** An account as the admin's list shows it. */
+export interface AccountRow {
+  username: string
+  display_name: string
+  role: 'LEARNER' | 'ADMIN'
+  created_at: string
+}
+
+/** A one-time link to a new password: shown once, when it is made. */
+export interface ResetLink {
+  path: string
+  expires_at: string
 }
 
 export interface Citation {

@@ -11,9 +11,11 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
+import { useAccount } from '../account'
 import { api, query } from '../api'
 import { useI18n, type Key } from '../i18n'
 import type { WordLookup, WordRun } from '../types'
+import { ErrorNotice } from './ErrorNotice'
 
 /**
  * A Hebrew or Aramaic word with its niqqud, and the geresh or gershayim of an abbreviation (א״ל,
@@ -186,23 +188,29 @@ export function WordHint() {
 /** The dictionary card: the entries for the last word opened, Jastrow first. */
 export function WordCard({ open, onClose }: { open: OpenWord; onClose: () => void }) {
   const { t } = useI18n()
+  const { session } = useAccount()
   const { word, ref: refName, el } = open
   const [found, setFound] = useState<WordLookup | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [tries, setTries] = useState(0)
   const card = useRef<HTMLElement>(null)
   const title = useId()
 
   useEffect(() => {
     let live = true
     setFound(null)
-    setFailed(false)
+    setError(null)
     api<WordLookup>(`/api/words?${query({ word, ref: refName })}`)
       .then((x) => live && setFound(x))
-      .catch(() => live && setFailed(true))
+      .catch((e: unknown) => live && setError(e))
     return () => {
       live = false
     }
-  }, [word, refName])
+  }, [word, refName, tries])
+  // a guest who reached the limit, or whose session ended, signed in: the word is looked up now
+  useEffect(() => {
+    if (error !== null) setTries((n) => n + 1)
+  }, [session])
 
   // the reader goes back to the word they came from
   const close = useCallback(() => {
@@ -211,7 +219,9 @@ export function WordCard({ open, onClose }: { open: OpenWord; onClose: () => voi
   }, [onClose, el])
 
   useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && close()
+    // Escape closes what is on top: not the card under a dialog
+    const onKey = (e: globalThis.KeyboardEvent) =>
+      e.key === 'Escape' && !document.querySelector('dialog[open]') && close()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
@@ -225,7 +235,7 @@ export function WordCard({ open, onClose }: { open: OpenWord; onClose: () => voi
     if (!over || !over.height || over.top > under.bottom) return
     if (over.left < under.right && over.right > under.left)
       window.scrollBy({ top: under.bottom - over.top + 24 })
-  }, [el, found, failed])
+  }, [el, found, error])
 
   const name = (lexicon: string) => {
     const key = LEXICONS[lexicon]
@@ -256,9 +266,9 @@ export function WordCard({ open, onClose }: { open: OpenWord; onClose: () => voi
           <X size={18} />
         </button>
       </header>
-      <div className="word-card-body" aria-live="polite" aria-busy={!found && !failed}>
-        {failed && <p className="notice notice-error">{t('noDictionary')}</p>}
-        {!found && !failed && <p className="muted small">{t('lookingUp')}</p>}
+      <div className="word-card-body" aria-live="polite" aria-busy={!found && error === null}>
+        {error !== null && <ErrorNotice error={error} onRetry={() => setTries((n) => n + 1)} />}
+        {!found && error === null && <p className="muted small">{t('lookingUp')}</p>}
         {found?.abbreviation && <p className="muted">{t('abbreviation')}</p>}
         {found && !found.abbreviation && found.entries.length === 0 && (
           <p className="muted">

@@ -20,9 +20,21 @@ from chavruta.hebcal import Schedule
 from chavruta.library import Library, check_embeddings
 from chavruta.llm import LLM, AnthropicLLM, Mode, RecordingLLM
 from chavruta.lookup import SefariaLookup
-from chavruta.net import install_socket_guard
+from chavruta.net import http_client, install_socket_guard
 from chavruta.sefaria import SefariaClient
 from chavruta.services import CallLimit, Throttle, ensure_users, load_strictness
+
+#: Someone waits for whatever the app asks Sefaria, and a thread of the server waits with them.
+SEFARIA_TIMEOUT, SEFARIA_CONNECT = 15.0, 5.0
+
+
+def sefaria_client(settings: Settings) -> SefariaClient:
+    return SefariaClient(
+        cache_dir=settings.data_dir / "sefaria-cache",
+        client=http_client(SEFARIA_TIMEOUT, SEFARIA_CONNECT),
+        min_interval=0.1,
+        max_cache_bytes=settings.sefaria_cache_mb * 1_000_000,
+    )
 
 
 def make() -> FastAPI:
@@ -41,7 +53,7 @@ def make() -> FastAPI:
     if live is not None and settings.model_budget_per_month is not None:
         live = BudgetLLM(live, sessions, settings.model_budget_per_month, lambda: datetime.now(tz).date())
     llm = RecordingLLM(settings.recordings_dir, settings.llm_mode, live)
-    sefaria = SefariaClient(cache_dir=settings.data_dir / "sefaria-cache", min_interval=0.1)
+    sefaria = sefaria_client(settings)
     bot = Chavruta(
         library.retriever,
         library.index,

@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND / "data"
     recordings_dir: Path = BACKEND / "eval" / "recordings" / "llm"
     llm_mode: Mode = Mode.REPLAY
+    #: How much of the disk the answers of Sefaria may take, in MB. Past it, the ones that were not read
+    #: for the longest time are removed, and read from Sefaria again when they are asked for (cache.py).
+    sefaria_cache_mb: int = Field(default=2048, ge=50)
     strictness: Strictness = Strictness.BALANCED
     relevance_threshold: float = 0.05
     #: Candidates the reranker scores per question: 20, chosen on dev (recall@10 71% against 74% at
@@ -70,6 +73,10 @@ class Settings(BaseSettings):
     #: With signup on: only someone who has this code may open an account. Unset, anyone may.
     signup_code: str | None = None
     signup_code_file: str | None = None
+    #: Reading without an account (guests.py): a daf with Rashi and Tosafot, its words in the dictionary,
+    #: its connections, the Daf Yomi and every anatomy already written. Anything that calls the model,
+    #: writes or is personal still needs one. Off, nothing opens before signing in.
+    guest_reading: bool = True
     #: Paddle Billing, the payment provider: it is a merchant of record that pays out to Israel.
     #: Without these, the subscribe button says that payments are not set up yet.
     paddle_api_key: str | None = None

@@ -32,6 +32,14 @@ class MissingRecordingError(LookupError):
     pass
 
 
+class NoKeyError(RuntimeError):
+    """The API is to be called and no key is configured."""
+
+
+class ModelAnswerError(ValueError):
+    """The model answered with something the code cannot use, or must not show."""
+
+
 class LLM(Protocol):
     def create(self, request: dict[str, Any]) -> dict[str, Any]:
         """Messages API request in, response JSON out."""
@@ -54,7 +62,12 @@ class AnthropicLLM:
         )
 
     def create(self, request: dict[str, Any]) -> dict[str, Any]:
-        response = self.client.messages.create(**request)
+        try:
+            response = self.client.messages.create(**request)
+        except TypeError as e:  # how the SDK says that it has no key, and only at the first call
+            if "authentication" not in str(e):
+                raise
+            raise NoKeyError("ANTHROPIC_API_KEY is not set") from e
         dumped: dict[str, Any] = response.model_dump(mode="json")
         return dumped
 

@@ -707,7 +707,8 @@ an address that can be sent to a friend.
   plan; an event older than the last one applied is ignored, since Paddle does not promise order.
   A plan stays for three days past its period while Paddle retries a failed renewal.
 - **Sign-up is a username and a password**, with the same hashing and sessions as the built-in
-  accounts, throttled per address. Email, password reset and Google sign-in are not built yet.
+  accounts, throttled per address. Email and Google sign-in are not built yet; a forgotten password is
+  reset with a link (§28).
 
 ## 22. A closed pilot: an invite code, and one budget for everyone
 
@@ -834,7 +835,8 @@ without leaving the daf.
   the quota is touched. If the first request is still running, the second waits for it (in memory, as
   the app is one process; at most two wait, the rest are told to try again in a moment). "Try again"
   sends the same request, with no word on its cost, and shows why in plain Hebrew, never the
-  browser's own error. Only an answer counts as an explanation: a refusal is asked again.
+  browser's own error. Only an answer counts as an explanation: after a refusal the line can be asked
+  about again. Any other question is held to one answer by its id (§29).
 - **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
   with four buttons a line the Gemara was hard to see.
 - **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
@@ -874,3 +876,157 @@ a mistake in any step; the admin sees the reports, corrects the words of a step,
 - **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no draft
   state and no report button; a visual editor for the parts and the machine; an answer to the learner
   who reported.
+
+## 27. Reading is open to guests, and closed by default in the code
+
+A learner sends a friend a link to a daf, and the friend sees a sign-in form for an app they know
+nothing about, with an invite code they do not have.
+
+**Chosen:**
+- **A guest reads; everything else needs an account.** Open: a daf with Rashi and Tosafot, its words in
+  the dictionary (§23), its connections, the lists of works and tractates, the Daf Yomi, and an anatomy
+  that is already written. Closed: asking, having a line explained (§25), chavruta mode, cards, notes,
+  plans, the admin screens, asking for a new anatomy, and reporting or correcting a mistake in one (§26),
+  because each one calls the model, writes something down, or is about a person.
+- **Closed by default.** One dependency (`gate`) runs before every route and refuses a guest unless the
+  route is named in `guests.py`. A route that someone adds and forgets to think about needs an account.
+  A test walks all the routes of the app and compares each one with the list, and another adds a route
+  that asks for nothing and finds it closed. The alternative, marking the closed routes, fails open.
+- **Guest reading never reaches the model.** The test reads every open route with a model that fails the
+  test when it is called, and with a database that is compared before and after.
+- **A guest can make the server fetch a daf from Sefaria,** so that is what is limited, and not reading:
+  120 requests to Sefaria a minute for one address and 300 for all guests together, counted only when a
+  request really goes out, so a daf in the cache is free. All requests of an address are held to 300 a
+  minute. An IPv6 address counts as its /64. It is the in-memory throttle that sign-in uses (§13).
+- **A place has one name, and a word is a whole word.** Every other spelling of a place ("Shabbat 2a:1-3",
+  "2a:001") would be another request and another file. So connections are read for a section or a line that
+  is there, under the name the app itself has for it, and a guest's word has to be one of the words of the
+  passage, not some letters out of it. This holds the places for accounts too. At first only the part
+  before the ":" was checked, and any run of letters passed for a word, so a guest could fill the disk.
+- **The cache has a size** (`CHAVRUTA_SEFARIA_CACHE_MB`, 2 GB). There is an end to what guests can ask for,
+  but it is far more than a small server has room for: a file for each line and each word of the Shas. Past
+  the limit, what was not read for the longest time is removed (`cache.py`), and is read from Sefaria again
+  when someone opens it. The recordings that the evaluation replays (§10) are kept by the same code with no
+  limit, and nothing there is ever removed.
+- **Few guests wait for Sefaria at the same time:** 8 over all, 4 from one address. A request holds one of
+  the server's 40 threads until Sefaria answers, so on a day that Sefaria hangs one address could stop the
+  app for everyone, learners who only read from the library included. The next guest does not queue. The
+  answer is `guest_busy`, "try again in a few seconds". The app waits 15 seconds for Sefaria, and not 30. No
+  request holds a connection to the database while it waits for Sefaria or for the model, an account's
+  neither, because there are 20 of those.
+- **A guest learns nothing about the users:** a daf comes without notes and without the lines that anyone
+  had explained. An anatomy says whether it was checked against the daf, and when, but the name of who
+  checked it goes only to an account, and the reports only to the admin. Who asked for it is told to
+  no one. When someone signs out over an open daf, the same things leave the screen with them. A cookie
+  that has expired reads as a guest, so an old link does not turn into an error. The answer says that it
+  was read that way (`X-Chavruta-Viewer: guest`), because an app that is still open would otherwise show
+  the daf without its notes and not say why: it checks the session at once, and says that it ended.
+- **What needs an account says so in place,** at the button that was pressed, with one button to sign in.
+  The sign-in opens as a dialog over the page, which is not unmounted: the daf, the step, the scroll and
+  the open boxes are there after it, with no address to remember and restore, and the focus is on the
+  button that was pressed. Back closes the dialog. The alternative, a sign-in page that returns to an
+  address, loses the line the guest was on. What was pressed is not done by itself after the sign-in: a
+  line explained costs one of the free questions, and that is said before it is asked.
+- **The first screen for a guest** is the one of §20 with other words above it and the ready anatomy
+  first. It says what this is in three sentences, that reading is free, and what an account adds.
+- **A setting turns it off** (`CHAVRUTA_GUEST_READING=false`), and then every route is as closed as it was
+  and the first screen is the sign-in.
+
+**Weak points:** the limits are per address and in memory, so a restart clears them, and a whole network
+behind one address shares one: a class that opens a daf nobody has read yet, all at once, sees "try again"
+until the first of them has it. Accounts have no such limits, and an account that asks for much can still
+hold many threads; in a pilot each one belongs to someone who was invited.
+
+## 28. A forgotten password: a one-time link, passed on by hand
+
+There was no way to change a password or to replace a forgotten one. The usual answer is a mail with a
+link, but the app sends no mail: it may only reach Sefaria, Hebcal and Claude's API (§11), and asks for no
+address.
+
+**Chosen:**
+- **The admin makes a link and passes it on** in whatever way they already talk to that person. A pilot is
+  a group that knows each other, so the admin is also the one who can tell who is asking. The link works
+  once, for 24 hours, and a new one cancels the one before.
+- **Only its hash is stored** (`password_resets`, migration 0006), like a session token, so a copy of
+  the database holds no link that works. The admin sees the link once, when it is made.
+- **The admin's own account gets no link in the app.** A session left open on some computer would otherwise
+  be enough to take the account over, with no need for its password, and to keep it after the session ends.
+  The answer says where the password is changed (`own_reset_link`).
+- **The token is after the `#`** (`/reset#...`). A browser does not send that part, so it is in no access
+  log and no Referer header. The page takes it out of the address bar as it reads it, and sends it in
+  the body of a POST. The app's own log names the account's number and never the token.
+- **The link is used up in one UPDATE** that also checks the time, so two people who hold it cannot both
+  use it. A new password that breaks the rules does not use it up.
+- **Whatever touches a password locks the account's row first** and looks at it again: a change that was
+  sent before a link was used, and is carried out after it, finds that the old password is not right any
+  more, and two links issued at the same moment leave one open.
+- **A new password ends the other sessions,** by a change, a link or the secret file, and cancels a link
+  that is still open. A password written into the file cancels it even when it is the one the account has
+  already, because whoever writes it there wants it to be the only way in. Whoever changes their own password stays signed in where they did it, and whoever
+  uses a link is signed in with it. Changing needs the current password. Both are throttled, 5 a minute.
+- **An operator's command** makes the same link (`python -m chavruta.reset_link admin`), because the one
+  who is locked out may be the admin. It needs the server itself, which already holds the database.
+- **The passwords in `secrets/` used to be written over the accounts at every start,** which would have
+  undone a change made in the app. The account now remembers the configured password it last took
+  (`configured_hash`), so a restart changes nothing, and writing another password into the file still
+  sets it.
+- **Usernames are matched without regard to capitals or spaces around them.** Phones capitalize the first
+  letter, and accounts are stored in lowercase, so people were locked out with the right password.
+
+**Not built:** the admin is not told when a link is used, and there is no second factor.
+
+## 29. Every failure has a reason, and the app has the words
+
+A learner saw the server's own English ("wrong username or password"), and when Claude's API was
+overloaded, a bare 500.
+
+**Chosen:**
+- **The server gives a `reason`, the app gives the sentence.** Every expected failure is answered as
+  `{"detail", "reason"}`, the shape the budget already had. `detail` is English for whoever reads the API.
+  The frontend goes by `reason` alone (`errors.ts`), in Hebrew and English: what happened, and what to do.
+  It never shows `detail`, not even for a reason it does not know. A test reads the reasons out of the
+  server's source and fails if the app has no words for one.
+- **One place turns a failure into a reason** (`problems.py`): handlers for the exceptions of Claude's API,
+  Sefaria, the budget and the rules of a form. A new route that calls the model gets them with no code.
+- **Claude's failures are told apart by what the learner can do.** Overloaded, too slow or unreachable: try
+  again, with a button. A bad key or no credit: trying again will not help, tell whoever runs the server;
+  reading goes on. A request that was refused: word it differently, and the question is put back in the
+  box. The operator finds the status and the request id in the log, with anything that looks like a key
+  taken out, and without the question.
+- **A failed call is not one of the free questions.** It is given back (§21), which is tested for each
+  failure, also when the first model call worked and the second did not, and the app says so. What the
+  first call cost still counts against the server's monthly budget, because it was paid. A conversation
+  that was opened for a question that failed is removed, so trying again does not leave empty ones.
+- **An answer can be written and not arrive:** a phone can drop the connection while Claude writes. The
+  question was then counted and kept, so sending it again must not ask or count it again. The app gives
+  each question an id (`request_id`), and sends the same id when it sends the question again, also when it
+  was typed again. The server keeps the id with the question, in the message's own JSON, so it takes no
+  migration; for an id that has an answer it returns that answer, a refusal too, before the quota is
+  touched. If the first request is still running the second waits for it, as for a line (§25), and past
+  two that wait the reason is `still_answering`. The id is the account's own, and is not part of what the
+  model is sent. The server settles this alone: the app used to look for a kept explanation by itself
+  before asking again, and no longer does. Suggested cards are not kept, so they have no id, and asking
+  for them again is another call.
+- **Every screen uses the same notice:** a question, a line explained, suggested cards, a new anatomy, the
+  dictionary, reports and corrections. Where the cause alone does not say what did not happen ("the
+  report was not sent"), that comes first.
+- **A question that failed stays on the screen,** and sending it again puts it in its own place.
+- **When the session has ended, the sign-in opens by itself** over the screen, from whatever was pressed: a
+  question, a note, a card, a report. Once the same person is back it goes on from there, with what was
+  typed; if someone else signs in, it does not. That is unlike a guest (§27), who has not yet said yes to
+  anything. The screen stays also on a server that is closed to guests, where it used to give way to the
+  sign-in page and take a half-written question with it. Closing the dialog leaves the message with its
+  button, and a line above the page.
+- **A session that ended with nobody pressing anything hides what is personal.** The app looks when the tab
+  is in view again, and every five minutes while it is, and by then someone else may be at a shared
+  computer. The daf stays, since anyone may read it. Notes, conversations, cards, plans, explained lines and
+  whatever was being written are hidden, not thrown away, and are back once the same person signs in. What
+  was just refused stays in view behind the sign-in, or it could not be seen what it goes on with; it is
+  hidden too at the next look.
+- **Another tab can sign someone else in,** since the tabs of a browser share the cookie. The app finds out
+  when the first tab is in view again, and starts it anew for that account: its notes, its plan, no
+  conversation or chavruta of the one before.
+- **No connection is a reason too** (`offline`), given by the app itself. While the server cannot be
+  reached, a line above the page says so, and what is open stays open.
+- **A form's error names the field, never the value,** because the value may be a password. FastAPI's own
+  answer repeats the input.

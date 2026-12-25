@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { door } from './strings/door'
 import type { Lang } from './types'
 
 const strings = {
@@ -34,13 +35,11 @@ const strings = {
   license: { he: 'רישיון', en: 'License' },
   version: { he: 'מהדורה', en: 'Version' },
   samples: { he: 'שאלות לדוגמה', en: 'Sample questions' },
-  chavrutaMode: { he: 'לימוד בחברותא', en: 'Chavruta mode' },
   chavrutaOn: {
     he: 'לומדים יחד על: ',
     en: 'Learning together on: ',
   },
   learnThis: { he: 'ללמוד בחברותא', en: 'Learn in chavruta' },
-  commentaries: { he: 'מפרשים', en: 'Commentaries' },
   translation: { he: 'תרגום', en: 'Translation' },
   connections: { he: 'קשרים', en: 'Connections' },
   inLibrary: { he: 'בספרייה', en: 'In the library' },
@@ -49,11 +48,14 @@ const strings = {
   addNote: { he: 'הוספת הערה', en: 'Add a note' },
   save: { he: 'שמירה', en: 'Save' },
   cancel: { he: 'ביטול', en: 'Cancel' },
-  close: { he: 'סגירה', en: 'Close' },
   delete: { he: 'מחיקה', en: 'Delete' },
   edit: { he: 'עריכה', en: 'Edit' },
   makeCards: { he: 'כרטיסי חזרה', en: 'Review cards' },
   suggestCards: { he: 'הצעת כרטיסים', en: 'Suggest cards' },
+  suggestCost: {
+    he: 'הצעת כרטיסים מ-Claude עולה שאלה אחת מהשאלות החינמיות. כרטיס שכותבים לבד לא עולה כלום.',
+    en: 'Cards suggested by Claude use one of your free questions. A card you write yourself costs nothing.',
+  },
   addCard: { he: 'הוספת כרטיס', en: 'Add card' },
   question: { he: 'שאלה', en: 'Question' },
   answer: { he: 'תשובה', en: 'Answer' },
@@ -100,15 +102,6 @@ const strings = {
   explaining: { he: 'רגע, ההסבר בדרך…', en: 'One moment, the explanation is on its way…' },
   explainBy: { he: 'הסבר של Claude · לא מקור', en: 'Explained by Claude · not a source' },
   explainKept: { he: 'שמור', en: 'Saved' },
-  explainFailed: {
-    he: 'לא הצלחנו להביא את ההסבר כרגע. אפשר לנסות שוב בעוד רגע.',
-    en: 'The explanation could not be fetched right now. Try again in a moment.',
-  },
-  tryAgain: { he: 'לנסות שוב', en: 'Try again' },
-  tooManyCalls: {
-    he: 'שאלתם הרבה שאלות בזמן קצר. אפשר להמשיך לשאול מאוחר יותר.',
-    en: 'You have asked a lot in a short time. You can ask more later.',
-  },
   more: { he: 'עוד', en: 'More' },
   draftNotReviewed: {
     he: 'טיוטה: עוד לא נבדקה בידי אדם מול הדף',
@@ -128,8 +121,8 @@ const strings = {
   reports: { he: 'דיווחים על טעויות', en: 'Reported mistakes' },
   noReports: { he: 'אין דיווחים שמחכים לטיפול.', en: 'No reports are waiting.' },
   reportsUnread: {
-    he: 'לא הצלחנו להביא את הדיווחים כרגע.',
-    en: 'The reports could not be fetched right now.',
+    he: 'הדיווחים לא נטענו.',
+    en: 'The reports did not load.',
   },
   wholeAnatomy: { he: 'כל האנטומיה', en: 'The whole anatomy' },
   step: { he: 'שלב', en: 'Step' },
@@ -141,19 +134,13 @@ const strings = {
     en: 'You can also say what it should be, and where it is written',
   },
   reportSent: { he: 'תודה, הדיווח נשלח.', en: 'Thank you, the report was sent.' },
-  reportFailed: {
-    he: 'הדיווח לא נשלח. אפשר לנסות שוב בעוד רגע.',
-    en: 'The report was not sent. Try again in a moment.',
-  },
+  reportFailed: { he: 'הדיווח לא נשלח.', en: 'The report was not sent.' },
   reportsWaiting: {
-    he: 'הדיווח לא נשלח: כבר יש הרבה דיווחים שלכם שמחכים לקריאה. תודה עליהם.',
-    en: 'The report was not sent: many of yours are already waiting to be read. Thank you for them.',
+    he: 'כבר יש הרבה דיווחים שלכם שמחכים לקריאה, ותודה עליהם. אפשר יהיה לשלוח עוד אחרי שנקרא אותם.',
+    en: 'Many of your reports are already waiting to be read. Thank you for them; you can send more once they are read.',
   },
   correctStep: { he: 'תיקון השלב', en: 'Correct this step' },
-  changeFailed: {
-    he: 'השינוי לא נשמר. אפשר לנסות שוב בעוד רגע.',
-    en: 'The change was not saved. Try again in a moment.',
-  },
+  changeFailed: { he: 'השינוי לא נשמר.', en: 'The change was not saved.' },
   field_kind: { he: 'סוג המהלך', en: 'Move' },
   field_who: { he: 'מי אומר', en: 'Who' },
   field_title: { he: 'כותרת', en: 'Title' },
@@ -277,7 +264,6 @@ const strings = {
   plans: { he: 'תוכניות לימוד', en: 'Study plans' },
   newPlan: { he: 'תוכנית חדשה', en: 'New plan' },
   perDay: { he: 'ביום', en: 'per day' },
-  today: { he: 'היום', en: 'Today' },
   done: { he: 'סיימתי', en: 'Done' },
   progress: { he: 'התקדמות', en: 'Progress' },
   closedTitle: { he: 'שבת שלום', en: 'Shabbat Shalom' },
@@ -318,7 +304,6 @@ const strings = {
     he: 'טקסט עם קו מקווקו אינו מצוטט ממקור',
     en: 'Text with a dotted underline is not tied to a cited source',
   },
-  error: { he: 'שגיאה', en: 'Error' },
   language: { he: 'English', en: 'עברית' },
   greeting: { he: 'על מה לומדים היום?', en: 'What are we learning today?' },
   greetingSub: {
@@ -387,6 +372,7 @@ const strings = {
     he: 'נותרו {left} מתוך {total} שאלות חינם',
     en: '{left} of {total} free questions left',
   },
+  ...door,
 } satisfies Record<string, Record<Lang, string>>
 
 export type Key = keyof typeof strings

@@ -3,30 +3,46 @@ import {
   CalendarCheck,
   Languages,
   Library,
-  LogOut,
+  LogIn,
   MessageCircleQuestionMark,
   Moon,
   NotebookPen,
   ShieldCheck,
   Sun,
+  UserRound,
+  WifiOff,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { AccountContext } from './account'
-import { api, ApiError, del, onClosed } from './api'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AccountContext, Personal } from './account'
+import { api, ApiError, onClosed, onTakenForGuest } from './api'
+import { AccountPanel } from './components/Account'
+import { Accounts } from './components/Accounts'
 import { Ask } from './components/Ask'
 import { Corpus } from './components/Corpus'
+import { Dialog } from './components/Dialog'
+import { ErrorNotice } from './components/ErrorNotice'
+import { GuestHome, GuestNotes, NeedsAccount, SignedOut } from './components/Guest'
 import { PlanButton } from './components/Plan'
+import { ResetPassword } from './components/ResetPassword'
 import { Closed, Login, Notes, Starting } from './components/Simple'
 import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
+import { isReason } from './errors'
 import { useI18n } from './i18n'
-import { currentRoute, goTo, type Tab } from './route'
+import { useOverlay } from './overlay'
+import { isReset } from './reset'
+import { currentRoute, goTo, type Route, type Tab } from './route'
 import type { ClosedStatus, User } from './types'
 import { BrandMark, useTheme } from './ui'
 
 /** The amud the Text screen opens on: one with a hand-written anatomy, the app's clearest feature. */
 export const FIRST_DAF = 'Berakhot 37b'
+
+/** How often a screen in view asks whether its session is still there. Asking does not prolong it. */
+const LOOK_EVERY = 5 * 60_000
+
+type Expired = false | 'pressed' | 'found'
 
 const ICONS: Record<Tab, LucideIcon> = {
   ask: MessageCircleQuestionMark,
@@ -48,11 +64,19 @@ export function App() {
   // a link with ?play=1 plays the sugya once; the address then drops it
   const [play, setPlay] = useState(initial.play ?? false)
   const [anchor, setAnchor] = useState<{ ref: string; label: string } | null>(null)
+  // a one-time link to a new password: the only screen that is no tab
+  const [resetting, setResetting] = useState(isReset)
+  // signing in and the account open over the screen, which stays as it is behind them
+  const overlay = useOverlay<'signIn' | 'account'>()
+  const here = useRef<Route>(initial)
+  here.current = tab === 'learn' ? { tab, ref: sugyaRef, step } : { tab }
 
   // Back and Forward move between the screens and dafs the address bar has seen.
   useEffect(() => {
     const onPop = () => {
+      if (overlay.wentBack()) return goTo(here.current, 'replace') // a step may have changed behind it
       const r = currentRoute()
+      setResetting(isReset())
       setTabState(r.tab)
       if (r.ref) setSugyaRef(r.ref)
       setStep(r.step ?? 0)
@@ -67,19 +91,20 @@ export function App() {
     goTo(k === 'learn' ? { tab: k, ref: sugyaRef, step } : { tab: k })
   }
 
-  const [starting, setStarting] = useState(false)
+  // no answer from the API: it is still starting, or there is no connection
+  const [starting, setStarting] = useState<'no' | 'loading' | 'offline'>('no')
 
   useEffect(() => {
     const check = () =>
       api<ClosedStatus>('/api/status')
         .then((s) => {
           setStatus(s)
-          setStarting(false)
+          setStarting('no')
         })
-        .catch(() => setStarting(true))
+        .catch((e: unknown) => setStarting(isReason(e, 'offline') ? 'offline' : 'loading'))
     void check()
     // Every minute normally; every few seconds while the API is still starting up.
-    const timer = window.setInterval(check, starting ? 5_000 : 60_000)
+    const timer = window.setInterval(check, starting === 'no' ? 60_000 : 5_000)
     const off = onClosed(setStatus)
     return () => {
       window.clearInterval(timer)
@@ -88,20 +113,95 @@ export function App() {
   }, [starting])
 
   const isOpen = status !== null && !status.closed
-  const refreshUser = () =>
-    void api<User>('/api/me')
-      .then(setUser)
-      .catch((e: unknown) => {
-        if (e instanceof ApiError && e.status === 401) setUser(null)
+  const [userError, setUserError] = useState<unknown>(null)
+  // The session ended while the app was open: the screen stays, with a way to sign in again.
+  // 'pressed': something they did was refused. It says so itself, opens the sign-in, and goes on after it
+  // (ErrorNotice), so what they were doing stays in view behind it.
+  // 'found': the app noticed by itself, perhaps with someone else at a shared computer by now. The daf
+  // stays, and what is personal is hidden until they sign in.
+  const [expired, setExpired] = useState<Expired>(false)
+  const wasExpired = useRef(expired)
+  wasExpired.current = expired
+  const away = expired === 'found'
+  const [session, setSession] = useState(0)
+  const lastUser = useRef(user)
+  /** Someone is signed in: here, or in another tab of this browser, where it can be someone else. */
+  const signedIn = (u: User) => {
+    if (lastUser.current?.id !== u.id) setAnchor(null)
+    setUser(u)
+    setExpired(false)
+    setSession((n) => n + 1)
+    overlay.close()
+  }
+  const refreshUser = (how: 'pressed' | 'found') => {
+    setUserError(null)
+    return api<User>('/api/me')
+      .then((u) => {
+        const same = lastUser.current?.id === u.id && !wasExpired.current
+        if (lastUser.current === undefined || same) setUser(u)
+        else signedIn(u)
       })
+      .catch((e: unknown) => {
+        if (!(e instanceof ApiError && e.status === 401)) setUserError(e)
+        else if (lastUser.current) setExpired((was) => (was === 'found' ? was : how))
+        else setUser(null)
+      })
+  }
   useEffect(() => {
     // Nothing is requested until the status says the app is open.
     if (!isOpen) return
-    refreshUser()
+    void refreshUser('found')
+    // a tab that was left open overnight finds out when someone is back at it, and one that is left in
+    // view, on a computer that others use, within minutes
+    const look = () => {
+      if (document.visibilityState === 'visible' && lastUser.current) void refreshUser('found')
+    }
+    document.addEventListener('visibilitychange', look)
+    const timer = window.setInterval(look, LOOK_EVERY)
+    // and at once when the server takes us for a guest: a daf would come without its notes, and
+    // nothing would say why
+    let checking = false
+    const off = onTakenForGuest((refused) => {
+      if (checking || !lastUser.current) return
+      checking = true
+      void refreshUser(refused ? 'pressed' : 'found').finally(() => (checking = false))
+    })
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+      off()
+    }
   }, [isOpen])
 
+  // Who is signed in is known from the moment their screen is up, and not a little after: what is
+  // refused in between is then the end of their session, and not a guest's.
+  useLayoutEffect(() => {
+    lastUser.current = user
+  }, [user])
+
+  // Signing in or out can take away the button that had the focus: it goes back to the screen.
+  const main = useRef<HTMLElement>(null)
+  const focusedFor = useRef(user)
+  useEffect(() => {
+    const before = focusedFor.current
+    focusedFor.current = user
+    if (before === undefined || before?.id === user?.id) return // the first load moves nothing
+    if (document.activeElement === document.body) main.current?.focus({ preventScroll: true })
+  }, [user])
+
+  useEffect(() => {
+    if (away && overlay.shown === 'account') overlay.close()
+  }, [away])
+
   if (status?.closed) return <Closed status={status} />
-  if (starting && status === null) return <Starting />
+  if (starting !== 'no' && status === null) return <Starting offline={starting === 'offline'} />
+
+  const guest = user === null && !!status?.guest_reading
+  // a screen that is all theirs gives way to a word on it; the daf only loses what is theirs
+  const hidden = away && tab !== 'learn' && !resetting
+  const canSignUp = !!status?.signup
+  const needsCode = !!status?.signup_code
+  const signIn = () => overlay.open('signIn')
 
   const open = (ref: string, at = 0, andPlay = false) => {
     setSugyaRef(ref)
@@ -114,6 +214,8 @@ export function App() {
     user?.role === 'ADMIN'
       ? ['ask', 'learn', 'study', 'notes', 'corpus']
       : ['ask', 'learn', 'study', 'notes']
+
+  const showNav = (!!user || guest) && !resetting
 
   const navButtons = (where: string) =>
     tabs.map((k) => {
@@ -133,7 +235,19 @@ export function App() {
     })
 
   return (
-    <AccountContext.Provider value={{ user: user ?? null, refresh: refreshUser }}>
+    <AccountContext.Provider
+      value={{
+        user: user ?? null,
+        refresh: () => void refreshUser('pressed'),
+        guest,
+        session,
+        away,
+        signIn,
+        canSignUp,
+        needsCode,
+        billing: !!status?.billing,
+      }}
+    >
       <div className="app">
         <a className="skip-link" href="#content">
           {t('skipToContent')}
@@ -146,13 +260,13 @@ export function App() {
               <span className="tagline">{t('tagline')}</span>
             </div>
           </div>
-          {user && (
+          {showNav && (
             <nav className="mainnav" aria-label="main">
               {navButtons('top')}
             </nav>
           )}
           <div className="header-actions">
-            {user && <PlanButton />}
+            {user && !away && <PlanButton />}
             <button
               type="button"
               className="icon-btn"
@@ -170,71 +284,140 @@ export function App() {
               <Languages size={16} aria-hidden="true" />
               {t('language')}
             </button>
-            {user && (
+            {user && !away && (
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={t('signOut')}
-                title={t('signOut')}
-                onClick={() => void del('/api/session').then(() => setUser(null))}
+                aria-label={t('myAccount')}
+                title={t('myAccount')}
+                aria-haspopup="dialog"
+                onClick={() => overlay.open('account')}
               >
-                <LogOut size={18} className="flip-rtl" />
+                <UserRound size={18} aria-hidden="true" />
+              </button>
+            )}
+            {(guest || away) && !resetting && (
+              <button type="button" className="lang-btn" aria-haspopup="dialog" onClick={signIn}>
+                <LogIn size={16} className="flip-rtl" aria-hidden="true" />
+                {t('signIn')}
               </button>
             )}
           </div>
         </header>
-        <main id="content" key={tab}>
-          {user === null && (
-            <div className="auth">
-              <Login
-                onSignedIn={setUser}
-                canSignUp={!!status?.signup}
-                needsCode={!!status?.signup_code}
+        {starting !== 'no' && (
+          <p className="notice offline" role="status">
+            <WifiOff size={16} aria-hidden="true" />
+            {t('offlineNow')}
+          </p>
+        )}
+        {expired && !hidden && (
+          <div className="notice offline" role="status">
+            <LogIn size={16} className="flip-rtl" aria-hidden="true" />
+            <span>
+              {t('errSignIn')} {away && t('hiddenTillBack')}{' '}
+              <button type="button" className="link" onClick={signIn}>
+                {t('signIn')}
+              </button>
+            </span>
+          </div>
+        )}
+        {resetting ? (
+          <main id="content" tabIndex={-1}>
+            {isOpen && (
+              <div className="auth">
+                <ResetPassword
+                  onSignedIn={signedIn}
+                  onLeave={() => {
+                    setResetting(false)
+                    setTabState('ask')
+                    goTo({ tab: 'ask' }, 'replace')
+                  }}
+                />
+              </div>
+            )}
+          </main>
+        ) : (
+          <main id="content" key={tab} tabIndex={-1} ref={main}>
+            {user === undefined && userError !== null && (
+              <ErrorNotice error={userError} onRetry={() => void refreshUser('found')} />
+            )}
+            {user === null && !guest && (
+              <div className="auth">
+                <Login onSignedIn={signedIn} canSignUp={canSignUp} needsCode={needsCode} />
+              </div>
+            )}
+            {guest && tab === 'ask' && <GuestHome onOpen={open} />}
+            {guest && tab === 'notes' && <GuestNotes />}
+            {guest && tab === 'corpus' && <NeedsAccount need="library" />}
+            {hidden && <SignedOut />}
+            {(user || guest) && tab === 'learn' && (
+              <SugyaView
+                initialRef={sugyaRef}
+                initialStep={step}
+                autoplay={play}
+                onNavigate={(ref, at) => {
+                  setPlay(false)
+                  // a new daf is a new entry in the history; a step within it replaces the entry
+                  const how = ref === sugyaRef ? 'replace' : 'push'
+                  setSugyaRef(ref)
+                  setStep(at)
+                  goTo({ tab: 'learn', ref, step: at }, how)
+                }}
+                onChavruta={(ref, label) => {
+                  setAnchor({ ref, label })
+                  setTab('ask')
+                }}
+                isAdmin={user?.role === 'ADMIN'}
               />
-            </div>
-          )}
-          {user && tab === 'ask' && (
-            <Ask
-              anchorRef={anchor?.ref ?? null}
-              anchorLabel={anchor?.label ?? null}
-              onLeaveChavruta={() => setAnchor(null)}
-              onOpen={open}
-            />
-          )}
-          {user && tab === 'learn' && (
-            <SugyaView
-              initialRef={sugyaRef}
-              initialStep={step}
-              autoplay={play}
-              onNavigate={(ref, at) => {
-                setPlay(false)
-                // a new daf is a new entry in the history; a step within it replaces the entry
-                const how = ref === sugyaRef ? 'replace' : 'push'
-                setSugyaRef(ref)
-                setStep(at)
-                goTo({ tab: 'learn', ref, step: at }, how)
-              }}
-              onChavruta={(ref, label) => {
-                setAnchor({ ref, label })
-                setTab('ask')
-              }}
-              isAdmin={user.role === 'ADMIN'}
-            />
-          )}
-          {user && tab === 'study' && <Study onOpen={open} />}
-          {user && tab === 'notes' && <Notes onOpen={open} />}
-          {user && tab === 'corpus' && <Corpus onOpen={open} />}
-        </main>
+            )}
+            {guest && tab === 'study' && <Study onOpen={open} />}
+            {user && tab !== 'learn' && (
+              <Personal key={user.id}>
+                {tab === 'ask' && (
+                  <Ask
+                    anchorRef={anchor?.ref ?? null}
+                    anchorLabel={anchor?.label ?? null}
+                    onLeaveChavruta={() => setAnchor(null)}
+                    onOpen={open}
+                  />
+                )}
+                {tab === 'study' && <Study onOpen={open} />}
+                {tab === 'notes' && <Notes onOpen={open} />}
+                {tab === 'corpus' && user.role === 'ADMIN' && <Accounts />}
+                {tab === 'corpus' && <Corpus onOpen={open} />}
+              </Personal>
+            )}
+          </main>
+        )}
         <footer>
           <ShieldCheck size={14} aria-hidden="true" />
           {lang === 'he'
             ? 'חברותא היא שותפה ללימוד ואינה פוסקת הלכה. לשאלות למעשה יש לפנות לרב. הטקסטים מספריא, ברישיון פתוח.'
             : 'Chavruta is a study partner, not a posek. For practical questions, ask a rabbi. Texts from Sefaria, openly licensed.'}
         </footer>
-        {user && (
+        {showNav && (
           <nav className="bottomnav" aria-label="main (mobile)">
             {navButtons('bottom')}
           </nav>
+        )}
+        {overlay.shown === 'signIn' && (
+          <Dialog label={t('signIn')} onClose={overlay.close}>
+            <Login onSignedIn={signedIn} canSignUp={canSignUp} needsCode={needsCode} returning />
+          </Dialog>
+        )}
+        {overlay.shown === 'account' && user && !away && (
+          <Dialog label={t('myAccount')} onClose={overlay.close}>
+            <AccountPanel
+              user={user}
+              onSignedOut={() => {
+                overlay.close()
+                setAnchor(null)
+                setUser(null)
+                setExpired(false)
+                setSession((n) => n + 1)
+              }}
+            />
+          </Dialog>
         )}
       </div>
     </AccountContext.Provider>

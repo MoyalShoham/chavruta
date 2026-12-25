@@ -21,6 +21,18 @@ for _ in $(seq 1 180); do
 done
 curl -fsS "$base/api/health"
 curl -fsS "$base/api/status" | grep -q '"closed"'
+# Without an account: a daf opens from its link, and nothing that costs or is personal does.
+page=$(curl -fsS "$base/daf/Berakhot_2a")
+grep -q '<div id="root">' <<<"$page"
+daf=$(curl -fsS "$base/api/sugya?ref=Berakhot%202a")
+grep -q '"Berakhot 2a:1"' <<<"$daf"
+guest() { curl -s -o /dev/null -w '%{http_code}' -H 'X-Chavruta-Client: smoke' "$@"; }
+[ "$(guest "$base/api/notes")" = 401 ]
+[ "$(guest -H 'Content-Type: application/json' -d '{"question":"x"}' "$base/api/ask")" = 401 ]
+[ "$(guest -H 'Content-Type: application/json' -d '{"ref":"Berakhot 2a","step":0,"body":"x"}' \
+  "$base/api/anatomy/reports")" = 401 ]
+# The dictionary is open, for the words of the passage: this is not one, so Sefaria is not asked.
+[ "$(guest "$base/api/words?word=x&ref=Berakhot%202a:1")" = 422 ]
 pw=$(cat secrets-smoke/learner_password)
 jar=$(mktemp)
 curl -fsS -c "$jar" -H 'X-Chavruta-Client: smoke' -H 'Content-Type: application/json' \
