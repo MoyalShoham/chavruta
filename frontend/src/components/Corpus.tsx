@@ -1,9 +1,39 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, post } from '../api'
+import type { OpenReport } from '../anatomy/types'
 import { useI18n } from '../i18n'
 import type { CorpusOverview } from '../types'
+import { Reports } from './Review'
 
-export function Corpus() {
+/** What learners reported in the written anatomies, over all the amudim: where the admin starts. */
+function OpenReports({ onOpen }: { onOpen: (ref: string, step?: number) => void }) {
+  const { t } = useI18n()
+  const [reports, setReports] = useState<(OpenReport & { ref: string })[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const load = () =>
+    api<(OpenReport & { ref: string })[]>('/api/anatomy/reports')
+      .then(setReports)
+      .catch(() => setFailed(true))
+  useEffect(() => {
+    void load()
+  }, [])
+  return (
+    <section>
+      <h2>{t('reports')}</h2>
+      {failed && <p className="notice notice-error">{t('reportsUnread')}</p>}
+      {reports?.length === 0 && <p className="muted">{t('noReports')}</p>}
+      {reports && reports.length > 0 && (
+        <Reports
+          reports={reports}
+          onOpen={(r) => r.ref && onOpen(r.ref, r.step ?? 0)}
+          onResolved={() => void load()}
+        />
+      )}
+    </section>
+  )
+}
+
+export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => void }) {
   const { t, lang } = useI18n()
   const [data, setData] = useState<CorpusOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -18,6 +48,7 @@ export function Corpus() {
   if (!data) return <p className="muted">…</p>
   return (
     <div className="corpus">
+      <OpenReports onOpen={onOpen} />
       <div className="corpus-head">
         <span>
           {data.library.chunks.toLocaleString()} {t('chunks')} · {data.works.length} {t('works')}

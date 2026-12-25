@@ -38,6 +38,9 @@
   --danger-soft: #fbe8e8;
   --rashi: #b36b1f;
   --tosafot: #3d5f8f;
+  --move-teal: #2f7f86;
+  --move-violet: #7f55b5;
+  --move-pink: #b8477f;
   --shadow-1: 0 1px 2px rgb(26 33 48 / 6%), 0 1px 1px rgb(26 33 48 / 4%);
   --shadow-2: 0 4px 16px rgb(26 33 48 / 8%), 0 1px 3px rgb(26 33 48 / 6%);
   --shadow-3: 0 16px 40px rgb(26 33 48 / 12%), 0 2px 6px rgb(26 33 48 / 6%);
@@ -100,6 +103,9 @@
     --danger-soft: #2e1719;
     --rashi: #dc9a55;
     --tosafot: #86a9db;
+    --move-teal: #74c0c6;
+    --move-violet: #c0a0e6;
+    --move-pink: #e79bc0;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
     --shadow-2: 0 6px 18px rgb(0 0 0 / 35%);
     --shadow-3: 0 18px 44px rgb(0 0 0 / 45%);
@@ -135,6 +141,9 @@
   --danger-soft: #2e1719;
   --rashi: #dc9a55;
   --tosafot: #86a9db;
+  --move-teal: #74c0c6;
+  --move-violet: #c0a0e6;
+  --move-pink: #e79bc0;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-2: 0 6px 18px rgb(0 0 0 / 35%);
   --shadow-3: 0 18px 44px rgb(0 0 0 / 45%);
@@ -216,6 +225,17 @@ a:hover {
 
 .skip-link:focus {
   top: var(--s-3);
+}
+
+/* read aloud, not drawn */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .muted {
@@ -1603,6 +1623,26 @@ footer {
   transition: opacity 0.15s var(--ease);
 }
 
+.more-actions {
+  display: contents;
+}
+
+.ghost.more-btn {
+  display: none;
+}
+
+.more-btn .chev {
+  transition: transform 0.2s var(--ease);
+}
+
+.more-btn[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+.explain-btn svg {
+  color: var(--gold);
+}
+
 .segment:hover .segment-actions,
 .segment:focus-within .segment-actions {
   opacity: 1;
@@ -2378,6 +2418,26 @@ tr.disabled {
 
   .segment-actions {
     opacity: 1;
+  }
+
+  .segment-actions .ghost {
+    min-height: 40px;
+  }
+
+  /* one button a line, and the others behind "more" */
+  .ghost.more-btn {
+    display: inline-flex;
+  }
+
+  .more-actions {
+    display: none;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+
+  .more-actions.open {
+    display: flex;
   }
 
   .daf-card {
@@ -3399,4 +3459,410 @@ tr.disabled {
   justify-content: center;
   gap: 6px;
   margin: 0;
+}
+
+/* ---- the dictionary: a word of the daf in Jastrow ---------------------------------------------- */
+
+.words .word {
+  cursor: pointer;
+  border-radius: 3px;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .words .word:hover {
+    background: var(--gold-soft);
+  }
+}
+
+.words .word-on {
+  background: var(--gold-soft);
+  box-shadow: 0 2px 0 var(--gold);
+}
+
+.word-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-block: 0 var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+
+.word-hint svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.word-card {
+  position: fixed;
+  z-index: 40;
+  inset-block-end: var(--s-4);
+  inset-inline-end: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 2 * var(--s-4)));
+  max-height: min(62vh, 580px);
+  padding: 0;
+  box-shadow: var(--shadow-3);
+  overflow-wrap: anywhere;
+}
+
+.word-card:focus {
+  outline: none;
+}
+
+/* above the bottom navigation, and leaving the line in view */
+@media (max-width: 720px) {
+  .word-card {
+    inset-block-end: calc(76px + env(safe-area-inset-bottom));
+    max-height: 46vh;
+  }
+}
+
+.word-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.word-card-head svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.word-card-head h3 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--text);
+  font-size: var(--fs-lg);
+}
+
+.word-card-head .icon-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.word-card-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+}
+
+.word-entry + .word-entry {
+  margin-block-start: var(--s-3);
+  padding-block-start: var(--s-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.word-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+}
+
+.word-entry .headword {
+  font-family: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.word-entry-head .license {
+  font-size: var(--fs-xs);
+}
+
+.senses {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  text-align: start;
+}
+
+.senses li + li {
+  margin-block-start: var(--s-1);
+}
+
+.sense-label {
+  margin-inline-end: 6px;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+/* ---- the type of each move in the give-and-take ------------------------------------------------ */
+
+.move-source {
+  --move: var(--move-teal);
+}
+.move-statement {
+  --move: var(--accent-text);
+}
+.move-question {
+  --move: var(--move-violet);
+}
+.move-challenge {
+  --move: var(--danger);
+}
+.move-rejection {
+  --move: var(--move-pink);
+}
+.move-answer {
+  --move: var(--success);
+}
+.move-proof {
+  --move: var(--gold);
+}
+.move-ruling {
+  --move: var(--ink);
+}
+.move-other {
+  --move: var(--ink-3);
+}
+
+.move-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--move);
+  align-self: center;
+}
+
+.an-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.an-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.an-move:hover {
+  border-color: var(--move);
+}
+
+.an-move[aria-pressed='true'] {
+  border-color: var(--move);
+  background: color-mix(in srgb, var(--move) 14%, var(--surface));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.an-move-n {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* two lines are kept for it, so the map does not jump when a type is chosen */
+.an-move-hint {
+  min-height: 3em;
+  margin: 0;
+}
+
+.an-flow .an-node {
+  border-inline-start: 4px solid var(--move, var(--border-strong));
+}
+
+/* the type's color is the one that speaks here, not the lane's */
+.an-flow .an-node:not([aria-current='true']) .an-k b {
+  color: var(--ink);
+}
+
+/* a step of another type steps back by losing its colors and its weight, not its contrast: it can
+   still be read and opened */
+.an-node.an-faded {
+  background: var(--surface-sunk);
+  border-color: var(--border);
+  color: var(--ink-2);
+}
+
+.an-flow .an-node.an-faded .an-k,
+.an-flow .an-node.an-faded .an-k b {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.an-node.an-faded .an-q {
+  font-weight: 400;
+}
+
+.an-node.an-faded .move-dot {
+  background: var(--border-strong);
+}
+
+/* the step that is open stays marked, though quieter */
+.an-node.an-faded[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.an-node[aria-current='true'] .move-dot {
+  box-shadow: 0 0 0 2px var(--accent-ink);
+}
+
+/* ---- a line explained in place ----------------------------------------------------------------- */
+
+.explained {
+  margin-block: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-inline-start: 3px solid var(--gold-line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.explained > p {
+  margin: 0;
+}
+
+/* "not a source" is there to be read */
+.explained .muted {
+  color: var(--ink-2);
+}
+
+.explained .answer-text {
+  font-size: var(--fs-md);
+}
+
+.explained .quota,
+.explain-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.explained .explain-by {
+  margin-block-end: var(--s-2);
+}
+
+.explain-cost {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.explain-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.explained .btn {
+  min-height: 40px;
+}
+
+/* ---- review of a written anatomy ---- */
+
+.an-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-block: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.an-review p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.an-review-draft {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.an-review-reviewed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.an-review p > svg {
+  flex: none;
+}
+
+.an-reports {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+}
+
+.an-reports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  padding-block: var(--s-1);
+  border-block-start: 1px solid var(--border);
+}
+
+.an-report-body {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.an-step-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-block-start: var(--s-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.an-step-review > .ghost {
+  align-self: flex-start;
+}
+
+/* room for a thumb */
+.an-review .btn,
+.an-reports .btn,
+.an-reports .ghost,
+.an-step-review .btn,
+.an-step-review .ghost,
+.an-step-review input {
+  min-height: 40px;
+}
+
+.an-step-review textarea,
+.an-step-review input {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+}
+
+.an-correct label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.an-step-review .row {
+  display: flex;
+  gap: var(--s-2);
 }

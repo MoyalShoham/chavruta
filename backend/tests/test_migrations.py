@@ -1,0 +1,74 @@
+"""The migrations, up and down, on a database of their own."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, inspect, text
+
+from tests.conftest import BACKEND
+
+pytestmark = pytest.mark.db
+
+
+@pytest.fixture
+def empty_db(pg_url: str) -> Iterator[str]:
+    """A new, empty database in the tests' PostgreSQL."""
+    server = create_engine(pg_url, isolation_level="AUTOCOMMIT")
+    with server.connect() as c:
+        c.execute(text("CREATE DATABASE migrations"))
+    yield pg_url.rsplit("/", 1)[0] + "/migrations"
+    with server.connect() as c:
+        c.execute(text("DROP DATABASE migrations WITH (FORCE)"))
+    server.dispose()
+
+
+def config(url: str) -> Config:
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
+    cfg = config(empty_db)
+    script = ScriptDirectory.from_config(cfg)
+    assert [r.revision for r in script.walk_revisions()] == ["0005", "0004", "0003", "0002", "0001"]
+    command.upgrade(cfg, "head")
+    command.check(cfg)  # raises if the models have something the migrations do not
+
+
+def test_an_anatomy_written_before_reviews_becomes_a_draft_and_survives_the_way_back(empty_db: str) -> None:
+    cfg = config(empty_db)
+    command.upgrade(cfg, "0004")
+    engine = create_engine(empty_db)
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO anatomies"
+                " (ref, prompt_version, model, data, input_tokens, output_tokens, created_at)"
+                " VALUES ('Shabbat 2a', 1, 'm', '{\"title\": \"x\"}', 1, 1, now())"
+            )
+        )
+    command.upgrade(cfg, "0005")
+    with engine.begin() as c:
+        row = c.execute(text("SELECT status, reviewed_by, reviewed_at, corrections FROM anatomies")).one()
+        assert tuple(row) == ("draft", None, None, [])
+        c.execute(
+            text(
+                "INSERT INTO anatomy_reports (anatomy_id, step, body, resolved, created_at)"
+                " SELECT id, 0, 'x', false, now() FROM anatomies"
+            )
+        )
+    command.downgrade(cfg, "0004")
+    with engine.begin() as c:
+        assert c.execute(text("SELECT ref, data->>'title' FROM anatomies")).one() == ("Shabbat 2a", "x")
+        assert "anatomy_reports" not in inspect(c).get_table_names()
+        assert "status" not in {x["name"] for x in inspect(c).get_columns("anatomies")}
+    command.upgrade(cfg, "head")
+    with engine.begin() as c:
+        assert c.execute(text("SELECT status FROM anatomies")).scalar_one() == "draft"
+    engine.dispose()

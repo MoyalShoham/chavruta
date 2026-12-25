@@ -2,7 +2,34 @@ import { Crown, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, post } from '../api'
 import { useAccount } from '../account'
-import { useI18n } from '../i18n'
+import { useI18n, type Key } from '../i18n'
+
+/** Why the model was not asked, or did not answer: the account needs a plan, or a line to read. */
+export type Problem = 'plan' | { text: string }
+
+/** A failed request to the model, in the same words wherever it was asked from. */
+export function problemOf(e: unknown, t: (k: Key) => string, otherwise?: string): Problem {
+  if (!(e instanceof ApiError)) return { text: otherwise ?? String(e) }
+  if (e.status === 402) return 'plan'
+  if (e.reason === 'budget') return { text: t('budgetUsedUp') }
+  if (e.status === 429) return { text: t('tooManyCalls') }
+  return { text: otherwise ?? e.message }
+}
+
+export function ProblemNotice({
+  problem,
+  reason = 'quota',
+}: {
+  problem: Problem
+  reason?: 'quota' | 'anatomy'
+}) {
+  if (problem === 'plan') return <Upgrade reason={reason} />
+  return (
+    <div className="notice notice-error" role="alert">
+      {problem.text}
+    </div>
+  )
+}
 
 /** Shown where a free account reaches what needs a subscription: its quota, or a new anatomy. */
 export function Upgrade({ reason }: { reason: 'quota' | 'anatomy' }) {

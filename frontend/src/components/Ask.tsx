@@ -12,14 +12,14 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, ApiError, post } from '../api'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { api, post } from '../api'
 import { useAccount } from '../account'
 import { useI18n } from '../i18n'
 import type { Answer, Conversation, ConversationMessage, ConversationSummary } from '../types'
 import { BrandMark } from '../ui'
 import { AnswerView } from './AnswerView'
-import { QuotaLine, Upgrade } from './Plan'
+import { problemOf, ProblemNotice, QuotaLine, type Problem } from './Plan'
 
 /** The daf the "see a sugya as a machine" card opens: the first hand-written anatomy. */
 const MACHINE_DAF = 'Berakhot 37b'
@@ -67,8 +67,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const [messages, setMessages] = useState<ConversationMessage[]>([])
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [needsPlan, setNeedsPlan] = useState(false)
+  const [problem, setProblem] = useState<Problem | null>(null)
   const { refresh } = useAccount()
   const [history, setHistory] = useState<ConversationSummary[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -81,7 +80,8 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       .then(setHistory)
       .catch(() => undefined)
 
-  useEffect(() => {
+  // before the screen is there to press: a question sent at once must not be cleared away after it
+  useLayoutEffect(() => {
     setMessages([])
     setConversationId(null)
     void loadHistory()
@@ -105,8 +105,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     const q = text.trim()
     if (!q || busy) return
     setBusy(true)
-    setError(null)
-    setNeedsPlan(false)
+    setProblem(null)
     setMessages((m) => [...m, { role: 'user', text: q, answer: null }])
     setQuestion('')
     try {
@@ -120,9 +119,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       setMessages((m) => [...m, { role: 'assistant', text: '', answer }])
       void loadHistory()
     } catch (e) {
-      if (e instanceof ApiError && e.status === 402) setNeedsPlan(true)
-      else if (e instanceof ApiError && e.reason === 'budget') setError(t('budgetUsedUp'))
-      else setError(e instanceof ApiError ? e.message : String(e))
+      setProblem(problemOf(e, t))
     } finally {
       setBusy(false)
       refresh() // the free questions left
@@ -139,7 +136,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const fresh = () => {
     setMessages([])
     setConversationId(null)
-    setError(null)
+    setProblem(null)
     setHistoryOpen(false)
     input.current?.focus()
   }
@@ -180,6 +177,8 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
               >
                 {c.mode === 'chavruta' ? (
                   <BookOpenText size={15} aria-hidden="true" />
+                ) : c.mode === 'explain' ? (
+                  <Lightbulb size={15} aria-hidden="true" />
                 ) : (
                   <MessageSquare size={15} aria-hidden="true" />
                 )}
@@ -270,7 +269,11 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
               </span>
               <div>
                 <div className="who">{t('appName')}</div>
-                {m.answer ? <AnswerView answer={m.answer} /> : <p dir="auto">{m.text}</p>}
+                {m.answer ? (
+                  <AnswerView answer={m.answer} idPrefix={`m${i}-`} />
+                ) : (
+                  <p dir="auto">{m.text}</p>
+                )}
               </div>
             </div>
           ),
@@ -297,12 +300,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             </div>
           </div>
         )}
-        {error && (
-          <div className="notice notice-error" role="alert">
-            {error}
-          </div>
-        )}
-        {needsPlan && <Upgrade reason="quota" />}
+        {problem && <ProblemNotice problem={problem} />}
         <div ref={bottom} />
         <div className="composer">
           <form className="ask-form" onSubmit={submit}>

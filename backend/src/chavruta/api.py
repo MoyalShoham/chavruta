@@ -6,7 +6,8 @@
   the app is closed on Shabbat and Yom Tov in the backend, not only on screen. (The payment
   provider's webhook is not a learner's request, and is answered then too.)
 - With billing on, a model call by an account without a subscription is counted against the free
-  plan's quota, and answered 402 when it is spent (billing.py).
+  plan's quota before it is made and given back if it fails, and answered 402 when the quota is
+  spent (billing.py).
 - With a monthly model budget, a call past it is answered 503 with "reason": "budget" (budget.py).
 """
 
@@ -17,6 +18,7 @@ import json
 import logging
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Annotated, Any
@@ -25,12 +27,12 @@ from zoneinfo import ZoneInfo
 import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, services
+from chavruta import anatomy, billing, dictionary, services
 from chavruta.answer import Chavruta
 from chavruta.budget import BudgetExceededError
 from chavruta.config import Settings
@@ -51,66 +53,95 @@ OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
 log = logging.getLogger(__name__)
 
 
-class Login(BaseModel):
+class Body(BaseModel):
+    """What a request sends. PostgreSQL's text cannot hold a NUL character, and nobody types one: it
+    comes along with a paste, so it is dropped, here for every field, instead of failing the request
+    when it is stored. A password is taken as it is; only its hash is stored."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _without_nul(cls, value: Any, info: ValidationInfo) -> Any:
+        return value.replace("\0", "") if isinstance(value, str) and info.field_name != "password" else value
+
+
+class Login(Body):
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
 
 
-class SignupIn(BaseModel):
+class SignupIn(Body):
     username: str = Field(pattern=services.USERNAME_PATTERN)
     password: str = Field(min_length=10, max_length=200)
     display_name: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=200)
 
 
-class AccountPlanIn(BaseModel):
+class AccountPlanIn(Body):
     plan: Tier
     until: datetime | None = None
 
 
-class AskIn(BaseModel):
+class AskIn(Body):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1, le=2**31 - 1)
-    mode: str = Field(default="ask", pattern="^(ask|chavruta)$")
+    mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
 
 
-class NoteIn(BaseModel):
+class NoteIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     body: str = Field(min_length=1, max_length=10_000)
 
 
-class CardIn(BaseModel):
+class CardIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     front: str = Field(min_length=1, max_length=1000)
     back: str = Field(min_length=1, max_length=2000)
     origin: str = Field(default="manual", pattern="^(manual|suggested)$")
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(Body):
     grade: int = Field(ge=0, le=5)
 
 
-class PlanIn(BaseModel):
+class PlanIn(Body):
     kind: str = Field(pattern="^(daf_yomi|work)$")
     work_title: str | None = Field(default=None, max_length=200)
     per_day: int = Field(default=1, ge=1, le=50)
     start_date: date | None = None
 
 
-class ProgressIn(BaseModel):
+class ProgressIn(Body):
     unit: str = Field(pattern=REF_PATTERN)
 
 
-class AnatomyIn(BaseModel):
+class AnatomyIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
 
 
-class EnabledIn(BaseModel):
+class ReportIn(Body):
+    ref: str = Field(pattern=REF_PATTERN)
+    step: int | None = Field(default=None, ge=0, le=200)
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class AnatomyReviewIn(Body):
+    ref: str = Field(pattern=REF_PATTERN)
+    status: str = Field(pattern="^(draft|reviewed)$")
+
+
+class CorrectionIn(Body):
+    ref: str = Field(pattern=REF_PATTERN)
+    step: int = Field(ge=0, le=200)
+    field: str = Field(pattern="^(kind|who|title|gloss)$")
+    value: str = Field(min_length=1, max_length=2000)
+
+
+class EnabledIn(Body):
     enabled: bool
 
 
-class StrictnessIn(BaseModel):
+class StrictnessIn(Body):
     strictness: str = Field(pattern="^(strict|balanced|lenient)$")
 
 
@@ -130,6 +161,7 @@ class AppState:
     lock: threading.Lock
     shas: Shas = field(default_factory=Shas.load)  # every daf of the Bavli, readable from Sefaria
     paddle: billing.Paddle | None = None  # None until Paddle's key and price are configured
+    explaining: services.OneAtATime = field(default_factory=services.OneAtATime)  # by account and line
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -294,24 +326,29 @@ def create_app(state: AppState) -> FastAPI:
     def free_plan(st: AppState, user: User) -> bool:
         return st.settings.billing and not billing.is_subscriber(user, st.now())
 
-    def spend(st: AppState, s: Session, user: User) -> bool:
-        """Checks that the account may make a model call now. Returns whether the call counts against
-        the free plan's quota, so the caller records it once it succeeded."""
-        free = free_plan(st, user)
-        if free:
+    @contextmanager
+    def model_call(st: AppState, s: Session, user: User) -> Iterator[None]:
+        """One call of the model for this account: refused if it may not make one now, counted against
+        the free plan's quota before it is made (billing.reserve_call), and given back if it fails,
+        whatever the failure."""
+        reserved: tuple[int, date] | None = None
+        if free_plan(st, user):
+            today = today_of(st)
             try:
-                billing.check_quota(
-                    s, user, today_of(st), st.settings.free_calls_per_day, st.settings.free_calls_per_month
+                billing.reserve_call(
+                    s, user, today, st.settings.free_calls_per_day, st.settings.free_calls_per_month
                 )
             except billing.QuotaExceededError as e:
                 raise HTTPException(402, f"{e}; a subscription removes the limit") from e
-        if not st.limits.take(user.id):
-            raise HTTPException(429, "this account has reached its limit of model calls; try again later")
-        return free
-
-    def spent(st: AppState, s: Session, user: User, free: bool) -> None:
-        if free:
-            billing.record_call(s, user, today_of(st))
+            reserved = user.id, today
+        try:
+            if not st.limits.take(user.id):
+                raise HTTPException(429, "this account has reached its limit of model calls; try again later")
+            yield
+        except BaseException:
+            if reserved:
+                billing.release_call(s, *reserved)
+            raise
 
     def paddle_of(st: AppState) -> billing.Paddle:
         if not st.settings.billing or st.paddle is None:
@@ -378,14 +415,34 @@ def create_app(state: AppState) -> FastAPI:
         anchor = body.anchor_ref
         if anchor and anchor not in st.library.index.by_ref and anchor.partition(":")[0] not in st.shas:
             raise HTTPException(422, "that passage is not in the library")
-        free = spend(st, s, user)
+        if body.mode == "explain" and anchor and body.conversation_id is None:
+            s.commit()  # nothing of the database is held while waiting
+            try:
+                # Asked again after the connection dropped, a line is explained once: the second
+                # request waits for the first, and gets the explanation it kept.
+                with st.explaining.turn((user.id, anchor)):
+                    return services.kept_explanation(s, user, anchor) or answer_to(st, s, user, body)
+            except services.BusyError as e:
+                raise HTTPException(409, "this line is still being explained; try again in a moment") from e
+        return answer_to(st, s, user, body)
+
+    def answer_to(st: AppState, s: Session, user: User, body: AskIn) -> dict[str, Any]:
         reader = DafReader(st.sefaria, st.shas)  # a line of a daf the library does not hold
         try:
-            result: dict[str, Any] = guarded(
-                lambda: services.ask(
-                    s, st.bot, user, body.question, body.conversation_id, body.mode, anchor, reader.passage
+            with model_call(st, s, user):
+                result: dict[str, Any] = guarded(
+                    lambda: services.ask(
+                        s,
+                        st.bot,
+                        user,
+                        body.question,
+                        body.conversation_id,
+                        body.mode,
+                        body.anchor_ref,
+                        reader.passage,
+                        reader.passage_in_context,
+                    )
                 )
-            )
         except (SefariaError, DafError) as e:
             raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
@@ -394,7 +451,6 @@ def create_app(state: AppState) -> FastAPI:
                 "No API key is configured and this question has no recorded answer. "
                 "Try one of the sample questions, or set ANTHROPIC_API_KEY and CHAVRUTA_LLM_MODE=live.",
             ) from e
-        spent(st, s, user, free)
         return result
 
     @app.get("/api/conversations")
@@ -433,7 +489,8 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.get("/api/sugya")
     def sugya(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, s: Db, st: State) -> dict[str, Any]:
-        """A section with its translation, the commentaries on each segment, and the user's notes. A
+        """A section with its translation, the commentaries on each segment, the user's notes, and
+        the lines they have had explained (line -> conversation, to open without a new question). A
         daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
         versions only, the ones passed over listed in "skipped"."""
         ref = st.shas.normalize(ref) or ref
@@ -469,6 +526,7 @@ def create_app(state: AppState) -> FastAPI:
             "source": source,
             "segments": list(segments.values()),
             "notes": services.notes(s, user, ref),
+            "explained": services.explained_lines(s, user, ref),
             "previous": previous,
             "next": following,
             "attribution": _attribution([*chunks, *commentary]),
@@ -484,7 +542,7 @@ def create_app(state: AppState) -> FastAPI:
         row = services.stored_anatomy(s, st.shas.normalize(ref) or ref)
         if row is None:
             raise HTTPException(404, "no anatomy has been written for this amud")
-        return services.anatomy_json(row)
+        return services.anatomy_json(s, row, user)
 
     @app.post("/api/anatomy")
     def write_anatomy(body: AnatomyIn, user: Me, s: Db, st: State) -> dict[str, Any]:
@@ -499,9 +557,9 @@ def create_app(state: AppState) -> FastAPI:
             if free_plan(st, user):
                 raise HTTPException(402, "writing a new anatomy needs a subscription")
             _, _, chunks, commentary, _ = _daf_text(st, ref)
-            spend(st, s, user)
             try:
-                written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
+                with model_call(st, s, user):
+                    written = anatomy.write(st.llm, anatomy.amud_of(ref, chunks, commentary))
             except MissingRecordingError as e:
                 raise HTTPException(
                     503,
@@ -513,7 +571,37 @@ def create_app(state: AppState) -> FastAPI:
             except anthropic.APIError as e:
                 raise HTTPException(502, f"Claude's API did not write the anatomy: {e.message[:300]}") from e
             row = services.store_anatomy(s, ref, written, user)
-        return services.anatomy_json(row)
+        return services.anatomy_json(s, row, user)
+
+    @app.get("/api/anatomy/reports")
+    def anatomy_reports(user: Me, s: Db) -> list[dict[str, Any]]:
+        """The open reports of mistakes over all the amudim, for the admin."""
+        return guarded(lambda: services.open_reports(s, user))  # type: ignore[no-any-return]
+
+    @app.post("/api/anatomy/reports", status_code=201)
+    def report_anatomy(body: ReportIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """A learner reports a mistake in a written anatomy."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        return guarded(lambda: services.report_anatomy(s, user, ref, body.step, body.body))  # type: ignore[no-any-return]
+
+    @app.post("/api/anatomy/reports/{report_id}/resolve", status_code=204)
+    def resolve_report(report_id: int, user: Me, s: Db) -> Response:
+        guarded(lambda: services.resolve_report(s, user, _id(report_id)))
+        return Response(status_code=204)
+
+    @app.post("/api/anatomy/review")
+    def review_anatomy(body: AnatomyReviewIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """An admin marks a written anatomy reviewed (checked against the daf) or back to draft."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        row = guarded(lambda: services.review_anatomy(s, user, ref, body.status))
+        return services.anatomy_json(s, row, user)
+
+    @app.put("/api/anatomy/steps")
+    def correct_anatomy(body: CorrectionIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """An admin corrects the words of one step; the correction is logged and kept."""
+        ref = st.shas.normalize(body.ref) or body.ref
+        row = guarded(lambda: services.correct_anatomy(s, user, ref, body.step, body.field, body.value))
+        return services.anatomy_json(s, row, user)
 
     @app.get("/api/links")
     def links(ref: Annotated[str, Query(pattern=REF_PATTERN)], user: Me, st: State) -> dict[str, Any]:
@@ -539,6 +627,26 @@ def create_app(state: AppState) -> FastAPI:
                 }
             )
         return {"ref": ref, "groups": groups, "total": len(seen)}
+
+    @app.get("/api/words")
+    def words(
+        word: Annotated[str, Query(min_length=1, max_length=40)],
+        ref: Annotated[str, Query(pattern=REF_PATTERN)],
+        user: Me,
+        st: State,
+    ) -> dict[str, Any]:
+        """A word of a passage in the open dictionaries Sefaria serves (Jastrow, BDB), with the
+        lexicons whose license is not open listed as not shown. No model, so it is free. The passage
+        has to be written exactly as the app names its lines: Sefaria is asked with it, and the answer
+        is cached under it, so this is not a way to send Sefaria, or keep on disk, anything else."""
+        if ref not in st.library.index.by_ref and not st.shas.is_line(ref):
+            raise HTTPException(422, "a word is looked up in a passage of the library or a daf")
+        try:
+            return dictionary.lookup(st.sefaria, word, ref)
+        except dictionary.WordError as e:
+            raise HTTPException(422, str(e)) from e
+        except SefariaError as e:
+            raise HTTPException(502, "Sefaria could not be reached for the dictionary") from e
 
     # ---- notes ----------------------------------------------------------------------------------
 
@@ -583,17 +691,16 @@ def create_app(state: AppState) -> FastAPI:
 
     @app.post("/api/cards/suggest")
     def suggest(body: ProgressIn, user: Me, s: Db, st: State) -> list[dict[str, str]]:
-        free = spend(st, s, user)
         reader = DafReader(st.sefaria, st.shas)
         try:
-            result: list[dict[str, str]] = guarded(
-                lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
-            )
+            with model_call(st, s, user):
+                result: list[dict[str, str]] = guarded(
+                    lambda: services.suggest_cards(st.llm, st.library, body.unit, reader.passage)
+                )
         except (SefariaError, DafError) as e:
             raise HTTPException(502, "Sefaria could not be reached to read that daf; try again later") from e
         except MissingRecordingError as e:
             raise HTTPException(503, "No API key is configured, so cards cannot be suggested.") from e
-        spent(st, s, user, free)
         return result
 
     @app.post("/api/cards/{card_id}/review")

@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import urllib.parse
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -16,18 +18,21 @@ from zoneinfo import ZoneInfo
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from chavruta.answer import Chavruta
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import CLIENT_HEADER, AppState, create_app
 from chavruta.config import Settings
+from chavruta.db import Conversation
 from chavruta.hebcal import Schedule
 from chavruta.library import Library
 from chavruta.llm import MissingRecordingError, Mode, RecordingLLM
 from chavruta.sefaria import SefariaClient
 from chavruta.services import CallLimit, Throttle, ensure_users
 from tests.test_answer import FixedReranker, ScriptedLLM, cite, classification
+from tests.test_dictionary import sefaria_words
 from tests.test_retrieval import HashEmbedder
 from tests.test_shas import GEMARA_HE, daf_texts
 
@@ -43,6 +48,8 @@ ADMIN_PW = "admin-password-12"
 
 
 def sefaria_handler(request: httpx2.Request) -> httpx2.Response:
+    if "/words/" in request.url.path or "/texts/versions/" in request.url.path:
+        return sefaria_words(request)
     if "/links/" in request.url.path:
         return httpx2.Response(
             200,
@@ -128,6 +135,10 @@ def sign_in(client: TestClient, user: str = "learner", pw: str = LEARNER_PW) -> 
 
 @pytest.fixture
 def make(loaded: sessionmaker[Session]) -> Callable[..., TestClient]:
+    with loaded() as s:  # an explained line is explained once: each test starts with none explained
+        s.execute(delete(Conversation).where(Conversation.mode == "explain"))
+        s.commit()
+
     def _make(llm: Any = None, **kw: Any) -> TestClient:
         return build(loaded, llm or answer_llm(), **kw)
 
@@ -257,6 +268,199 @@ def test_chavruta_mode_on_a_passage(make: Callable[..., TestClient]) -> None:
     )
 
 
+def explain(client: TestClient, ref: str, question: str = "הסבירי את השורה", **more: Any) -> Any:
+    body = {"question": question, "mode": "explain", "anchor_ref": ref, **more}
+    return client.post("/api/ask", json=body, headers=H)
+
+
+def test_explain_sends_the_line_its_rashi_and_tosafot_and_the_lines_around_it(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    body = explain(client, "Berakhot 2a:3").json()
+    refs = [x["ref"] for x in body["sources"]]
+    commentary = [r for r in refs if r.startswith(("Rashi on Berakhot 2a:3:", "Tosafot on Berakhot 2a:3:"))]
+    around = [r for r in refs if r.startswith("Berakhot 2a:") and r != "Berakhot 2a:3"]
+    assert commentary and around
+    assert refs == ["Berakhot 2a:3", *commentary, *around]  # and nothing searched for "explain this line"
+    assert set(around) <= {f"Berakhot 2a:{n}" for n in (1, 2, 4, 5)}
+    assert [x["index"] for x in body["sources"]] == list(range(len(refs)))
+    sent = llm.answer_requests[-1]
+    assert "Explain mode" in sent["system"] and "Chavruta mode" not in sent["system"]
+    no_line = {"question": "x", "mode": "explain"}
+    assert client.post("/api/ask", json=no_line, headers=H).status_code == 422
+
+
+def test_explain_a_line_of_a_daf_read_from_sefaria(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    body = explain(client, "Shabbat 2a:2").json()
+    assert [x["ref"] for x in body["sources"]] == [
+        "Shabbat 2a:2",
+        "Rashi on Shabbat 2a:2:1",
+        "Tosafot on Shabbat 2a:2:1",
+        "Shabbat 2a:1",
+    ]
+    assert all(x["fetched"] for x in body["sources"])
+    assert explain(client, "Shabbat 2a:9").status_code == 422
+
+
+def test_a_later_question_on_an_explained_line_keeps_the_line_and_searches_the_library(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    for line in ("Berakhot 2a:3", "Shabbat 2a:2"):
+        first = explain(client, line).json()
+        # the history sends it as an ordinary question; the conversation knows better
+        later = client.post(
+            "/api/ask",
+            json={"question": "מאימתי קורין את שמע", "conversation_id": first["conversation_id"]},
+            headers=H,
+        ).json()
+        refs = [x["ref"] for x in later["sources"]]
+        same = [x["ref"] for x in first["sources"]]
+        assert refs[: len(same)] == same and len(same) < len(refs) <= len(same) + 4
+        assert len(set(refs)) == len(refs)
+        assert "Explain mode" in llm.answer_requests[-1]["system"]
+
+
+def test_an_explained_line_is_kept_for_its_reader_and_opens_without_the_model(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    latest = explain(client, "Shabbat 2a:2").json()["conversation_id"]
+    asked = len(llm.answer_requests)
+    kept = client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"]
+    assert kept == {"Shabbat 2a:2": latest}
+    again = client.get(f"/api/conversations/{latest}").json()
+    assert again["mode"] == "explain" and again["messages"][1]["answer"]["status"] == "answered"
+    assert len(llm.answer_requests) == asked
+    assert "Shabbat 2a:2" not in client.get("/api/sugya", params={"ref": "Berakhot 2a"}).json()["explained"]
+    other = make()
+    sign_in(other, "admin", ADMIN_PW)
+    assert other.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"] == {}
+
+
+def test_a_line_already_explained_is_answered_from_what_was_kept(make: Callable[..., TestClient]) -> None:
+    """The connection dropped, the server finished, and "try again" was pressed: one explanation."""
+    llm = answer_llm()
+    client = make(llm)
+    sign_in(client)
+    first = explain(client, "Shabbat 2a:2")
+    requests = len(llm.requests)
+    again = explain(client, "Shabbat 2a:2")
+    assert again.status_code == 200 and again.json() == first.json()
+    assert len(llm.requests) == requests  # not even the classifier was asked
+    explained = [c for c in client.get("/api/conversations").json() if c["mode"] == "explain"]
+    assert [c["anchor_ref"] for c in explained] == ["Shabbat 2a:2"]
+    # another line, a later question on this one, and another reader are asked as ever
+    assert explain(client, "Shabbat 2a:1").json()["conversation_id"] != first.json()["conversation_id"]
+    assert len(llm.answer_requests) == 2
+    explain(client, "Shabbat 2a:2", conversation_id=first.json()["conversation_id"])
+    assert len(llm.answer_requests) == 3
+    other = make(llm)
+    sign_in(other, "admin", ADMIN_PW)
+    explain(other, "Shabbat 2a:2")
+    assert len(llm.answer_requests) == 4
+
+
+def test_a_line_that_was_not_explained_is_not_kept_as_explained(make: Callable[..., TestClient]) -> None:
+    """A refusal is stored in the history, but it explains nothing: the line is not marked, and asking
+    again asks. A later question that was answered does not make an explanation of it either."""
+    llm = answer_llm()
+    llm.cls = classification(manipulation=True)
+    client = make(llm)
+    sign_in(client)
+    refused = explain(client, "Shabbat 2a:2").json()
+    assert refused["status"] == "refused"
+
+    def explained() -> Any:
+        return client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()["explained"]
+
+    assert explained() == {}
+    llm.cls = classification()
+    later = {"question": "מה זה מתני׳?", "conversation_id": refused["conversation_id"]}
+    assert client.post("/api/ask", json=later, headers=H).json()["status"] == "answered"
+    assert explained() == {}
+    again = explain(client, "Shabbat 2a:2").json()
+    assert again["status"] == "answered"
+    assert explained() == {"Shabbat 2a:2": again["conversation_id"]}
+
+
+class SlowLLM(ScriptedLLM):
+    """Holds every answer back until it is released, as a model that takes its time."""
+
+    def __init__(self) -> None:
+        scripted = answer_llm()
+        super().__init__(scripted.cls, scripted.blocks)
+        self.release = threading.Event()
+        self.started = threading.Semaphore(0)
+
+    def create(self, request: dict[str, Any]) -> dict[str, Any]:
+        response = super().create(request)
+        if "haiku" not in request["model"]:
+            self.started.release()
+            assert self.release.wait(20)
+        return response
+
+
+def until_one_waits_for_a_lock(sessions: sessionmaker[Session]) -> None:
+    """Returns once some connection waits for a row that another holds."""
+    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+    for _ in range(500):
+        with sessions() as s:
+            if s.scalar(waiting):
+                return
+        time.sleep(0.01)
+    raise AssertionError("nothing waited for the lock")
+
+
+def same_account(client: TestClient) -> TestClient:
+    """The same app and the same session, for a request sent at the same time."""
+    other = TestClient(client.app)
+    other.cookies.update(client.cookies)
+    return other
+
+
+def test_a_line_asked_again_while_it_is_being_explained_waits_for_that_explanation(
+    make: Callable[..., TestClient],
+) -> None:
+    llm = SlowLLM()
+    client = make(llm)
+    sign_in(client)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(explain, client, "Shabbat 2a:2")
+        assert llm.started.acquire(timeout=20)
+        again = [pool.submit(explain, same_account(client), "Shabbat 2a:2") for _ in range(4)]
+        # two may wait for the first; more than that are told so at once, and hold nothing
+        deadline = time.monotonic() + 20
+        while sum(a.done() for a in again) < 2 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        busy = [a for a in again if a.done()]
+        assert [a.result().status_code for a in busy] == [409, 409]
+        llm.release.set()
+        kept = first.result().json()
+        assert [a.result().json() for a in again if a not in busy] == [kept, kept]
+    assert len(llm.answer_requests) == 1
+
+
+def test_a_question_that_gets_no_answer_leaves_no_empty_conversation(
+    make: Callable[..., TestClient], tmp_path: Path
+) -> None:
+    client = make(RecordingLLM(tmp_path, Mode.REPLAY))  # no key, and nothing recorded
+    sign_in(client)
+    before = client.get("/api/conversations").json()
+    assert explain(client, "Berakhot 2a:1").status_code == 503
+    assert client.post("/api/ask", json={"question": "שמע ישראל"}, headers=H).status_code == 503
+    assert client.get("/api/conversations").json() == before
+
+
 def test_without_a_key_unrecorded_questions_get_a_clear_503(
     make: Callable[..., TestClient], tmp_path: Path
 ) -> None:
@@ -373,6 +577,48 @@ def test_links_are_grouped_and_marked_when_in_the_library(make: Callable[..., Te
     assert body["groups"]["Tanakh"][0]["in_library"] is False
 
 
+def test_a_word_is_looked_up_in_open_dictionaries(make: Callable[..., TestClient]) -> None:
+    client = make()
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 401
+    sign_in(client)
+    body = client.get("/api/words", params={"word": "וְאָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["letters"] == "ואמר" and body["entries"] == []  # the fixture knows only אמר
+    body = client.get("/api/words", params={"word": "אָמַר", "ref": "Berakhot 2a:1"}).json()
+    assert body["entries"][0]["lexicon"] == "Jastrow Dictionary"
+    assert {"lexicon": "Klein Dictionary", "license": "CC-BY-NC"} in body["skipped"]
+    assert client.get("/api/words", params={"word": "say", "ref": "Berakhot 2a:1"}).status_code == 422
+    short = client.get("/api/words", params={"word": 'א"ל', "ref": "Berakhot 2a:1"}).json()
+    assert short["abbreviation"] is True and short["entries"] == []
+
+
+def test_a_word_is_looked_up_only_in_a_passage_the_app_can_open(make: Callable[..., TestClient]) -> None:
+    client = make()
+    sign_in(client)
+    for ref in ("Shabbat 2a:1", "Rashi on Shabbat 2a:1:1", "Tosafot on Berakhot 2a:1:1"):
+        assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
+    for ref in ("Mishneh Torah, Reading the Shema 1:1", "Deuteronomy 6:4"):  # the library's own names
+        assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 200, ref
+    for ref in (
+        "Nowhere 1:1",
+        "Berakhot 99a:1",
+        "Shabbat 2a:anything",
+        "Shabbat 2a:1:1",
+        "Shabbat 2a:0",
+        "Shabbat 2a:01",
+        "Shabbat 2a:1234",
+        "Shabbat 2a:",
+        "Shabbat 2a",
+        "Shabbat 2:1",
+        "Shabbat 2a:1-2",
+        "Shabbat  2a:1",
+        "Rashi on Shabbat 2a:1",
+        "Rashi on Shabbat 2a:1:x",
+        "Rashi on Rashi on Shabbat 2a:1:1",
+        "Meiri on Shabbat 2a:1:1",
+    ):
+        assert client.get("/api/words", params={"word": "אמר", "ref": ref}).status_code == 422, ref
+
+
 def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     client = make()
     sign_in(client)
@@ -389,6 +635,29 @@ def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     assert other.delete(f"/api/notes/{note['id']}", headers=H).status_code == 404
     assert client.delete(f"/api/notes/{note['id']}", headers=H).status_code == 204
     assert client.delete("/api/notes/99999999999", headers=H).status_code == 404
+
+
+def test_a_nul_in_a_text_is_dropped_wherever_it_is_stored(make: Callable[..., TestClient]) -> None:
+    """PostgreSQL cannot store one, and a paste may bring one along: it was a 500."""
+    client = make()
+    sign_in(client)
+    note = {"ref": "Berakhot 2a:1", "body": "ערבית\0 לפני שחרית"}
+    saved = client.post("/api/notes", json=note, headers=H)
+    assert saved.status_code == 201 and saved.json()["body"] == "ערבית לפני שחרית"
+    path = f"/api/notes/{saved.json()['id']}"
+    assert client.put(path, json=note, headers=H).json()["body"] == "ערבית לפני שחרית"
+    assert client.delete(path, headers=H).status_code == 204
+    assert client.post("/api/notes", json={**note, "body": "\0"}, headers=H).status_code == 422  # empty
+    card = {"ref": "Berakhot 2a:1", "front": "מתי?\0", "back": "\0בערב"}
+    made = client.post("/api/cards", json=card, headers=H).json()
+    assert (made["front"], made["back"]) == ("מתי?", "בערב")
+    assert client.delete(f"/api/cards/{made['id']}", headers=H).status_code == 204
+    asked = client.post("/api/ask", json={"question": "שמע\0 ישראל"}, headers=H)
+    assert asked.status_code == 200
+    kept = client.get(f"/api/conversations/{asked.json()['conversation_id']}").json()
+    assert kept["messages"][0]["text"] == "שמע ישראל"
+    who = {"username": "nobody\0", "password": "a-password\0"}
+    assert client.post("/api/session", json=who, headers=H).status_code == 401
 
 
 def test_cards_are_scheduled_by_sm2(make: Callable[..., TestClient]) -> None:
@@ -533,6 +802,7 @@ def test_sefaria_outage_is_a_502_not_a_500(loaded: sessionmaker[Session]) -> Non
     state.sefaria = SefariaClient(client=httpx2.Client(transport=httpx2.MockTransport(down)), min_interval=0)
     sign_in(client)
     assert client.get("/api/links", params={"ref": "Berakhot 2a"}).status_code == 502
+    assert client.get("/api/words", params={"word": "אמר", "ref": "Berakhot 2a:1"}).status_code == 502
     assert client.get("/api/daf-yomi").json()["ref"] is None
 
 

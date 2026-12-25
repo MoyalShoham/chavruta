@@ -6,7 +6,8 @@ use the model, up to the spend limit in services.CallLimit. With billing on:
 - reading costs nothing and needs no subscription: every daf, its commentaries and connections,
   the four hand-drawn anatomies and every anatomy already written and stored;
 - an account without a subscription (the free plan) has a small quota of model calls, per day and
-  per month, kept in the database: questions (ask and chavruta mode) and card suggestions;
+  per month, kept in the database: questions (ask and chavruta mode), a line explained on the daf,
+  and card suggestions;
 - writing a new anatomy, the most expensive call, needs a subscription;
 - a subscriber, and the admin, have no quota beyond the spend limit.
 
@@ -26,7 +27,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -109,13 +110,36 @@ def check_quota(s: Session, user: User, today: date, per_day: int, per_month: in
     return u
 
 
-def record_call(s: Session, user: User, today: date) -> None:
-    """Counts one model call: after it succeeded, so a failure does not cost the learner a question."""
+def reserve_call(s: Session, user: User, today: date, per_day: int, per_month: int) -> None:
+    """Counts one model call before it is made, or raises QuotaExceededError if the free plan has none
+    left. The check and the count are one step: the account's row is locked for the length of this
+    transaction, so calls sent together cannot all pass on the same last question. The model is asked
+    after the commit, with nothing locked. A call that fails is given back with `release_call`; if the
+    server dies in between, the question stays counted for that day, and is free again when the day
+    and the month turn, like any other."""
+    # "no key update": the rows the account adds elsewhere (a note, a conversation) do not wait for it
+    s.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    try:
+        check_quota(s, user, today, per_day, per_month)
+    except QuotaExceededError:
+        s.commit()  # nothing was written: let go of the row
+        raise
     stmt = pg_insert(AiUsage).values(user_id=user.id, day=today, calls=1)
     s.execute(
         stmt.on_conflict_do_update(
             index_elements=[AiUsage.user_id, AiUsage.day], set_={"calls": AiUsage.calls + 1}
         )
+    )
+    s.commit()
+
+
+def release_call(s: Session, user_id: int, day: date) -> None:
+    """Gives back a call reserved on `day` that got no answer, so a failure costs no question."""
+    s.rollback()  # whatever the failed call left open
+    s.execute(
+        update(AiUsage)
+        .where(AiUsage.user_id == user_id, AiUsage.day == day)
+        .values(calls=func.greatest(AiUsage.calls - 1, 0))
     )
     s.commit()
 

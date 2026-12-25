@@ -1,11 +1,16 @@
 import { genericFigure, stateOf, type MachineSpec, type Run } from './generic'
-import type { Anatomy, Step } from './types'
+import type { Anatomy, OpenReport, Step } from './types'
 
 /** An anatomy as the API returns it: written by the model, checked by the server against the text. */
 export interface AnatomyResponse {
   ref: string
   model: string
   created_at: string
+  status?: 'draft' | 'reviewed'
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  corrections?: number
+  reports?: OpenReport[]
   anatomy: {
     title: string
     lede: string
@@ -49,6 +54,13 @@ export function fromApi(r: AnatomyResponse): Anatomy {
     })),
     caveats: a.caveats,
     generated: true,
+    review: {
+      status: r.status ?? 'draft',
+      reviewedBy: r.reviewed_by ?? null,
+      reviewedAt: r.reviewed_at ?? null,
+      corrections: r.corrections ?? 0,
+      ...(r.reports ? { reports: r.reports } : {}),
+    },
     ...(m ? { figure: genericFigure(m, quotes) } : {}),
   }
 }

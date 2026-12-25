@@ -170,6 +170,8 @@ class SefariaClient:
     # code saw: an unknown ref (Sefaria's {"error"} or a 404) and an oversized response are cached
     # as errors too. A transient failure (no connection, 5xx, a search error) is never cached. The
     # text of a version that is not openly licensed is never cached at all, only whether it had any.
+    # A word of the dictionary is not part of a question, so none of its errors is cached: a 404 or
+    # an {"error"} kept on disk would say "no entry" of that word forever.
 
     def _lookup(
         self,
@@ -178,7 +180,9 @@ class SefariaClient:
         body: dict[str, Any] | None,
         trim: Callable[[Any], Any],
         cache_errors: bool,
+        keep: Callable[[], bool] = lambda: True,
     ) -> Any:
+        """`keep` is asked after `trim`: False for an answer that is good now but must not be cached."""
         query = urllib.parse.urlencode(params)
         url = f"{BASE}/{path}" + (f"?{query}" if query else "")
         key = url if body is None else url + " " + json.dumps(body, ensure_ascii=False, sort_keys=True)
@@ -186,7 +190,9 @@ class SefariaClient:
         if self.cache_dir is not None:
             cache = self.cache_dir / (hashlib.sha256(key.encode()).hexdigest()[:24] + ".json")
             try:
-                return json.loads(cache.read_text(encoding="utf-8"))
+                cached = json.loads(cache.read_text(encoding="utf-8"))
+                if cache_errors or not _is_error(cached):
+                    return cached
             except FileNotFoundError:
                 pass
             except ValueError:
@@ -220,8 +226,7 @@ class SefariaClient:
                     data = trim(json.loads(raw))
                 except ValueError as e:
                     raise SefariaError(f"not JSON from {url}") from e
-            error = isinstance(data, dict) and "error" in data
-            if cache is not None and (cache_errors or not error):
+            if cache is not None and (cache_errors or not _is_error(data)) and keep():
                 _write(cache, data)
             return data
         raise SefariaError(f"gave up on {url}")  # pragma: no cover
@@ -259,6 +264,24 @@ class SefariaClient:
         )
         return data if isinstance(data, list) else []
 
+    def words(
+        self, word: str, lookup_ref: str, trim: Callable[[Any], Any], keep: Callable[[], bool]
+    ) -> list[Any]:
+        """Dictionary entries for a word as it stands in a passage (see dictionary.py, which says
+        what of them is kept, and when). A word no lexicon has gives []; any error Sefaria answers
+        with is raised, and never cached, so it is not mistaken for such a word."""
+        data = self._lookup(
+            f"words/{urllib.parse.quote(word, safe='')}",
+            [("lookup_ref", lookup_ref)],
+            None,
+            trim,
+            cache_errors=False,
+            keep=keep,
+        )
+        if not isinstance(data, list):
+            raise SefariaError(f"no dictionary answer for {word!r}: {data}")
+        return data
+
     def search(self, query: str, size: int = 20) -> list[dict[str, Any]]:
         """Full-text search over the whole Sefaria library: hits (ref, version, lang, categories),
         best first; one hit per version, so a ref can appear several times."""
@@ -285,6 +308,10 @@ class SefariaClient:
 
 class SefariaUnreachable(SefariaError):  # noqa: N818 - reads as a condition, like the others
     """No connection to Sefaria (or, replaying, no recording): stop asking for this question."""
+
+
+def _is_error(data: Any) -> bool:
+    return isinstance(data, dict) and "error" in data
 
 
 def _write(path: Path, data: Any) -> None:

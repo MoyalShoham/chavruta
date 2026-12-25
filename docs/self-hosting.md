@@ -147,7 +147,8 @@ Reading is cheap to serve; the model is what costs. With `CHAVRUTA_BILLING=true`
 |---|---|---|
 | Every daf, with Rashi, Tosafot and its connections | yes | yes |
 | The hand-drawn anatomies, and every anatomy already written | yes | yes |
-| Questions, chavruta mode, card suggestions | `CHAVRUTA_FREE_CALLS_PER_DAY` (3) a day, `CHAVRUTA_FREE_CALLS_PER_MONTH` (20) a month | up to the spend limit, `CHAVRUTA_LLM_CALLS_PER_HOUR` / `_PER_DAY` |
+| A word of the daf in the dictionary | yes | yes |
+| Questions, chavruta mode, a line explained, card suggestions | `CHAVRUTA_FREE_CALLS_PER_DAY` (3) a day, `CHAVRUTA_FREE_CALLS_PER_MONTH` (20) a month | up to the spend limit, `CHAVRUTA_LLM_CALLS_PER_HOUR` / `_PER_DAY` |
 | Mapping a new sugya (about $0.15 each) | no | yes |
 
 The free quota is counted in the database, by day in `CHAVRUTA_TIMEZONE`; a call that fails is not
@@ -223,6 +224,10 @@ To see what the model cost this month, in dollars:
 docker compose exec db psql -U chavruta -c \
   "select sum(micro_usd) / 1e6 as usd from model_spend where day >= date_trunc('month', now())"
 ```
+
+Learners can report a mistake in an anatomy that Claude wrote. Sign in as `admin` and open the library
+page (ספרייה) to see the reports; each opens the step it is about, where you can correct its words and
+mark the anatomy as checked.
 
 There is no password reset yet. The backups are on the same disk as the database, so copy them
 elsewhere now and then (`scp`), or turn on your provider's backups. To restore one, stop the API, load

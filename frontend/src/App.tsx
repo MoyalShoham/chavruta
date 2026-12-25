@@ -218,11 +218,12 @@ export function App() {
                 setAnchor({ ref, label })
                 setTab('ask')
               }}
+              isAdmin={user.role === 'ADMIN'}
             />
           )}
           {user && tab === 'study' && <Study onOpen={open} />}
           {user && tab === 'notes' && <Notes onOpen={open} />}
-          {user && tab === 'corpus' && <Corpus />}
+          {user && tab === 'corpus' && <Corpus onOpen={open} />}
         </main>
         <footer>
           <ShieldCheck size={14} aria-hidden="true" />

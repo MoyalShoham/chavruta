@@ -99,7 +99,7 @@ export interface ConversationMessage {
 
 export interface Conversation {
   id: number
-  mode: 'ask' | 'chavruta'
+  mode: 'ask' | 'chavruta' | 'explain'
   anchor_ref: string | null
   title: string
   messages: ConversationMessage[]
@@ -142,6 +142,8 @@ export interface Sugya {
   source: 'library' | 'sefaria'
   segments: { ref: string; texts: SugyaText[]; commentary: Commentary[] }[]
   notes: Note[]
+  /** lines this learner has had explained, and the conversation that holds each explanation */
+  explained?: Record<string, number>
   previous: string | null
   next: string | null
   attribution: { language: string; version: string; license: string }[]
@@ -246,4 +248,37 @@ export interface CorpusOverview {
   strictness: 'strict' | 'balanced' | 'lenient'
   relevance_threshold: number
   llm_mode: string
+}
+
+/** A run of a definition: plain text, a passage it cites, or italics. */
+export interface WordRun {
+  text: string
+  ref?: string
+  i?: boolean
+}
+
+export interface WordSense {
+  depth: number
+  number?: string
+  grammar?: string
+  form?: string
+  runs?: WordRun[]
+}
+
+export interface WordEntry {
+  headword: string
+  lexicon: string
+  version: string
+  license: string
+  senses: WordSense[]
+}
+
+export interface WordLookup {
+  word: string
+  letters: string
+  ref: string
+  /** initials or a shortened word: not looked up */
+  abbreviation: boolean
+  entries: WordEntry[]
+  skipped: { lexicon: string; license: string }[]
 }

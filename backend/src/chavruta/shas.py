@@ -41,6 +41,10 @@ class Tractate:
     amudim: tuple[str, ...]  # "2a", "2b", ...: the amudim that have text, in order
 
 
+_N = "[1-9][0-9]{0,2}"
+_LINE = re.compile(rf"(?P<on>(?:Rashi|Tosafot) on )?(?P<amud>[^:]+):{_N}(?(on):{_N})")
+
+
 class Shas:
     """The tractates in Sefaria's order, and every amud of them as one sequence, so the amud after
     the last of a tractate is the first of the next, as in the Daf Yomi cycle."""
@@ -73,6 +77,12 @@ class Shas:
         if re.fullmatch(r".+ \d+", ref):
             return next((ref + side for side in "ab" if ref + side in self._position), None)
         return None
+
+    def is_line(self, ref: str) -> bool:
+        """Whether a reference is written exactly as a line of an amud ("Shabbat 21b:5"), or as a
+        comment of Rashi or Tosafot on one ("Rashi on Shabbat 21b:5:2")."""
+        m = _LINE.fullmatch(ref)
+        return m is not None and m["amud"] in self._position
 
     def neighbours(self, ref: str) -> tuple[str | None, str | None]:
         i = self._position.get(ref)
@@ -142,6 +152,18 @@ class DafReader:
         if daf not in self.shas or not line.isdigit():
             return []
         return [c for c in self.read(daf).chunks if c.ref == ref]
+
+    def passage_in_context(self, ref: str) -> list[Chunk]:
+        """The amud a line stands in, with Rashi and Tosafot on that line (to explain the line); []
+        where `passage` finds no such line."""
+        daf, _, line = ref.partition(":")
+        if daf not in self.shas or not line.isdigit():
+            return []
+        read = self.read(daf)
+        if not any(c.ref == ref for c in read.chunks):
+            return []
+        on_it = tuple(f"{name} on {ref}:" for name in COMMENTARIES)
+        return [*read.chunks, *(c for c in read.commentary if c.ref.startswith(on_it))]
 
     def _section(self, ref: str, skipped: list[Skipped]) -> list[Chunk]:
         data = self.sefaria.text(ref, ["hebrew", "english"])

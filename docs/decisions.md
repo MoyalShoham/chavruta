@@ -690,8 +690,16 @@ an address that can be sent to a friend.
   and has a small quota of questions: 3 a day and 20 a month by default. Writing a new anatomy, the
   dearest call, is for subscribers only. Off by default, so running it for yourself is unchanged.
 - **The quota is in the database** (`ai_usage`, one row per account and day), not in memory like
-  the spend limit, so a restart does not refill it. A call is counted after it succeeds: a missing
-  key or a Sefaria outage does not cost a question. The spend limit still applies to everyone.
+  the spend limit, so a restart does not refill it. The spend limit still applies to everyone.
+- **A call is reserved before it is made, and given back if it fails** (`billing.reserve_call`,
+  `release_call`). It used to be checked before the call and counted after it, so questions sent
+  together all passed on the same last question. The check and the count are now one short
+  transaction that locks the account's row; nothing is locked while the model answers. Any failure
+  gives the question back: a missing key, a Sefaria outage, the budget, the spend limit, a bug.
+- **If the server dies in between,** the question stays counted, and no more than that: a reservation
+  is only one more in the count of its day, not a lock, so it is gone with the day (and the month),
+  like any question that was asked. A sweeper that returns lost reservations would need a table and
+  a guess at how long a call may take, for one free question.
 - **Paddle, not Stripe.** Stripe does not open accounts for Israeli businesses, and Lemon Squeezy
   stopped taking sellers and closes in March 2027. Paddle is a merchant of record that pays out to
   Israel and handles VAT, and the app never sees a card. The backend creates the transaction
@@ -718,3 +726,151 @@ an address that can be sent to a friend.
 - **The proxy's word is taken from one address.** Behind Caddy every client looked like Caddy, and
   the throttles would have been shared by all. nginx now believes `X-Forwarded-For` only from the
   address the pilot gives Caddy.
+
+## 23. A word of the daf in the dictionary: Jastrow and BDB, read from Sefaria
+
+**Decision:** a click on a word of the Gemara, or of Rashi or Tosafot in Hebrew, opens a card with
+its entries in the open dictionaries Sefaria serves.
+
+- **Why:** a beginner's first wall on a daf is the Aramaic. Sefaria already serves Jastrow, and it
+  is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
+- **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
+  `lookup_ref`. The word is sent as letters only, without niqqud; Sefaria strips prefixes itself
+  (וְאָמַר finds אמר). The passage has to be written exactly as the app names its lines: a place the
+  library holds, or a line of an amud or a comment of Rashi or Tosafot on one ("Shabbat 21b:5",
+  "Rashi on Shabbat 21b:5:2"). Anything else would reach Sefaria, and be cached, as it was sent. It
+  is not a question: it costs no model call and does not count against the free quota.
+- **A word ends at a maqaf** (and at paseq and sof pasuq), as in keyword search (decision 6).
+- **An abbreviation is not looked up.** Without its mark, א״ל or ר׳ is the letters of another word,
+  and a lexicon answers with that word's meaning. About one word in 25 of the amudim in the tests is
+  one, so the card says what it is instead. Expanding them would need a list with a source.
+- **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
+  license of each lexicon is read from Sefaria's version list of its index, before anything is
+  cached. Only Jastrow (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any
+  other lexicon in the response is cut to its name, without even its headword, and listed as "not
+  shown" with its license (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so
+  no license to check, and is not shown either. A candidate whose license is not open is cut to its
+  name the same way, and an answer with a license that could not be read is shown as far as it can
+  be, and not cached.
+- **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
+  the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
+  on Sefaria.
+- **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
+  empty answer, and the card offers a search on Sefaria instead of guessing. A license that could not
+  be read is an error when nothing else can be shown, never "not found".
+- **An error is not a word without an entry.** Unlike a lookup, which must replay what it saw, the
+  dictionary caches no error: a 404, or a 200 with `{"error"}`, is a 502, and is asked again next
+  time. One exception: Sefaria says "No information found for given word" in the same `{"error"}`
+  shape, and that is the empty answer. If it is ever worded another way, the card says that the
+  dictionary is not available, which is wrong but not a false statement about the word.
+- **Found without being told:** a line above the daf says that words can be tapped, until the learner
+  has opened one (remembered in the browser, as in decision 20). The open word stays marked, and on a
+  phone it moves above the card.
+- **From the keyboard:** each text is one tab stop, the arrows move between its words and Enter opens
+  one, so a daf does not take hundreds of tabs. The card takes the focus and gives it back.
+- **Not done:** English text and notes are not clickable, and the definitions are in English only.
+
+## 24. A type for every move of the give-and-take, read from its term
+
+**Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
+app reads from it one of eight types: source, statement, question, challenge, rejection, answer,
+proof, conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row
+of chips above it counts the types. Choosing one says in a line what it is, and the other steps lose
+their colours and weight, but stay easy to read, since they can still be opened.
+
+- **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
+  are the challenges, and what answers each one" now sees it at a glance. The idea is from
+  [BowTiedSwan/chavruta](https://github.com/BowTiedSwan/chavruta)'s typed sugya moves and
+  [gemara-clarity](https://github.com/dksherizen/gemara-clarity)'s step classification.
+- **Read from the term, not a new field:** the model already writes the term from a list in its
+  prompt (decision 19), so a type field would change the prompt and every recording for no new
+  information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
+- **A rejection is a type of its own.** A דחייה may turn down a proof or an answer, so counting it
+  with the answers was wrong on Berakhot 37b, where it turns one down.
+- **No label is better than a doubtful one.** A term used in more than one way (שמע מינה, מעשה, סברא,
+  שיטה, דיוק, or וכי תימא alone) has no type, and its step is drawn grey, as "other", with its own
+  name. Terms are matched as whole words, the longest first: הלכה למשה מסיני is not a conclusion, and
+  תניא נמי הכי and תניא כוותיה bring a baraita as support, so they are proofs and not sources.
+- **A מימרא is what an amora says, and only that.** The branches of a question of the Gemara (אפשרות
+  שנייה, after למאי) were counted with the statements; they belong to the question.
+- **Checked:** a test holds the exact type of every step of the hand-written anatomies, written out by
+  hand, including the one that has none (the דיוק on Bava Metzia 94a).
+- **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
+  needs Sefaria's topics data.
+
+## 25. "Explain this line": the line, its Rashi and Tosafot, and the lines around it, in place
+
+**Decision:** every line of a daf has an "Explain this line" button. It asks `/api/ask` in a third
+mode, `explain`, anchored on the line, and shows the answer under the line, with its citations,
+without leaving the daf.
+
+- **Why:** the chat and the daf were two screens. A learner stuck on one line had to name it in a
+  question. [PshatGPT](https://github.com/ys770/PshatGPT) showed the value of a click on the line
+  itself; its code is CC BY-NC-SA, so only the idea is taken.
+- **Sources, in order:** the line first (as in chavruta mode, decision 18), then up to six comments
+  of Rashi and three of Tosafot on it, then the two lines before and the two after, from the library
+  or read from Sefaria with the daf. The library is not searched: "explain this line" says nothing of
+  what the line is about, so a search returned whatever is nearest to those words. A later question
+  in the same conversation does have content, and adds up to four sources from a search. The first
+  one is searched for alone, not together with "explain this line", which it follows.
+- **The wording is not personal.** "הסבירי לי" on a line of Niddah read as a question about the
+  asker's own life, and got the notice to ask a rabbi. The safety check is right about those words,
+  so the app's own question says "הסבירי את השורה"; a test holds that for both languages.
+- **The line is always relevant**, so the relevance threshold does not refuse it. Every other
+  guardrail is unchanged: the citations are the API's (decision 1), and so are the classifier, the
+  notices and the check for unretrieved mentions.
+- **Prompt:** the system prompt gains an "Explain mode" paragraph. Chavruta and ask requests are byte
+  for byte as before, so no recording changes. A test holds that against the keys those requests had
+  on main before this mode, written out as literal values.
+- **It is a question, and says so.** It goes through the same endpoint, so the free quota (decision
+  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once. A
+  free account sees that it costs one question, and how many are left, before anything is asked. The
+  messages when it is refused are the ones Ask shows.
+- **An explanation is kept.** It is a conversation, so it is in the history, and `GET /api/sugya` names
+  the lines this learner has had explained: opening one again, also on another day, asks nothing.
+- **One line, one question, also when the connection drops.** The server may finish, count and keep
+  an explanation that never reached the learner, and "try again" would ask and count again. So a new
+  request to explain a line this learner already has an explanation of is answered with it, before
+  the quota is touched. If the first request is still running, the second waits for it (in memory, as
+  the app is one process; at most two wait, the rest are told to try again in a moment). "Try again"
+  sends the same request, with no word on its cost, and shows why in plain Hebrew, never the
+  browser's own error. Only an answer counts as an explanation: a refusal is asked again.
+- **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
+  with four buttons a line the Gemara was hard to see.
+- **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
+  prompt has not been tried on the live model yet, and no evaluation set covers it.
+
+## 26. A written anatomy is a draft until a person checks it, and a person's work is never written over
+
+**Decision:** an anatomy the model wrote (decision 19) is stored as a **draft**. Learners can report
+a mistake in any step; the admin sees the reports, corrects the words of a step, and marks the anatomy
+**checked against the daf**. The panel says which it is, and who checked it.
+
+- **Why:** the panel already says "not a source", but there was no way to make one become reliable,
+  and no way for a learner who saw a mistake to say so. The idea is from
+  [talmud.dev](https://github.com/Shaun-Regenbaum/talmud) ("human corrections outrank generated
+  results and are never silently overwritten") and [Iyun](https://github.com/Flipper1Zero/Iyun)
+  (argument markup labelled "Draft" until a person signs it off).
+- **What can be corrected:** a step's move (`kind`), who says it, its title and its explanation.
+  Its line, the words it quotes and the commentary it names cannot: those are what code checked
+  against the text, and the checks must still hold. Each correction is logged on the row (step,
+  field, before, after, who, when).
+- **Kept across prompt versions:** a checked anatomy is shown first, then one that was corrected, and
+  only then the one the current prompt wrote. A new prompt never replaces a person's work, and is not
+  paid to write that amud again; only a draft no one touched gives way to it. The admin can send a
+  checked anatomy back to draft: it is shown as a draft, and still counts as one a person worked on
+  (who checked it last stays on the row), so it does not vanish after a newer prompt.
+- **A report belongs to the map it was sent from.** When a newer prompt's map takes its place, "step
+  3" is another step, so the report is no longer listed for the admin, nor counted among the
+  learner's 30. It stays in the database.
+- **Who:** reports come from any signed-in user, at most 30 waiting at a time, and the same one sent
+  twice is kept once. Checking, correcting and dealing with reports are for the admin account (403
+  otherwise). Only the admin sees the reports: beside the anatomy, and all of them together on the
+  library page (`GET /api/anatomy/reports`), where each opens the step it is about. Who sent one is
+  stored, not shown.
+- **Schema:** migration 0005 adds `status`, `reviewed_by`, `reviewed_at` and `corrections` to
+  `anatomies`, and a table `anatomy_reports`. Existing anatomies become drafts. The way down drops the
+  reports and the log of corrections, but not the corrected words.
+- **Not done:** the hand-written anatomies are code, reviewed in pull requests, so they have no draft
+  state and no report button; a visual editor for the parts and the machine; an answer to the learner
+  who reported.
