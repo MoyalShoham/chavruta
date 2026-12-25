@@ -39,6 +39,25 @@ describe('a place as a learner types it', () => {
     ['ברכות דף לז עמ׳ ב', ['Berakhot 37b']],
     ['ברכות, לז:', ['Berakhot 37b']],
     ['ברכות לז.', ['Berakhot 37a']],
+    // the dot or the colon of a daf, inside a citation or at the end of a sentence
+    ['(ברכות לז:)', ['Berakhot 37b']],
+    ['(ברכות לז.)', ['Berakhot 37a']],
+    ['(ברכות לז:).', ['Berakhot 37b']],
+    ['(ברכות לז.):', ['Berakhot 37a']],
+    ['[ברכות לז:].', ['Berakhot 37b']],
+    ['[ברכות ל״ז.]', ['Berakhot 37a']],
+    ['ברכות (לז:)', ['Berakhot 37b']],
+    ['ברכות לז:.', ['Berakhot 37b']],
+    ['ברכות לז:,', ['Berakhot 37b']],
+    ['ברכות לז:;', ['Berakhot 37b']],
+    ['ברכות לז.,', ['Berakhot 37a']],
+    ['״ברכות לז:״,', ['Berakhot 37b']],
+    ['ברכות לז : )', ['Berakhot 37b']],
+    ['(ב״מ כא:).', ['Bava Metzia 21b']],
+    ['(ברכות ל״ז ע״ב).', ['Berakhot 37b']],
+    ['(ברכות לז)', ['Berakhot 37a', 'Berakhot 37b']],
+    ['(Berakhot 37b).', ['Berakhot 37b']],
+    ['(Berakhot 37b:5).', ['Berakhot 37b']],
     ['ברכות 37 ב', ['Berakhot 37b']],
     ['ברכות 37ב', ['Berakhot 37b']],
     ['ברכות 37b', ['Berakhot 37b']],
@@ -127,7 +146,53 @@ describe('a place as a learner types it', () => {
     expect(read('38b', 'Berakhot')).toEqual(['Berakhot 38b'])
     expect(read('נד', 'Berakhot')).toEqual(['Nedarim…', 'Niddah…', 'Berakhot 54a', 'Berakhot 54b'])
     expect(read('לח ב')).toEqual([])
+    // with its side it is a place on this page before it is the start of a name and another daf
+    expect(read('נד ע״ב', 'Shabbat')[0]).toBe('Shabbat 54b')
+    expect(read('נד ע״ב', 'Shabbat')).toContain('Nedarim 72a')
+    expect(read('קיד ע״ב', 'Shabbat')[0]).toBe('Shabbat 114b')
+    expect(read('מג ב', 'Berakhot')).toEqual(['Berakhot 43b', 'Megillah 2a', 'Megillah 2b'])
+    expect(read('(נד:)', 'Shabbat')[0]).toBe('Shabbat 54b')
+    // and a whole name comes before the page: "קידושין ל״ד ב" is never a daf of Shabbat
+    expect(read('ברכות לז ב', 'Shabbat')).toEqual(['Berakhot 37b'])
   })
+
+  it('reads every amud, typed on the page of its own tractate without its name, as itself', () => {
+    const elsewhere = new Map<string, string[]>()
+    let n = 0
+    for (const x of tractates)
+      for (const amud of x.amudim) {
+        const daf = hebrewNumeral(Number.parseInt(amud, 10)).replace(/[׳״]/g, '')
+        const b = amud.endsWith('b')
+        for (const typed of [
+          `${daf} ${b ? 'ע״ב' : 'ע״א'}`,
+          `${daf} ${b ? 'ב' : 'א'}`,
+          `${daf}${b ? ':' : '.'}`,
+          `(${daf}${b ? ':' : '.'})`,
+        ]) {
+          n += 1
+          const places = read(typed, x.title)
+          if (places[0] === `${x.title} ${amud}`) continue
+          elsewhere.set(typed, [...(elsewhere.get(typed) ?? []), x.title])
+          expect([typed, x.title, places]).toEqual([
+            typed,
+            x.title,
+            expect.arrayContaining([
+              expect.stringMatching(/^Avodah Zarah /),
+              `${x.title} ${amud}`,
+            ]) as unknown,
+          ])
+        }
+      }
+    expect(n).toBeGreaterThan(4 * 5300)
+    // ע״ז is daf 77 and also the common way to write עבודה זרה, so these are two places, and both are
+    // offered: the tractate whose whole name was typed, and the daf of this page
+    expect([...elsewhere.keys()].sort()).toEqual(['עז ב', 'עז ע״א', 'עז ע״ב'])
+    const long = tractates.filter((x) => x.amudim.includes('77a')).map((x) => x.title)
+    expect(elsewhere.get('עז ע״א')).toEqual(long)
+    expect(elsewhere.get('עז ע״ב')).toEqual(long)
+    // עבודה זרה begins on daf 2, so "עז א" is only daf 77 of this page
+    expect(read('עז א', 'Shabbat')).toEqual(['Shabbat 77a'])
+  }, 30_000)
 
   it.each<[string, string, number, 'a' | 'b' | null, string[]]>([
     ['ברכות סה', 'Berakhot', 65, null, []],
@@ -158,7 +223,7 @@ describe('a place as a learner types it', () => {
     ])
   })
 
-  it.each(['אבות ב', 'שולחן ערוך', 'xyz 5', 'שקלים ב', 'לח ב', '37b'])(
+  it.each(['אבות ב', 'שולחן ערוך', 'xyz 5', 'שקלים ב', 'מידות לד', 'קינים כב', 'לח ב', '37b'])(
     'knows no tractate in %s',
     (typed) => {
       expect(readPlace(typed, tractates)).toEqual({ options: [], unknown: true })
@@ -346,9 +411,13 @@ describe('the field', () => {
 
   it('says when there is no such tractate, and when the daf is not clear', async () => {
     const { input } = field('')
-    await userEvent.type(input, 'אבות ב')
-    expect(screen.getByRole('status')).toHaveTextContent(/אין מסכת בשם הזה/)
-    await userEvent.clear(input)
+    // שקלים, מידות and קינים are tractates that are not in the app: it does not say there are none
+    for (const typed of ['אבות ב', 'שקלים ב', 'מידות לד', 'קינים כב']) {
+      await userEvent.type(input, typed)
+      expect(screen.getByRole('status')).toHaveTextContent(/^לא מצאנו כאן מסכת בשם הזה\./)
+      expect(screen.getByRole('status')).not.toHaveTextContent('אין מסכת')
+      await userEvent.clear(input)
+    }
     await userEvent.type(input, 'תמיד שלום')
     expect(screen.getByRole('status')).toHaveTextContent('איזה דף? אפשר לכתוב למשל ״תמיד כ״ז ע״א״.')
   })

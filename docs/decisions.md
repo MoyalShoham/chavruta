@@ -1040,10 +1040,16 @@ place by heart and wants to say it: "ב״מ כא".
 - **Read in the browser, from the list the app already loads** (`jump.ts`, over `/api/shas`). It is
   instant, a guest has it, and nothing is sent.
 - **As it is written by hand:** with or without geresh and gershayim, "דף", "ע״ב", "עמוד ב", a dot or a
-  colon for the side, Hebrew or English, numerals in either. Any beginning of a tractate's name is enough.
-  Abbreviations are only the ones in common use, listed in one table. What fits two tractates offers both.
+  colon for the side, also inside a citation ("(ברכות לז:)."), Hebrew or English, numerals in either. Any
+  beginning of a tractate's name is enough. Abbreviations are only the ones in common use, listed in one
+  table. What fits two tractates offers both.
+- **A daf typed without its tractate is read in the one on the page.** With its side it comes first, before
+  the names it could begin: "נד ע״ב" in Shabbat is Shabbat 54b, and Nedarim 72a is offered after it. Only
+  a whole name comes before it: "עז ב" is Avodah Zarah 2, and daf 77 of the page is offered beside it.
 - **It never guesses a daf.** With no side it offers both sides. A daf the tractate does not have gets a
-  sentence with its first and last amud, and a name no tractate has says so.
+  sentence with its first and last amud. For a name the list does not have it says that it did not find
+  such a tractate here, and not that there is none: שקלים, מידות and קינים are tractates, and are not in
+  the app.
 - **An empty field offers today's daf.** The two lists stay under the field, for whoever would rather look.
 - **One set of names** (`names.ts`) for the library, the Bavli and the books their links lead to, and one
   function that writes a reference as a Hebrew reader says it (`places.ts`). A backend test holds it to

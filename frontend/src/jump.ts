@@ -86,6 +86,10 @@ const SIDES: Record<string, Side> = {
 /** "לז." and "לז:", as print tells the sides of a daf apart; stand-ins no keyboard types */
 const DOT = '\ue000'
 const COLON = '\ue001'
+/** the dot or colon that says the side, whatever closes the citation after it: "(ברכות לז:)." */
+const MARK_AT_END = /\s*([.:])[^\p{L}\p{N}]*$/u
+/** a line, as in "berakhot 37b:5": the amud is enough */
+const LINE_AT_END = /([ab]):\d+(?:[:-]\d+)*[^\p{L}\p{N}]*$/u
 
 /** a word that is still being typed: "עמו", on the way to "עמוד" */
 const onTheWay = (word: string, to: Iterable<string>) => [...to].some((w) => w.startsWith(word))
@@ -99,9 +103,8 @@ function words(typed: string): string[] {
     .replace(/[\u05f3\u05f4'"\u2018\u2019\u201a\u201c\u201d\u201e`\u00b4]/g, '')
     .replace(/[\u0591-\u05bd\u05bf-\u05c7]/g, '')
     .trim()
-    .replace(/([ab]):\d+(?:[:-]\d+)*$/, '$1') // a line, as in "berakhot 37b:5": the amud is enough
-    .replace(/\s*\.$/, ` ${DOT}`)
-    .replace(/\s*:$/, ` ${COLON}`)
+    .replace(LINE_AT_END, '$1')
+    .replace(MARK_AT_END, (_, mark) => ` ${mark === '.' ? DOT : COLON}`)
     .replace(/[^\p{L}\p{N}\ue000\ue001]+/gu, ' ')
     .replace(/(\p{L})(\d)/gu, '$1 $2')
     .replace(/(\d)(\p{L})/gu, '$1 $2')
@@ -198,8 +201,8 @@ function amudim(tractate: Tractate, daf: Daf): { exact: Option[]; more: Option[]
 
 /**
  * What was typed, as places to choose from, the likeliest first. `here` is the tractate on the page:
- * a daf with no tractate ("לח ב") is read in it. When what was typed fits more than one tractate, all
- * of them are given and none is guessed.
+ * a daf with no tractate ("לח ב") is read in it, and comes first when its side was typed too. When what
+ * was typed fits more than one tractate, all of them are given and none is guessed.
  */
 export function readPlace(typed: string, tractates: Tractate[], here?: string): Reading {
   let all = words(typed)
@@ -236,7 +239,10 @@ export function readPlace(typed: string, tractates: Tractate[], here?: string): 
   const inPage = page && dafOf(all)
   if (page && inPage && inPage.n !== null) {
     const { exact, more } = amudim(page, inPage)
-    options.push(...exact, ...(fits.length ? [] : more))
+    // "נד ע״ב" has its side, so it is a place in this tractate before it is the beginning of another's
+    // name and a daf there (נדרים ע״ב). A whole name still comes first: "עז ב" is also עבודה זרה ב
+    if (inPage.side && !whole.length) options.unshift(...exact)
+    else options.push(...exact, ...(fits.length ? [] : more))
     if (!options.length && !fits.length)
       return { options: near(page, inPage.n), missing: { tractates: [page], ...pick(inPage) } }
   }

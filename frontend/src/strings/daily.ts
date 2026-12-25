@@ -10,8 +10,8 @@ export const daily = {
   jumpOne: { he: 'אפשרות אחת', en: 'One option' },
   jumpMany: { he: '{n} אפשרויות', en: '{n} options' },
   jumpNoTractate: {
-    he: 'אין מסכת בשם הזה. אפשר לכתוב למשל ״ב״מ כא״ או ״ברכות לז ב״.',
-    en: 'There is no tractate by that name. You can type, for example, "bm 21" or "Berakhot 37b".',
+    he: 'לא מצאנו כאן מסכת בשם הזה. אפשר לכתוב למשל ״ב״מ כא״ או ״ברכות לז ב״.',
+    en: 'We could not find a tractate by that name here. You can type, for example, "bm 21" or "Berakhot 37b".',
   },
   jumpNoDaf: {
     he: 'אין דף כזה: {place}. במסכת {tractate} הדפים הם מ־{first} עד {last}.',
