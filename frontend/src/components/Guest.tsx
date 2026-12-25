@@ -1,4 +1,4 @@
-import { LogIn, NotebookPen } from 'lucide-react'
+import { LockKeyhole, LogIn, NotebookPen } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAccount } from '../account'
 import { useI18n, type Key } from '../i18n'
@@ -76,9 +76,10 @@ export function NeedsAccount({
 export type Stops = (need: Need, button: HTMLElement) => boolean
 
 /** For buttons that take an account. `stops` answers a guest's press in place, with what it takes;
- * when that is closed, or they signed in, the focus is back on the button they pressed. */
+ * when that is closed, or they signed in, the focus is back on the button they pressed. For someone
+ * whose session ended the sign-in opens, since what the button does would be hidden (Personal). */
 export function useNeedsAccount() {
-  const { guest } = useAccount()
+  const { guest, away, signIn } = useAccount()
   const [need, setNeed] = useState<Need | null>(null)
   const pressed = useRef<HTMLElement | null>(null)
   const close = () => {
@@ -89,7 +90,8 @@ export function useNeedsAccount() {
     if (!guest && need) close()
   }, [guest])
   const stops: Stops = (kind, button) => {
-    if (!guest) return false
+    if (away) signIn?.()
+    if (!guest) return !!away
     pressed.current = button
     setNeed(need === kind ? null : kind)
     return true
@@ -138,6 +140,22 @@ export function GuestHome({
         </div>
       )}
     </section>
+  )
+}
+
+/** In place of a screen that is all someone's own, once their session has ended. */
+export function SignedOut() {
+  const { t } = useI18n()
+  const { signIn } = useAccount()
+  return (
+    <div className="guest-screen signed-out" role="status">
+      <EmptyState icon={<LockKeyhole size={24} />} title={t('sessionEnded')}>
+        {t('hiddenTillBack')}
+      </EmptyState>
+      <button type="button" className="btn" onClick={() => signIn?.()}>
+        {t('signIn')}
+      </button>
+    </div>
   )
 }
 

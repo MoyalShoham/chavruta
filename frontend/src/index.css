@@ -3653,8 +3653,31 @@ tr.disabled {
   color: var(--ink);
 }
 
+/* a step of another type steps back by losing its colors and its weight, not its contrast: it can
+   still be read and opened */
 .an-node.an-faded {
-  opacity: 0.4;
+  background: var(--surface-sunk);
+  border-color: var(--border);
+  color: var(--ink-2);
+}
+
+.an-flow .an-node.an-faded .an-k,
+.an-flow .an-node.an-faded .an-k b {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.an-node.an-faded .an-q {
+  font-weight: 400;
+}
+
+.an-node.an-faded .move-dot {
+  background: var(--border-strong);
+}
+
+/* the step that is open stays marked, though quieter */
+.an-node.an-faded[aria-current='true'] {
+  border-color: var(--accent);
 }
 
 .an-node[aria-current='true'] .move-dot {
@@ -3671,6 +3694,11 @@ tr.disabled {
   border-inline-start: 3px solid var(--gold-line);
   border-radius: var(--r-sm);
   background: var(--surface-2);
+}
+
+/* "not a source" is there to be read */
+.explained .muted {
+  color: var(--ink-2);
 }
 
 .explained .answer-text {

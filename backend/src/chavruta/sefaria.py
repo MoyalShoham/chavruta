@@ -7,9 +7,7 @@ not refetch unchanged sections.
 
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 import threading
 import time
 import urllib.parse
@@ -21,10 +19,13 @@ from typing import Any
 
 import httpx2 as httpx
 
+from chavruta.cache import MISS, DiskCache
 from chavruta.net import http_client
 
 BASE = "https://www.sefaria.org/api"
 OPEN_LICENSES = frozenset({"Public Domain", "CC0", "CC-BY", "CC-BY-SA"})
+#: The connections of a whole amud arrive with far more about each than is kept (_trim_anchors).
+LINKS_MAX_BYTES = 10_000_000
 
 #: Called before each request that is really sent, never for one the cache answers. It may raise to
 #: stop the request: the limit on what guests make this server fetch (guests.py).
@@ -73,10 +74,13 @@ class SefariaClient:
         min_interval: float = 0.25,
         offline: bool = False,
         max_bytes: int = 1_500_000,
+        max_cache_bytes: int | None = None,
     ) -> None:
         """`offline`: lookups answer only from the cache (recorded responses); a miss is an error.
-        `max_bytes`: a lookup response larger than this (a whole tractate, say) is refused."""
-        self.cache_dir = cache_dir
+        `max_bytes`: a lookup response larger than this (a whole tractate, say) is refused.
+        `max_cache_bytes`: how much the cache may take (cache.py). The app sets it. Recordings have no
+        limit, because an answer missing from them is an evaluation that cannot be replayed."""
+        self.cache = DiskCache(cache_dir, max_cache_bytes) if cache_dir is not None else None
         self.client = client or http_client()
         self.min_interval = min_interval
         self.offline = offline
@@ -88,11 +92,8 @@ class SefariaClient:
     def _get(self, path: str, params: list[tuple[str, str]] | None = None) -> Any:
         query = urllib.parse.urlencode(params or [])
         url = f"{BASE}/{path}" + (f"?{query}" if query else "")
-        cache = None
-        if self.cache_dir is not None:
-            cache = self.cache_dir / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".json")
-            if cache.exists():
-                return json.loads(cache.read_text(encoding="utf-8"))
+        if self.cache is not None and (cached := self.cache.read(url)) is not MISS:
+            return cached
         for attempt in range(3):
             self._space()
             try:
@@ -108,8 +109,8 @@ class SefariaClient:
                 data = response.json()  # a 200 HTML page (a challenge, a proxy) is not JSON
             except ValueError as e:
                 raise SefariaError(f"not JSON from {url}") from e
-            if cache is not None and not (isinstance(data, dict) and "error" in data):
-                _write(cache, data)
+            if self.cache is not None and not _is_error(data):
+                self.cache.write(url, data)
             return data
         raise SefariaError(f"gave up on {url}")  # pragma: no cover
 
@@ -155,14 +156,20 @@ class SefariaClient:
         )
 
     def links(self, ref: str) -> list[Link]:
-        data = self._get(f"links/{urllib.parse.quote(ref)}", [("with_text", "0")])
-        out = []
-        for item in data if isinstance(data, list) else []:
-            anchor = item.get("anchorRef")
-            other = item.get("ref")
-            if anchor and other:
-                out.append(Link(anchor, other, item.get("category", ""), item.get("type", "")))
-        return out
+        """The connections of a section or a line, each with the line it is on. It is the request that
+        `linked` sends, with other things kept of the answer, so it is cached under a name of its own."""
+        data = self._lookup(
+            f"links/{urllib.parse.quote(ref, safe='')}",
+            [("with_text", "0")],
+            None,
+            _trim_anchors,
+            cache_errors=False,
+            max_bytes=LINKS_MAX_BYTES,
+            kept_as="anchors",
+        )
+        if not isinstance(data, list):
+            raise SefariaError(f"no links for {ref}: {data}")
+        return [Link(x["anchor"], x["ref"], x["category"], x["type"]) for x in data]
 
     def calendars(self, day: str) -> list[dict[str, Any]]:
         """Learning schedules (Daf Yomi, Parashah, ...) for a date YYYY-MM-DD."""
@@ -177,6 +184,8 @@ class SefariaClient:
     # code saw: an unknown ref (Sefaria's {"error"} or a 404) and an oversized response are cached
     # as errors too. A transient failure (no connection, 5xx, a search error) is never cached. The
     # text of a version that is not openly licensed is never cached at all, only whether it had any.
+    # A word of the dictionary is not part of a question, so none of its errors is cached: a 404 or
+    # an {"error"} kept on disk would say "no entry" of that word forever.
 
     def _lookup(
         self,
@@ -185,19 +194,22 @@ class SefariaClient:
         body: dict[str, Any] | None,
         trim: Callable[[Any], Any],
         cache_errors: bool,
+        keep: Callable[[], bool] = lambda: True,
+        max_bytes: int | None = None,
+        kept_as: str = "",
     ) -> Any:
+        """`keep` is asked after `trim`: False for an answer that is good now but must not be cached.
+        `kept_as` tells apart two uses of one request that keep different things of its answer."""
+        max_bytes = max_bytes or self.max_bytes
         query = urllib.parse.urlencode(params)
         url = f"{BASE}/{path}" + (f"?{query}" if query else "")
         key = url if body is None else url + " " + json.dumps(body, ensure_ascii=False, sort_keys=True)
-        cache = None
-        if self.cache_dir is not None:
-            cache = self.cache_dir / (hashlib.sha256(key.encode()).hexdigest()[:24] + ".json")
-            try:
-                return json.loads(cache.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                pass
-            except ValueError:
-                cache.unlink(missing_ok=True)  # a damaged file is a miss, and is replaced
+        if kept_as:
+            key += f" ({kept_as})"
+        if self.cache is not None:
+            cached = self.cache.read(key)
+            if cached is not MISS and (cache_errors or not _is_error(cached)):
+                return cached
         if self.offline:
             raise SefariaUnreachable(f"no recorded response for {key}")
         for attempt in range(3):
@@ -207,11 +219,11 @@ class SefariaClient:
                     if response.status_code in (429, 502, 503, 504) and attempt < 2:
                         time.sleep(2**attempt)
                         continue
-                    raw, too_large = b"", False
+                    raw, too_large = bytearray(), False
                     if response.status_code == 200:
                         for chunk in response.iter_bytes():
                             raw += chunk
-                            if len(raw) > self.max_bytes:
+                            if len(raw) > max_bytes:
                                 too_large = True
                                 break
             except httpx.HTTPError as e:
@@ -221,15 +233,14 @@ class SefariaClient:
             elif response.status_code != 200:
                 raise SefariaError(f"{response.status_code} for {url}")
             elif too_large:
-                data = {"error": f"response larger than {self.max_bytes // 1000} KB"}
+                data = {"error": f"response larger than {max_bytes // 1000} KB"}
             else:
                 try:
                     data = trim(json.loads(raw))
                 except ValueError as e:
                     raise SefariaError(f"not JSON from {url}") from e
-            error = isinstance(data, dict) and "error" in data
-            if cache is not None and (cache_errors or not error):
-                _write(cache, data)
+            if self.cache is not None and (cache_errors or not _is_error(data)) and keep():
+                self.cache.write(key, data)
             return data
         raise SefariaError(f"gave up on {url}")  # pragma: no cover
 
@@ -266,16 +277,23 @@ class SefariaClient:
         )
         return data if isinstance(data, list) else []
 
-    def words(self, word: str, lookup_ref: str, trim: Callable[[Any], Any]) -> Any:
+    def words(
+        self, word: str, lookup_ref: str, trim: Callable[[Any], Any], keep: Callable[[], bool]
+    ) -> list[Any]:
         """Dictionary entries for a word as it stands in a passage (see dictionary.py, which says
-        what of them is kept). A word no lexicon has gives []."""
-        return self._lookup(
+        what of them is kept, and when). A word no lexicon has gives []; any error Sefaria answers
+        with is raised, and never cached, so it is not mistaken for such a word."""
+        data = self._lookup(
             f"words/{urllib.parse.quote(word, safe='')}",
             [("lookup_ref", lookup_ref)],
             None,
             trim,
-            cache_errors=True,
+            cache_errors=False,
+            keep=keep,
         )
+        if not isinstance(data, list):
+            raise SefariaError(f"no dictionary answer for {word!r}: {data}")
+        return data
 
     def search(self, query: str, size: int = 20) -> list[dict[str, Any]]:
         """Full-text search over the whole Sefaria library: hits (ref, version, lang, categories),
@@ -305,12 +323,8 @@ class SefariaUnreachable(SefariaError):  # noqa: N818 - reads as a condition, li
     """No connection to Sefaria (or, replaying, no recording): stop asking for this question."""
 
 
-def _write(path: Path, data: Any) -> None:
-    """Atomically: a reader never sees half a file, even with lookups running in parallel."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+def _is_error(data: Any) -> bool:
+    return isinstance(data, dict) and "error" in data
 
 
 def has_text(text: Any) -> bool:
@@ -357,6 +371,21 @@ def _trim_links(data: Any) -> Any:
         {"ref": x["ref"], "category": x.get("category") or "", "work": x.get("index_title") or ""}
         for x in data
         if isinstance(x, dict) and isinstance(x.get("ref"), str)
+    ]
+
+
+def _trim_anchors(data: Any) -> Any:
+    if not isinstance(data, list):
+        return data if _is_error(data) else {"error": "unexpected links response"}
+    return [
+        {
+            "anchor": x["anchorRef"],
+            "ref": x["ref"],
+            "category": x.get("category") or "",
+            "type": x.get("type") or "",
+        }
+        for x in data
+        if isinstance(x, dict) and x.get("anchorRef") and x.get("ref")
     ]
 
 

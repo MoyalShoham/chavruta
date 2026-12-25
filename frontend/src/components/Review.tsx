@@ -2,7 +2,7 @@ import { Check, Flag, Pencil, ShieldCheck } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy, OpenReport, Step } from '../anatomy/types'
-import { useForget } from '../account'
+import { Personal, useAccount, useForget } from '../account'
 import { post, put } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -73,6 +73,7 @@ export function ReviewBar({
   onStep: (i: number) => void
 }) {
   const { t, lang } = useI18n()
+  const { away } = useAccount()
   const [busy, setBusy] = useState(false)
   const { failed, attempt } = useAttempt()
   const r = anatomy.review
@@ -93,7 +94,7 @@ export function ReviewBar({
     : ''
   const says = checked
     ? [
-        r.reviewedBy
+        r.reviewedBy && !away
           ? `${t('reviewedBy')} ${r.reviewedBy === SITE_ADMIN ? t('siteAdmin') : r.reviewedBy}`
           : t('reviewedBySomeone'),
         ...(date ? [date] : []),
@@ -121,15 +122,17 @@ export function ReviewBar({
         </button>
       )}
       {review.isAdmin && r.reports && r.reports.length > 0 && (
-        <Reports
-          reports={r.reports}
-          onOpen={(x) => {
-            const i = x.step ?? 0
-            onStep(i)
-            document.getElementById(`an-step-${i}`)?.scrollIntoView?.({ block: 'center' })
-          }}
-          onResolved={review.onChanged}
-        />
+        <Personal>
+          <Reports
+            reports={r.reports}
+            onOpen={(x) => {
+              const i = x.step ?? 0
+              onStep(i)
+              document.getElementById(`an-step-${i}`)?.scrollIntoView?.({ block: 'center' })
+            }}
+            onResolved={review.onChanged}
+          />
+        </Personal>
       )}
       {failed && (
         <ErrorNotice lead={t('changeFailed')} error={failed.error} onRetry={failed.again} />
@@ -145,11 +148,14 @@ export function StepReview({
   index,
   step,
   review,
+  onWrite,
 }: {
   anatomy: Anatomy
   index: number
   step: Step
   review: ReviewProps
+  /** a form was opened: the sugya must stop playing, or its next step takes the text away */
+  onWrite: () => void
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -170,24 +176,28 @@ export function StepReview({
   if (!anatomy.review) return null
   const close = () => setOpen(false)
   if (open)
-    return review.isAdmin ? (
-      <CorrectForm
-        anatomy={anatomy}
-        index={index}
-        step={step}
-        onClose={close}
-        onChanged={review.onChanged}
-      />
-    ) : (
-      <ReportForm
-        anatomy={anatomy}
-        index={index}
-        onClose={close}
-        onSent={() => {
-          setSent(true)
-          close()
-        }}
-      />
+    return (
+      <Personal>
+        {review.isAdmin ? (
+          <CorrectForm
+            anatomy={anatomy}
+            index={index}
+            step={step}
+            onClose={close}
+            onChanged={review.onChanged}
+          />
+        ) : (
+          <ReportForm
+            anatomy={anatomy}
+            index={index}
+            onClose={close}
+            onSent={() => {
+              setSent(true)
+              close()
+            }}
+          />
+        )}
+      </Personal>
     )
   const Icon = review.isAdmin ? Pencil : Flag
   return (
@@ -201,6 +211,7 @@ export function StepReview({
           if (stops('report', e.currentTarget)) return
           setSent(false)
           setOpen(true)
+          onWrite()
         }}
       >
         <Icon size={14} aria-hidden="true" />

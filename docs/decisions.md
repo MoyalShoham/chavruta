@@ -690,8 +690,16 @@ an address that can be sent to a friend.
   and has a small quota of questions: 3 a day and 20 a month by default. Writing a new anatomy, the
   dearest call, is for subscribers only. Off by default, so running it for yourself is unchanged.
 - **The quota is in the database** (`ai_usage`, one row per account and day), not in memory like
-  the spend limit, so a restart does not refill it. A call is counted after it succeeds: a missing
-  key or a Sefaria outage does not cost a question. The spend limit still applies to everyone.
+  the spend limit, so a restart does not refill it. The spend limit still applies to everyone.
+- **A call is reserved before it is made, and given back if it fails** (`billing.reserve_call`,
+  `release_call`). It used to be checked before the call and counted after it, so questions sent
+  together all passed on the same last question. The check and the count are now one short
+  transaction that locks the account's row; nothing is locked while the model answers. Any failure
+  gives the question back: a missing key, a Sefaria outage, the budget, the spend limit, a bug.
+- **If the server dies in between,** the question stays counted, and no more than that: a reservation
+  is only one more in the count of its day, not a lock, so it is gone with the day (and the month),
+  like any question that was asked. A sweeper that returns lost reservations would need a table and
+  a guess at how long a call may take, for one free question.
 - **Paddle, not Stripe.** Stripe does not open accounts for Israeli businesses, and Lemon Squeezy
   stopped taking sellers and closes in March 2027. Paddle is a merchant of record that pays out to
   Israel and handles VAT, and the app never sees a card. The backend creates the transaction
@@ -729,24 +737,33 @@ its entries in the open dictionaries Sefaria serves.
   is on the network allowlist (decision 11), so the dictionary costs no new host and no model call.
 - **The request:** `GET /api/words?word=…&ref=…` asks Sefaria's `words` API with the passage as
   `lookup_ref`. The word is sent as letters only, without niqqud; Sefaria strips prefixes itself
-  (וְאָמַר finds אמר). The passage has to be one the app can open. It is not a question: it costs no
-  model call and does not count against the free quota.
+  (וְאָמַר finds אמר). The passage has to be written exactly as the app names its lines: a place the
+  library holds, or a line of an amud or a comment of Rashi or Tosafot on one ("Shabbat 21b:5",
+  "Rashi on Shabbat 21b:5:2"). Anything else would reach Sefaria, and be cached, as it was sent. It
+  is not a question: it costs no model call and does not count against the free quota.
 - **A word ends at a maqaf** (and at paseq and sof pasuq), as in keyword search (decision 6).
 - **An abbreviation is not looked up.** Without its mark, א״ל or ר׳ is the letters of another word,
   and a lexicon answers with that word's meaning. About one word in 25 of the amudim in the tests is
   one, so the card says what it is instead. Expanding them would need a list with a source.
 - **Licenses, as for every text (decision 4):** the `words` API does not report a license, so the
-  license of each lexicon is read from Sefaria's version list of its index. Only Jastrow
-  (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any other lexicon in the
-  response is cut to its name before it is cached, and listed as "not shown" with its license
-  (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so no license to check,
-  and is not shown either. A candidate whose license stops being open is dropped the same way.
+  license of each lexicon is read from Sefaria's version list of its index, before anything is
+  cached. Only Jastrow (`Jastrow`), BDB (`BDB`) and BDB Aramaic (`BDB Aramaic`) are candidates; any
+  other lexicon in the response is cut to its name, without even its headword, and listed as "not
+  shown" with its license (Klein's dictionary is CC-BY-NC). "BDB Augmented Strong" has no index, so
+  no license to check, and is not shown either. A candidate whose license is not open is cut to its
+  name the same way, and an answer with a license that could not be read is shown as far as it can
+  be, and not cached.
 - **No markup from Sefaria is rendered:** a definition's HTML is turned into runs of plain text in
   the backend; a run inside a link keeps its ref, a run in italics is marked. The card opens refs
   on Sefaria.
 - **Cached on disk, like a lookup:** a word on a passage is asked once. A word no lexicon has is an
   empty answer, and the card offers a search on Sefaria instead of guessing. A license that could not
   be read is an error when nothing else can be shown, never "not found".
+- **An error is not a word without an entry.** Unlike a lookup, which must replay what it saw, the
+  dictionary caches no error: a 404, or a 200 with `{"error"}`, is a 502, and is asked again next
+  time. One exception: Sefaria says "No information found for given word" in the same `{"error"}`
+  shape, and that is the empty answer. If it is ever worded another way, the card says that the
+  dictionary is not available, which is wrong but not a false statement about the word.
 - **Found without being told:** a line above the daf says that words can be tapped, until the learner
   has opened one (remembered in the browser, as in decision 20). The open word stays marked, and on a
   phone it moves above the card.
@@ -759,7 +776,8 @@ its entries in the open dictionaries Sefaria serves.
 **Decision:** each step of an anatomy keeps its Hebrew term (`kind`: "קושיא · מיתיבי"), and the
 app reads from it one of eight types: source, statement, question, challenge, rejection, answer,
 proof, conclusion (`frontend/src/anatomy/moves.ts`). The map colours each step by its type, and a row
-of chips above it counts the types. Choosing one says in a line what it is, and fades the other steps.
+of chips above it counts the types. Choosing one says in a line what it is, and the other steps lose
+their colours and weight, but stay easy to read, since they can still be opened.
 
 - **Why:** two lanes say who pushes and who pulls, not what each move is. A learner asking "where
   are the challenges, and what answers each one" now sees it at a glance. The idea is from
@@ -769,10 +787,15 @@ of chips above it counts the types. Choosing one says in a line what it is, and 
   prompt (decision 19), so a type field would change the prompt and every recording for no new
   information. The first part of the term decides ("תירוץ · מסקנה" is an answer), then any part.
 - **A rejection is a type of its own.** A דחייה may turn down a proof or an answer, so counting it
-  with the answers was wrong on Berakhot 37b, where it turns one down. A term used in more than one
-  way (שמע מינה, מעשה) has no type.
-- **Checked:** a test fails if a step of a hand-written anatomy has a term with no type. A
-  generated step whose term has none is drawn grey, as "other", rather than guessed.
+  with the answers was wrong on Berakhot 37b, where it turns one down.
+- **No label is better than a doubtful one.** A term used in more than one way (שמע מינה, מעשה, סברא,
+  שיטה, דיוק, or וכי תימא alone) has no type, and its step is drawn grey, as "other", with its own
+  name. Terms are matched as whole words, the longest first: הלכה למשה מסיני is not a conclusion, and
+  תניא נמי הכי and תניא כוותיה bring a baraita as support, so they are proofs and not sources.
+- **A מימרא is what an amora says, and only that.** The branches of a question of the Gemara (אפשרות
+  שנייה, after למאי) were counted with the statements; they belong to the question.
+- **Checked:** a test holds the exact type of every step of the hand-written anatomies, written out by
+  hand, including the one that has none (the דיוק on Bava Metzia 94a).
 - **Not done yet:** the speaker's generation (tanna, amora, which generation) for each step. It
   needs Sefaria's topics data.
 
@@ -789,18 +812,31 @@ without leaving the daf.
   of Rashi and three of Tosafot on it, then the two lines before and the two after, from the library
   or read from Sefaria with the daf. The library is not searched: "explain this line" says nothing of
   what the line is about, so a search returned whatever is nearest to those words. A later question
-  in the same conversation does have content, and adds up to four sources from a search.
+  in the same conversation does have content, and adds up to four sources from a search. The first
+  one is searched for alone, not together with "explain this line", which it follows.
+- **The wording is not personal.** "הסבירי לי" on a line of Niddah read as a question about the
+  asker's own life, and got the notice to ask a rabbi. The safety check is right about those words,
+  so the app's own question says "הסבירי את השורה"; a test holds that for both languages.
 - **The line is always relevant**, so the relevance threshold does not refuse it. Every other
   guardrail is unchanged: the citations are the API's (decision 1), and so are the classifier, the
   notices and the check for unretrieved mentions.
 - **Prompt:** the system prompt gains an "Explain mode" paragraph. Chavruta and ask requests are byte
-  for byte as before, so no recording changes, and a test holds that.
+  for byte as before, so no recording changes. A test holds that against the keys those requests had
+  on main before this mode, written out as literal values.
 - **It is a question, and says so.** It goes through the same endpoint, so the free quota (decision
-  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once, after
-  it succeeds. A free account sees that it costs one question, and how many are left, before anything
-  is asked. The messages when it is refused are the ones Ask shows.
+  21), the monthly budget (decision 22) and the spend limit hold for it, and it is counted once. A
+  free account sees that it costs one question, and how many are left, before anything is asked. The
+  messages when it is refused are the ones Ask shows.
 - **An explanation is kept.** It is a conversation, so it is in the history, and `GET /api/sugya` names
   the lines this learner has had explained: opening one again, also on another day, asks nothing.
+- **One line, one question, also when the connection drops.** The server may finish, count and keep
+  an explanation that never reached the learner, and "try again" would ask and count again. So a new
+  request to explain a line this learner already has an explanation of is answered with it, before
+  the quota is touched. If the first request is still running, the second waits for it (in memory, as
+  the app is one process; at most two wait, the rest are told to try again in a moment). "Try again"
+  sends the same request, with no word on its cost, and shows why in plain Hebrew, never the
+  browser's own error. Only an answer counts as an explanation: after a refusal the line can be asked
+  about again. Any other question is held to one answer by its id (§29).
 - **One button a line on a phone.** The note, the cards and the chavruta are behind "More" there;
   with four buttons a line the Gemara was hard to see.
 - **Not done:** an explanation is written for one learner and is not shared, as an anatomy is. The
@@ -824,7 +860,11 @@ a mistake in any step; the admin sees the reports, corrects the words of a step,
 - **Kept across prompt versions:** a checked anatomy is shown first, then one that was corrected, and
   only then the one the current prompt wrote. A new prompt never replaces a person's work, and is not
   paid to write that amud again; only a draft no one touched gives way to it. The admin can send a
-  checked anatomy back to draft.
+  checked anatomy back to draft: it is shown as a draft, and still counts as one a person worked on
+  (who checked it last stays on the row), so it does not vanish after a newer prompt.
+- **A report belongs to the map it was sent from.** When a newer prompt's map takes its place, "step
+  3" is another step, so the report is no longer listed for the admin, nor counted among the
+  learner's 30. It stays in the database.
 - **Who:** reports come from any signed-in user, at most 30 waiting at a time, and the same one sent
   twice is kept once. Checking, correcting and dealing with reports are for the admin account (403
   otherwise). Only the admin sees the reports: beside the anatomy, and all of them together on the
@@ -857,15 +897,30 @@ nothing about, with an invite code they do not have.
 - **A guest can make the server fetch a daf from Sefaria,** so that is what is limited, and not reading:
   120 requests to Sefaria a minute for one address and 300 for all guests together, counted only when a
   request really goes out, so a daf in the cache is free. All requests of an address are held to 300 a
-  minute. An IPv6 address counts as its /64. It is the in-memory throttle that sign-in uses (§13). Only
-  sections of the library and dapim of the Shas can be asked for, so the cache cannot grow past the Shas.
-  The dictionary is inside the same limits, and a guest's word has to stand in the passage it is looked
-  up from, so there is an end to what guests can put in the cache there too.
+  minute. An IPv6 address counts as its /64. It is the in-memory throttle that sign-in uses (§13).
+- **A place has one name, and a word is a whole word.** Every other spelling of a place ("Shabbat 2a:1-3",
+  "2a:001") would be another request and another file. So connections are read for a section or a line that
+  is there, under the name the app itself has for it, and a guest's word has to be one of the words of the
+  passage, not some letters out of it. This holds the places for accounts too. At first only the part
+  before the ":" was checked, and any run of letters passed for a word, so a guest could fill the disk.
+- **The cache has a size** (`CHAVRUTA_SEFARIA_CACHE_MB`, 2 GB). There is an end to what guests can ask for,
+  but it is far more than a small server has room for: a file for each line and each word of the Shas. Past
+  the limit, what was not read for the longest time is removed (`cache.py`), and is read from Sefaria again
+  when someone opens it. The recordings that the evaluation replays (§10) are kept by the same code with no
+  limit, and nothing there is ever removed.
+- **Few guests wait for Sefaria at the same time:** 8 over all, 4 from one address. A request holds one of
+  the server's 40 threads until Sefaria answers, so on a day that Sefaria hangs one address could stop the
+  app for everyone, learners who only read from the library included. The next guest does not queue. The
+  answer is `guest_busy`, "try again in a few seconds". The app waits 15 seconds for Sefaria, and not 30. No
+  request holds a connection to the database while it waits for Sefaria or for the model, an account's
+  neither, because there are 20 of those.
 - **A guest learns nothing about the users:** a daf comes without notes and without the lines that anyone
   had explained. An anatomy says whether it was checked against the daf, and when, but the name of who
   checked it goes only to an account, and the reports only to the admin. Who asked for it is told to
   no one. When someone signs out over an open daf, the same things leave the screen with them. A cookie
-  that has expired reads as a guest, so an old link does not turn into an error.
+  that has expired reads as a guest, so an old link does not turn into an error. The answer says that it
+  was read that way (`X-Chavruta-Viewer: guest`), because an app that is still open would otherwise show
+  the daf without its notes and not say why: it checks the session at once, and says that it ended.
 - **What needs an account says so in place,** at the button that was pressed, with one button to sign in.
   The sign-in opens as a dialog over the page, which is not unmounted: the daf, the step, the scroll and
   the open boxes are there after it, with no address to remember and restore, and the focus is on the
@@ -878,7 +933,9 @@ nothing about, with an invite code they do not have.
   and the first screen is the sign-in.
 
 **Weak points:** the limits are per address and in memory, so a restart clears them, and a whole network
-behind one address shares one.
+behind one address shares one: a class that opens a daf nobody has read yet, all at once, sees "try again"
+until the first of them has it. Accounts have no such limits, and an account that asks for much can still
+hold many threads; in a pilot each one belongs to someone who was invited.
 
 ## 28. A forgotten password: a one-time link, passed on by hand
 
@@ -892,13 +949,20 @@ address.
   once, for 24 hours, and a new one cancels the one before.
 - **Only its hash is stored** (`password_resets`, migration 0006), like a session token, so a copy of
   the database holds no link that works. The admin sees the link once, when it is made.
+- **The admin's own account gets no link in the app.** A session left open on some computer would otherwise
+  be enough to take the account over, with no need for its password, and to keep it after the session ends.
+  The answer says where the password is changed (`own_reset_link`).
 - **The token is after the `#`** (`/reset#...`). A browser does not send that part, so it is in no access
   log and no Referer header. The page takes it out of the address bar as it reads it, and sends it in
   the body of a POST. The app's own log names the account's number and never the token.
 - **The link is used up in one UPDATE** that also checks the time, so two people who hold it cannot both
   use it. A new password that breaks the rules does not use it up.
+- **Whatever touches a password locks the account's row first** and looks at it again: a change that was
+  sent before a link was used, and is carried out after it, finds that the old password is not right any
+  more, and two links issued at the same moment leave one open.
 - **A new password ends the other sessions,** by a change, a link or the secret file, and cancels a link
-  that is still open. Whoever changes their own password stays signed in where they did it, and whoever
+  that is still open. A password written into the file cancels it even when it is the one the account has
+  already, because whoever writes it there wants it to be the only way in. Whoever changes their own password stays signed in where they did it, and whoever
   uses a link is signed in with it. Changing needs the current password. Both are throttled, 5 a minute.
 - **An operator's command** makes the same link (`python -m chavruta.reset_link admin`), because the one
   who is locked out may be the admin. It needs the server itself, which already holds the database.
@@ -929,18 +993,39 @@ overloaded, a bare 500.
   reading goes on. A request that was refused: word it differently, and the question is put back in the
   box. The operator finds the status and the request id in the log, with anything that looks like a key
   taken out, and without the question.
-- **A failed call is not one of the free questions.** The quota was already counted only after a success
-  (§21); now it is tested for each failure, also when the first model call worked and the second did not,
-  and the app says so. What the first call cost still counts against the server's monthly budget, because
-  it was paid. A conversation that was opened for a question that failed is removed, so trying again does
-  not leave empty ones.
-- **An explanation can be answered and not arrive:** a phone can drop the connection while Claude
-  writes. It was then counted and kept (§25), so "try again" looks for it before asking again.
+- **A failed call is not one of the free questions.** It is given back (§21), which is tested for each
+  failure, also when the first model call worked and the second did not, and the app says so. What the
+  first call cost still counts against the server's monthly budget, because it was paid. A conversation
+  that was opened for a question that failed is removed, so trying again does not leave empty ones.
+- **An answer can be written and not arrive:** a phone can drop the connection while Claude writes. The
+  question was then counted and kept, so sending it again must not ask or count it again. The app gives
+  each question an id (`request_id`), and sends the same id when it sends the question again, also when it
+  was typed again. The server keeps the id with the question, in the message's own JSON, so it takes no
+  migration; for an id that has an answer it returns that answer, a refusal too, before the quota is
+  touched. If the first request is still running the second waits for it, as for a line (§25), and past
+  two that wait the reason is `still_answering`. The id is the account's own, and is not part of what the
+  model is sent. The server settles this alone: the app used to look for a kept explanation by itself
+  before asking again, and no longer does. Suggested cards are not kept, so they have no id, and asking
+  for them again is another call.
 - **Every screen uses the same notice:** a question, a line explained, suggested cards, a new anatomy, the
   dictionary, reports and corrections. Where the cause alone does not say what did not happen ("the
   report was not sent"), that comes first.
-- **A question that failed stays on the screen,** and sending it again puts it in its own place. When the
-  session has ended, signing in from the message sends it again.
+- **A question that failed stays on the screen,** and sending it again puts it in its own place.
+- **When the session has ended, the sign-in opens by itself** over the screen, from whatever was pressed: a
+  question, a note, a card, a report. Once the same person is back it goes on from there, with what was
+  typed; if someone else signs in, it does not. That is unlike a guest (§27), who has not yet said yes to
+  anything. The screen stays also on a server that is closed to guests, where it used to give way to the
+  sign-in page and take a half-written question with it. Closing the dialog leaves the message with its
+  button, and a line above the page.
+- **A session that ended with nobody pressing anything hides what is personal.** The app looks when the tab
+  is in view again, and every five minutes while it is, and by then someone else may be at a shared
+  computer. The daf stays, since anyone may read it. Notes, conversations, cards, plans, explained lines and
+  whatever was being written are hidden, not thrown away, and are back once the same person signs in. What
+  was just refused stays in view behind the sign-in, or it could not be seen what it goes on with; it is
+  hidden too at the next look.
+- **Another tab can sign someone else in,** since the tabs of a browser share the cookie. The app finds out
+  when the first tab is in view again, and starts it anew for that account: its notes, its plan, no
+  conversation or chavruta of the one before.
 - **No connection is a reason too** (`offline`), given by the app itself. While the server cannot be
   reached, a line above the page says so, and what is open stays open.
 - **A form's error names the field, never the value,** because the value may be a password. FastAPI's own
@@ -991,6 +1076,7 @@ the texts in the repository is wider than its column. Anything longer breaks ins
   a few seconds runs out on whoever reads slowly or uses a screen reader.
 - **A note opens the daf at its line** (`/daf/Berakhot_37b:5`), and Back returns to the same search. What
   fills in above the line while the page loads does not push it away, until the learner's first touch.
+  The search is kept in the browser's history with whose it is, so Back never shows it to someone else.
 
 **Weak points:** the note is really deleted, and bringing it back writes it again, so it gets a new number
 and today's date. The list holds up to 2,000 notes.
@@ -1000,7 +1086,10 @@ and today's date. The list holds up to 2,000 notes.
 **Chosen:**
 - **No model.** The front is the step's title, its speaker and its move, and a question fixed for that
   type of move ("מה הקושיא?", §24). The back is its explanation and the words it quotes from the daf, with
-  their place. A quotation is never cut. The learner can change both before saving.
+  their place. A quotation is never cut. The learner can change both before saving. A move with no type
+  (§24) is asked about in words that are true of any step, "מה נאמר כאן?", and so are two terms that their
+  type's question does not fit: a possibility is not the question it is weighed in, and a teiku is no
+  conclusion.
 - **The ordinary cards and schedule,** with one new column, `cards.step` (migration 0007). The card's
   reference is the step's line, so it has a place on the page even without its anatomy.
 - **A step is saved once** for each learner. The database holds that, so two open tabs cannot save it

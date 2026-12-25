@@ -14,8 +14,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { AccountContext } from './account'
-import { api, ApiError, onClosed } from './api'
+import { AccountContext, Personal } from './account'
+import { api, ApiError, onClosed, onTakenForGuest } from './api'
 import type { Arrival } from './arrive'
 import { AccountPanel } from './components/Account'
 import { Accounts } from './components/Accounts'
@@ -23,7 +23,7 @@ import { Ask } from './components/Ask'
 import { Corpus } from './components/Corpus'
 import { Dialog } from './components/Dialog'
 import { ErrorNotice } from './components/ErrorNotice'
-import { GuestHome, GuestNotes, NeedsAccount } from './components/Guest'
+import { GuestHome, GuestNotes, NeedsAccount, SignedOut } from './components/Guest'
 import { Notes } from './components/Notes'
 import { PlanButton } from './components/Plan'
 import { ResetPassword } from './components/ResetPassword'
@@ -49,6 +49,11 @@ const arrivalOf = (r: Route): Arrival | null => {
   if (r.ref !== sectionOf(r.ref)) return { at: 'line', line: r.ref }
   return r.step ? { at: 'step' } : null
 }
+
+/** How often a screen in view asks whether its session is still there. Asking does not prolong it. */
+const LOOK_EVERY = 5 * 60_000
+
+type Expired = false | 'pressed' | 'found'
 
 const ICONS: Record<Tab, LucideIcon> = {
   ask: MessageCircleQuestionMark,
@@ -76,7 +81,6 @@ export function App() {
   const [resetting, setResetting] = useState(isReset)
   // signing in and the account open over the screen, which stays as it is behind them
   const overlay = useOverlay<'signIn' | 'account'>()
-  const afterSignIn = useRef<(() => void) | undefined>(undefined)
   const here = useRef<Route>(initial)
   here.current = tab === 'learn' ? { tab, ref: sugyaRef, step } : { tab }
 
@@ -127,33 +131,63 @@ export function App() {
 
   const isOpen = status !== null && !status.closed
   const [userError, setUserError] = useState<unknown>(null)
-  // the session ended while the app was open: the screen stays, with a way to sign in again
-  const [expired, setExpired] = useState(false)
+  // The session ended while the app was open: the screen stays, with a way to sign in again.
+  // 'pressed': something they did was refused. It says so itself, opens the sign-in, and goes on after it
+  // (ErrorNotice), so what they were doing stays in view behind it.
+  // 'found': the app noticed by itself, perhaps with someone else at a shared computer by now. The daf
+  // stays, and what is personal is hidden until they sign in.
+  const [expired, setExpired] = useState<Expired>(false)
+  const wasExpired = useRef(expired)
+  wasExpired.current = expired
+  const away = expired === 'found'
   const [session, setSession] = useState(0)
   const lastUser = useRef(user)
-  const refreshUser = () => {
+  /** Someone is signed in: here, or in another tab of this browser, where it can be someone else. */
+  const signedIn = (u: User) => {
+    if (lastUser.current?.id !== u.id) setAnchor(null)
+    setUser(u)
+    setExpired(false)
+    setSession((n) => n + 1)
+    overlay.close()
+  }
+  const refreshUser = (how: 'pressed' | 'found') => {
     setUserError(null)
-    void api<User>('/api/me')
+    return api<User>('/api/me')
       .then((u) => {
-        setUser(u)
-        setExpired(false)
+        const same = lastUser.current?.id === u.id && !wasExpired.current
+        if (lastUser.current === undefined || same) setUser(u)
+        else signedIn(u)
       })
       .catch((e: unknown) => {
         if (!(e instanceof ApiError && e.status === 401)) setUserError(e)
-        else if (lastUser.current && status?.guest_reading) setExpired(true)
+        else if (lastUser.current) setExpired((was) => (was === 'found' ? was : how))
         else setUser(null)
       })
   }
   useEffect(() => {
     // Nothing is requested until the status says the app is open.
     if (!isOpen) return
-    refreshUser()
-    // a tab that was left open overnight finds out when someone is back at it
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && lastUser.current) refreshUser()
+    void refreshUser('found')
+    // a tab that was left open overnight finds out when someone is back at it, and one that is left in
+    // view, on a computer that others use, within minutes
+    const look = () => {
+      if (document.visibilityState === 'visible' && lastUser.current) void refreshUser('found')
     }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    document.addEventListener('visibilitychange', look)
+    const timer = window.setInterval(look, LOOK_EVERY)
+    // and at once when the server takes us for a guest: a daf would come without its notes, and
+    // nothing would say why
+    let checking = false
+    const off = onTakenForGuest((refused) => {
+      if (checking || !lastUser.current) return
+      checking = true
+      void refreshUser(refused ? 'pressed' : 'found').finally(() => (checking = false))
+    })
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+      off()
+    }
   }, [isOpen])
 
   // Signing in or out can take away the button that had the focus: it goes back to the screen.
@@ -165,26 +199,19 @@ export function App() {
     if (document.activeElement === document.body) main.current?.focus({ preventScroll: true })
   }, [user])
 
+  useEffect(() => {
+    if (away && overlay.shown === 'account') overlay.close()
+  }, [away])
+
   if (status?.closed) return <Closed status={status} />
   if (starting !== 'no' && status === null) return <Starting offline={starting === 'offline'} />
 
   const guest = user === null && !!status?.guest_reading
+  // a screen that is all theirs gives way to a word on it; the daf only loses what is theirs
+  const hidden = away && tab !== 'learn' && !resetting
   const canSignUp = !!status?.signup
   const needsCode = !!status?.signup_code
-  const signIn = (after?: () => void) => {
-    afterSignIn.current = after
-    overlay.open('signIn')
-  }
-  const signedIn = (u: User) => {
-    // what was waiting for the sign-in goes on only for the same person
-    const after = user?.id === u.id ? afterSignIn.current : undefined
-    if (user?.id !== u.id) setAnchor(null)
-    setUser(u)
-    setExpired(false)
-    setSession((n) => n + 1)
-    overlay.close()
-    after?.()
-  }
+  const signIn = () => overlay.open('signIn')
 
   /** Opens a daf from another screen: at its beginning, at the line its ref names, or at a step. */
   const open = (ref: string, at?: number, andPlay = false) => {
@@ -230,9 +257,10 @@ export function App() {
     <AccountContext.Provider
       value={{
         user: user ?? null,
-        refresh: refreshUser,
+        refresh: () => void refreshUser('pressed'),
         guest,
         session,
+        away,
         signIn,
         canSignUp,
         needsCode,
@@ -257,7 +285,7 @@ export function App() {
             </nav>
           )}
           <div className="header-actions">
-            {user && <PlanButton />}
+            {user && !away && <PlanButton />}
             <button
               type="button"
               className="icon-btn"
@@ -275,7 +303,7 @@ export function App() {
               <Languages size={16} aria-hidden="true" />
               {t('language')}
             </button>
-            {user && (
+            {user && !away && (
               <button
                 type="button"
                 className="icon-btn"
@@ -287,13 +315,8 @@ export function App() {
                 <UserRound size={18} aria-hidden="true" />
               </button>
             )}
-            {guest && !resetting && (
-              <button
-                type="button"
-                className="lang-btn"
-                aria-haspopup="dialog"
-                onClick={() => signIn()}
-              >
+            {(guest || away) && !resetting && (
+              <button type="button" className="lang-btn" aria-haspopup="dialog" onClick={signIn}>
                 <LogIn size={16} className="flip-rtl" aria-hidden="true" />
                 {t('signIn')}
               </button>
@@ -306,12 +329,12 @@ export function App() {
             {t('offlineNow')}
           </p>
         )}
-        {expired && (
+        {expired && !hidden && (
           <div className="notice offline" role="status">
             <LogIn size={16} className="flip-rtl" aria-hidden="true" />
             <span>
-              {t('errSignIn')}{' '}
-              <button type="button" className="link" onClick={() => signIn()}>
+              {t('errSignIn')} {away && t('hiddenTillBack')}{' '}
+              <button type="button" className="link" onClick={signIn}>
                 {t('signIn')}
               </button>
             </span>
@@ -335,7 +358,7 @@ export function App() {
         ) : (
           <main id="content" key={tab} tabIndex={-1} ref={main}>
             {user === undefined && userError !== null && (
-              <ErrorNotice error={userError} onRetry={refreshUser} />
+              <ErrorNotice error={userError} onRetry={() => void refreshUser('found')} />
             )}
             {user === null && !guest && (
               <div className="auth">
@@ -345,15 +368,7 @@ export function App() {
             {guest && tab === 'ask' && <GuestHome onOpen={open} />}
             {guest && tab === 'notes' && <GuestNotes />}
             {guest && tab === 'corpus' && <NeedsAccount need="library" />}
-            {user && tab === 'ask' && (
-              <Ask
-                key={user.id}
-                anchorRef={anchor?.ref ?? null}
-                anchorLabel={anchor?.label ?? null}
-                onLeaveChavruta={() => setAnchor(null)}
-                onOpen={open}
-              />
-            )}
+            {hidden && <SignedOut />}
             {(user || guest) && tab === 'learn' && (
               <SugyaView
                 initialRef={sugyaRef}
@@ -375,13 +390,22 @@ export function App() {
                 isAdmin={user?.role === 'ADMIN'}
               />
             )}
-            {(user || guest) && tab === 'study' && <Study key={session} onOpen={open} />}
-            {user && tab === 'notes' && <Notes key={session} onOpen={open} />}
-            {user && tab === 'corpus' && (
-              <>
-                {user.role === 'ADMIN' && <Accounts />}
-                <Corpus onOpen={open} />
-              </>
+            {guest && tab === 'study' && <Study onOpen={open} />}
+            {user && tab !== 'learn' && (
+              <Personal key={user.id}>
+                {tab === 'ask' && (
+                  <Ask
+                    anchorRef={anchor?.ref ?? null}
+                    anchorLabel={anchor?.label ?? null}
+                    onLeaveChavruta={() => setAnchor(null)}
+                    onOpen={open}
+                  />
+                )}
+                {tab === 'study' && <Study onOpen={open} />}
+                {tab === 'notes' && <Notes onOpen={open} />}
+                {tab === 'corpus' && user.role === 'ADMIN' && <Accounts />}
+                {tab === 'corpus' && <Corpus onOpen={open} />}
+              </Personal>
             )}
           </main>
         )}
@@ -401,7 +425,7 @@ export function App() {
             <Login onSignedIn={signedIn} canSignUp={canSignUp} needsCode={needsCode} returning />
           </Dialog>
         )}
-        {overlay.shown === 'account' && user && (
+        {overlay.shown === 'account' && user && !away && (
           <Dialog label={t('myAccount')} onClose={overlay.close}>
             <AccountPanel
               user={user}

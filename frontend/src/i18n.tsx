@@ -91,10 +91,10 @@ const strings = {
   explainLine: { he: 'הסבר לשורה', en: 'Explain this line' },
   explainPassage: { he: 'הסבר לקטע', en: 'Explain this passage' },
   explainLineQuestion: {
-    he: 'הסבירי לי את השורה, עם רש״י ותוספות.',
+    he: 'הסבירי את השורה, עם רש״י ותוספות.',
     en: 'Explain this line, with Rashi and Tosafot.',
   },
-  explainPassageQuestion: { he: 'הסבירי לי את הקטע.', en: 'Explain this passage.' },
+  explainPassageQuestion: { he: 'הסבירי את הקטע.', en: 'Explain this passage.' },
   explainCost: {
     he: 'Claude יסביר במילים פשוטות מה כתוב כאן. זה עולה שאלה אחת מהשאלות החינמיות, וההסבר נשמר לכם.',
     en: 'Claude will explain in plain words what this says. It uses one of your free questions, and the explanation is kept for you.',

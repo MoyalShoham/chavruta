@@ -3,8 +3,10 @@ Hebrew, and Brown-Driver-Briggs for the Bible's.
 
 Only lexicons in `CANDIDATES` keep their definitions, and only once Sefaria's own version list says
 their license is open (decision 4): the API that looks a word up does not report a license, so it
-is read from the lexicon's index, as for every text. Any other lexicon in the response (Klein's is
-CC-BY-NC) is reduced to its name before it is cached, and listed as not shown, with its license.
+is read from the lexicon's index, as for every text, before anything is cached. Any other lexicon in
+the response (Klein's is CC-BY-NC), and a candidate whose license is not open, is reduced to its name
+before it is cached, and listed as not shown, with its license. If a candidate's license could not be
+read, nothing of that answer is cached.
 
 Definitions arrive as HTML. They are turned into runs of plain text here, a run that cites a
 passage carrying its ref, so nothing Sefaria sends is rendered as markup.
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from html.parser import HTMLParser
 from typing import Any
 
@@ -37,6 +40,9 @@ UNKNOWN = "unknown"
 WORD = re.compile(
     "^[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7א-ת\ufb1d-\ufb4f\u034f\u05f3\u05f4\"']{1,40}$"
 )
+# A word as the page cuts it out of a text (WORD in frontend/src/components/Dictionary.tsx).
+_LETTER = "[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7א-ת\ufb1d-\ufb4f\u034f]"
+_IN_TEXT = re.compile(f"{_LETTER}+(?:[\"'\u05f3\u05f4]{_LETTER}+)*['\u05f3]?")
 _ABBREVIATION = re.compile("[\u05f3\u05f4\"']")
 _LETTERS = re.compile(r"[^א-ת]")
 
@@ -48,6 +54,12 @@ class WordError(ValueError):
 def bare(word: str) -> str:
     """The letters of a word as it stands in the daf, without niqqud."""
     return _LETTERS.sub("", strip_marks(word))
+
+
+def stands_in(word: str, text: str) -> bool:
+    """Whether a text has this word: the whole word, whatever its niqqud, and not a part of another."""
+    letters = bare(word)
+    return any(letters == bare(w) for w in _IN_TEXT.findall(text))
 
 
 def is_abbreviation(word: str) -> bool:
@@ -146,10 +158,19 @@ def senses(content: Any) -> list[dict[str, Any]]:
     return out
 
 
-def trim(data: Any) -> Any:
-    """What is cached of a lookup: entries of candidate lexicons whole, the others by name only."""
+#: How Sefaria's API says that no lexicon has the word: a 200 with an "error", like its real errors.
+_NO_ENTRY = re.compile(r"no information found", re.I)
+
+
+def trim(data: Any, license_of: Callable[[str, str], str]) -> Any:
+    """What is kept of a lookup, on disk too: the entries of a candidate lexicon whose license
+    (`license_of(lexicon, version)`) is open, and only the name of any other. A word with no entry
+    is [], and any other answer that is not a list of entries is an error."""
     if not isinstance(data, list):
-        return data if isinstance(data, dict) and "error" in data else []
+        error = data.get("error") if isinstance(data, dict) else None
+        if isinstance(error, str) and _NO_ENTRY.match(error.strip()):
+            return []
+        return {"error": str(error or "not a list of entries")[:300]}
     out = []
     for e in data:
         if not isinstance(e, dict) or not isinstance(e.get("headword"), str):
@@ -157,10 +178,11 @@ def trim(data: Any) -> Any:
         lexicon = str(e.get("parent_lexicon") or "")
         raw = e.get("parent_lexicon_details")
         details: dict[str, Any] = raw if isinstance(raw, dict) else {}
-        item: dict[str, Any] = {"headword": e["headword"], "lexicon": lexicon}
+        item: dict[str, Any] = {"lexicon": lexicon}
         if lexicon in CANDIDATES:
             item["version"] = str(details.get("version_title") or "")
-            item["senses"] = senses(e.get("content"))
+            if is_open(license_of(lexicon, item["version"])):
+                item = {"headword": e["headword"], **item, "senses": senses(e.get("content"))}
         out.append(item)
     return out
 
@@ -188,30 +210,34 @@ def lookup(client: SefariaClient, word: str, ref: str) -> dict[str, Any]:
     }
     if answer["abbreviation"]:
         return answer
-    data = client.words(letters, ref, trim)
-    found = data if isinstance(data, list) else []
     licenses: dict[tuple[str, str], str] = {}
-    entries: list[dict[str, Any]] = []
-    skipped: dict[str, str] = {}
-    unchecked: SefariaError | None = None
-    for e in found:
-        lexicon = e.get("lexicon", "")
-        if lexicon not in CANDIDATES or "senses" not in e:
-            skipped.setdefault(lexicon, _license_of_other(client, lexicon))
-            continue
-        key = (CANDIDATES[lexicon], e.get("version", ""))
+    unchecked: list[SefariaError] = []
+
+    def license_of_entry(lexicon: str, version: str) -> str:
+        key = (CANDIDATES[lexicon], version)
         if key not in licenses:
             try:
                 licenses[key] = license_of(client, *key)
             except SefariaError as error:  # one lexicon's license must not hide the others
-                licenses[key], unchecked = UNKNOWN, error
-        if not is_open(licenses[key]):
-            skipped.setdefault(lexicon, licenses[key])
+                licenses[key] = UNKNOWN
+                unchecked.append(error)
+        return licenses[key]
+
+    found = client.words(letters, ref, lambda data: trim(data, license_of_entry), keep=lambda: not unchecked)
+    entries: list[dict[str, Any]] = []
+    skipped: dict[str, str] = {}
+    for e in found:
+        lexicon = e.get("lexicon", "")
+        if lexicon not in CANDIDATES:
+            skipped.setdefault(lexicon, _license_of_other(client, lexicon))
             continue
-        if e["senses"]:
-            entries.append({**e, "license": licenses[key]})
-    if unchecked is not None and not entries:
-        raise unchecked  # there may be an entry, so "not found" would be untrue
+        license_name = license_of_entry(lexicon, e.get("version", ""))
+        if not is_open(license_name) or "senses" not in e:
+            skipped.setdefault(lexicon, license_name)
+        elif e["senses"]:
+            entries.append({**e, "license": license_name})
+    if unchecked and not entries:
+        raise unchecked[0]  # there may be an entry, so "not found" would be untrue
     order = list(CANDIDATES)
     entries.sort(key=lambda e: order.index(e["lexicon"]))
     answer["entries"] = entries[:MAX_ENTRIES]

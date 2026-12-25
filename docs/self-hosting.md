@@ -16,7 +16,7 @@ There are two ways to run it:
 |---|---|---|
 | Docker | Docker Engine 24+ with the Compose plugin (`docker compose`) | Compose's `env_file` with `required: false` needs Compose 2.24 or newer. |
 | Memory | 4 GB free for the API container (its `mem_limit`), plus PostgreSQL | The embedder and the 568M-parameter reranker are loaded in memory. |
-| Disk | About 10 GB | The backend image holds about 3 GB of model weights; the database and the Sefaria cache grow with use. |
+| Disk | About 10 GB | The backend image holds about 3 GB of model weights; the database grows with use, and so does the Sefaria cache, up to `CHAVRUTA_SEFARIA_CACHE_MB`. |
 | CPU / GPU | Any x86-64 or ARM64 CPU works | On a CPU, a question takes a few seconds before the model starts answering (3 s on a 20-core desktop). The Docker image uses CPU PyTorch; see [Performance](#performance). |
 | Network | Outbound HTTPS to `sefaria.org`, `hebcal.com` and `api.anthropic.com` | The backend refuses every other host. Hugging Face is reached only when the image is built. |
 | Anthropic API key | Optional | Without one, recorded answers to the sample questions are replayed. Live answers, the Sefaria lookup and generated anatomies need one. |
@@ -72,6 +72,7 @@ by [`backend/src/chavruta/config.py`](../backend/src/chavruta/config.py) with th
 | `ANTHROPIC_API_KEY` | unset | Your Anthropic API key. Needed for `live` and `record` modes. |
 | `CHAVRUTA_LLM_MODE` | `replay` | `replay` answers only questions whose model responses are recorded in `backend/eval/recordings/llm` (the sample questions). `live` calls the API. `record` calls the API and saves each response as a new recording. |
 | `CHAVRUTA_SEFARIA_LOOKUP` | `true` | Look up texts outside the library on Sefaria. Needs the key, since the planner is a model call. `false` answers from the library only. |
+| `CHAVRUTA_SEFARIA_CACHE_MB` | `2048` | How much disk Sefaria's answers may take, in megabytes. Past it, the ones that were not read for the longest time are removed, and read again when they are asked for. |
 | `CHAVRUTA_LLM_CALLS_PER_HOUR` | `60` | Model calls allowed per account per hour: a spend limit. |
 | `CHAVRUTA_LLM_CALLS_PER_DAY` | `300` | The same, per day. |
 
@@ -105,7 +106,7 @@ Jerusalem. Set your own location so the times are right where your learners are:
 | `CHAVRUTA_SESSION_HOURS` | `12` | How long a sign-in lasts. |
 | `CHAVRUTA_GUEST_READING` | `true` | Anyone who can reach the app reads without an account: any daf with Rashi and Tosafot, its words in the dictionary, its connections, the Daf Yomi, and an anatomy already written. Never the model, and nothing personal. `false` asks for a sign-in on every screen. See [Reading without an account](#reading-without-an-account). |
 | `CHAVRUTA_SECURE_COOKIES` | `false` | Set to `true` when the app is served over HTTPS. |
-| `CHAVRUTA_API_DOCS` | `false` | `true` serves FastAPI's interactive docs. Leave it off on a public server. |
+| `CHAVRUTA_API_DOCS` | `false` | `true` serves the description of the API at `/api/openapi.json` and FastAPI's interactive page at `/api/docs`, to accounts and not to guests. The page loads its scripts from a CDN, which the bundled nginx does not allow, so it opens only straight from the API. |
 
 The passwords cannot be weak: the API refuses to start with a password shorter than 10 characters
 or a placeholder such as `change-me`. To set your own, write it into `secrets/learner_password` or
@@ -127,7 +128,9 @@ line afterwards.
   daf outside the library, like a word in the dictionary, is read from Sefaria once and then served from
   the cache on disk.
 - **It is limited per address:** 300 requests a minute, of which 120 may be sent on to Sefaria, and 300
-  a minute to Sefaria for all guests together. The limits are kept in memory. They count the address
+  a minute to Sefaria for all guests together. When Sefaria is slow, 8 guests may wait for it at a time, 4
+  from one address, and the others are asked to try again, so that the app stays free for everyone. The
+  limits are kept in memory. They count the address
   that nginx reports, so set `CHAVRUTA_PROXY` if you run behind a proxy of your own (below).
 - **It says nothing about your users:** no names, no notes, not who asked for an anatomy or who checked
   it. Signed-in learners do see the name of the admin who checked an anatomy.
@@ -142,7 +145,8 @@ To turn it off, set `CHAVRUTA_GUEST_READING=false` and run `docker compose up -d
 - **Someone forgot theirs:** sign in as `admin`, open Library, then Accounts, and make a link for that
   person. Send it to them any way you like; the app sends no mail. It opens a page where they choose a
   new password, works once, for 24 hours, and is shown to you only when you make it. A new link cancels
-  the one before. Send it straight to its owner: whoever holds it can choose the password.
+  the one before. Send it straight to its owner: whoever holds it can choose the password. There is no
+  such button for the admin's own account: a session left open somewhere would be enough to take it.
 - **The admin is the one locked out:** make the same link on the server.
 
   ```bash
@@ -154,7 +158,9 @@ To turn it off, set `CHAVRUTA_GUEST_READING=false` and run `docker compose up -d
   give another one with `--url`.
 - **The files in `secrets/`** hold the passwords `learner` and `admin` start with. A password changed in
   the app stays changed when the server restarts; the file then holds the old one. Writing a new
-  password into the file and restarting `api` sets it again, whatever was chosen in the app.
+  password into the file and restarting `api` sets it again, whatever was chosen in the app. It also ends
+  the account's sessions and cancels a link that is still open, so this is what to do if someone else may
+  have had the password.
 
 ### Serving it beyond your own machine
 

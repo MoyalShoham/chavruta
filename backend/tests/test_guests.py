@@ -6,8 +6,12 @@ fails it only if it is open; opening one is a decision, made in guests.py and he
 from __future__ import annotations
 
 import re
+import threading
+import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from typing import Any, cast
 
 import httpx2
@@ -18,12 +22,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from chavruta import dictionary
 from chavruta.api import AppState
 from chavruta.db import AiUsage, AnatomyReport, AnatomyRow, LoginSession, ModelSpend, User
-from chavruta.guests import GuestLimitError, GuestLimits, _network
-from chavruta.sefaria import SefariaClient
+from chavruta.guests import GuestBusyError, GuestLimitError, GuestLimits, _network
+from chavruta.sefaria import SefariaClient, before_request
 from tests.test_anatomy import AnatomyLLM
-from tests.test_api import ADMIN_PW, PESACH, H, answer_llm, build, sefaria_handler, sign_in
+from tests.test_api import ADMIN_PW, PESACH, WEEKDAY, H, answer_llm, build, sefaria_handler, sign_in
 
 READS = {
     ("GET", "/api/works"): {},
@@ -99,7 +104,7 @@ def visit(client: TestClient, method: str, path: str) -> httpx2.Response:
 def test_every_route_is_closed_to_guests_unless_listed(
     make: Callable[..., TestClient], an_anatomy: str
 ) -> None:
-    client = make(billing=True, signup=True)
+    client = make(billing=True, signup=True, api_docs=True)
     every = routes(client)
     assert len(every) > 30
     assert set(READS) <= every
@@ -111,6 +116,8 @@ def test_every_route_is_closed_to_guests_unless_listed(
         ("POST", "/api/anatomy/reports/{report_id}/resolve"),
         ("POST", "/api/anatomy/review"),
         ("PUT", "/api/anatomy/steps"),
+        ("GET", "/api/docs"),  # FastAPI's own routes for these two would not run the gate
+        ("GET", "/api/openapi.json"),
     } <= every - set(READS) - OPEN
     for method, path in sorted(every):
         r = visit(client, method, path)
@@ -135,6 +142,19 @@ def test_a_route_no_one_listed_is_closed_even_if_it_forgets_to_ask(make: Callabl
     assert r.status_code == 401 and "secret" not in r.text
     sign_in(client)
     assert client.get("/api/brand-new").json() == {"secret": "yes"}
+
+
+@pytest.mark.db
+def test_the_api_docs_are_off_unless_asked_for_and_then_for_accounts(
+    make: Callable[..., TestClient],
+) -> None:
+    pages = ("/api/docs", "/api/openapi.json", "/docs", "/redoc", "/openapi.json")
+    assert [make().get(p).status_code for p in pages] == [404] * 5
+    client = make(api_docs=True)
+    assert [client.get(p).status_code for p in pages] == [401, 401, 404, 404, 404]
+    sign_in(client)
+    assert "/api/openapi.json" in client.get("/api/docs").text
+    assert "/api/ask" in client.get("/api/openapi.json").json()["paths"]
 
 
 @pytest.mark.db
@@ -242,6 +262,21 @@ def test_an_expired_or_foreign_cookie_reads_as_a_guest(make: Callable[..., TestC
 
 
 @pytest.mark.db
+def test_what_is_read_as_a_guest_says_so_and_nothing_else_does(make: Callable[..., TestClient]) -> None:
+    """The app of someone whose session ended sees it on the next daf it opens."""
+    client = make()
+    page = {"ref": "Berakhot 2a"}
+    assert client.get("/api/sugya", params=page).headers["X-Chavruta-Viewer"] == "guest"
+    sign_in(client)
+    for path in ("/api/sugya", "/api/links", "/api/notes"):
+        assert "X-Chavruta-Viewer" not in client.get(path, params=page).headers
+    client.cookies.set("chavruta_session", "one that ended", domain="testserver.local", path="/")
+    assert client.get("/api/sugya", params=page).headers["X-Chavruta-Viewer"] == "guest"
+    for path in ("/api/status", "/api/health"):
+        assert "X-Chavruta-Viewer" not in client.get(path).headers
+
+
+@pytest.mark.db
 def test_closed_to_guests_too_on_yom_tov(make: Callable[..., TestClient]) -> None:
     client = make(now=PESACH)
     for method, path in READS:
@@ -266,7 +301,9 @@ def test_one_ipv6_home_is_one_guest() -> None:
     assert _network("?") == "?"
 
 
-def counting(sessions: sessionmaker[Session], limits: GuestLimits, tmp: Any) -> tuple[TestClient, list[str]]:
+def counting(
+    sessions: sessionmaker[Session], limits: GuestLimits, tmp: Any, answer: Any = sefaria_handler
+) -> tuple[TestClient, list[str]]:
     """The app with a cache, and the requests it really sent to Sefaria."""
     client = build(sessions, NoModel())
     state: AppState = client.app.state.chavruta  # type: ignore[attr-defined]
@@ -274,7 +311,8 @@ def counting(sessions: sessionmaker[Session], limits: GuestLimits, tmp: Any) -> 
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         sent.append(str(request.url))
-        return sefaria_handler(request)
+        response: httpx2.Response = answer(request)
+        return response
 
     state.sefaria = SefariaClient(
         cache_dir=tmp, client=httpx2.Client(transport=httpx2.MockTransport(handler)), min_interval=0
@@ -325,6 +363,196 @@ def test_a_guest_cannot_ask_sefaria_about_anything(loaded: sessionmaker[Session]
         assert client.get("/api/sugya", params={"ref": ref}).status_code == 404
     assert client.get("/api/daf-yomi", params={"day": "1999-01-01"}).status_code == 422
     assert sent == []
+
+
+#: The routes a guest can make this server ask Sefaria through, each with a request that asks.
+FETCHES = {path: READS[("GET", path)] for path in ("/api/sugya", "/api/links", "/api/daf-yomi", "/api/words")}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("path", FETCHES)
+@pytest.mark.parametrize("limit", [{"fetches": 0}, {"fetches_together": 0}])
+def test_every_route_that_asks_sefaria_counts_what_a_guest_asks(
+    loaded: sessionmaker[Session], tmp_path: Any, path: str, limit: dict[str, int]
+) -> None:
+    client, sent = counting(loaded, GuestLimits(**limit), tmp_path)
+    r = client.get(path, params=FETCHES[path])
+    assert (r.status_code, r.json()["reason"]) == (429, "guest_limit")
+    assert sent == []
+    sign_in(client)  # an account is not limited
+    assert client.get(path, params=FETCHES[path]).status_code == 200 and sent
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("path", [path for _, path in READS])
+def test_every_route_a_guest_reads_counts_their_requests(
+    make: Callable[..., TestClient], an_anatomy: str, path: str
+) -> None:
+    client = make()
+    client.app.state.chavruta.guests = GuestLimits(requests=2)  # type: ignore[attr-defined]
+    assert [visit(client, "GET", path).status_code for _ in range(3)] == [200, 200, 429]
+    other = "/api/shas" if path != "/api/shas" else "/api/works"
+    assert client.get(other).json()["reason"] == "guest_limit"  # one count for all of them
+    assert client.get("/api/status").status_code == 200  # which the app needs to say anything at all
+    sign_in(client)
+    assert visit(client, "GET", path).status_code == 200
+
+
+@pytest.mark.db
+def test_a_place_has_one_name_in_the_cache_however_it_is_written(
+    loaded: sessionmaker[Session], tmp_path: Any
+) -> None:
+    client, sent = counting(loaded, GuestLimits(), tmp_path)
+
+    def links(ref: str) -> httpx2.Response:
+        return client.get("/api/links", params={"ref": ref})
+
+    for ref in ("Shabbat 2a", "Shabbat 2", " Shabbat   2a ", "Shabbat  2"):
+        assert links(ref).json()["ref"] == "Shabbat 2a", ref
+    assert len(sent) == len(list(tmp_path.iterdir())) == 1
+    assert links("Berakhot 2a:1").json()["ref"] == "Berakhot 2a:1"  # a line of the library
+    assert len(sent) == 2
+    nowhere = (
+        "Shabbat 2a:1-3",
+        "Shabbat 2a-2b",
+        "Shabbat 2a:001",
+        "Shabbat 2a:1:1",
+        "Shabbat 2a: 1",
+        "Shabbat 2a:",
+        "Shabbat 2a.1",
+        "shabbat 2a",
+        "Berakhot 2a:1-3",
+        "Berakhot 2a:01",
+        "Berakhot 2a:99",
+        "Rashi on Berakhot 2a:1:99",
+    )
+    for signed_in in (False, True):  # an account's names would fill the same disk
+        if signed_in:
+            sign_in(client)
+        for ref in nowhere:
+            r = links(ref)
+            assert (r.status_code, r.json()["reason"]) == (404, "not_in_library"), (signed_in, ref)
+        assert len(sent) == len(list(tmp_path.iterdir())) == 2
+    # whether a daf read from Sefaria has a line, the daf itself tells
+    assert links("Shabbat 2a:2").status_code == links("Rashi on Shabbat 2a:1:1").status_code == 200
+    files = len(list(tmp_path.iterdir()))
+    for ref in ("Shabbat 2a:3", "Shabbat 2a:999", "Tosafot on Shabbat 2a:1:1"):
+        assert links(ref).status_code == 404, ref
+    assert len(list(tmp_path.iterdir())) == files
+
+
+@pytest.mark.db
+def test_a_guest_looks_up_whole_words_and_not_parts_of_them(
+    loaded: sessionmaker[Session], tmp_path: Any
+) -> None:
+    client, sent = counting(loaded, GuestLimits(), tmp_path)
+    page = client.get("/api/sugya", params={"ref": "Shabbat 2a"}).json()
+    lines = [(s["ref"], t["text"]) for s in page["segments"] for t in s["texts"] if t["language"] == "he"]
+    lines += [(c["ref"], c["text"]) for s in page["segments"] for c in s["commentary"]]
+    on_the_page = {(ref, word) for ref, text in lines for word in WORD_ON_THE_PAGE.findall(text)}
+    assert len(on_the_page) > 10
+    for ref, word in on_the_page:  # every word that can be tapped has an answer
+        assert client.get("/api/words", params={"word": word, "ref": ref}).status_code == 200, (ref, word)
+    before = len(sent)
+    ref, text = lines[0]
+    whole = {dictionary.bare(w) for w in WORD_ON_THE_PAGE.findall(text)}
+    letters = "".join(WORD_ON_THE_PAGE.findall(text))
+    parts = {letters[i : i + n] for n in (1, 2, 3) for i in range(len(letters) - n + 1)} - whole
+    assert len(parts) > 20
+    for part in parts:
+        r = client.get("/api/words", params={"word": part, "ref": ref})
+        assert (r.status_code, r.json()["reason"]) == (422, "not_a_word"), part
+    assert len(sent) == before
+
+
+@pytest.mark.db
+def test_guests_who_wait_for_sefaria_leave_room_for_everyone_else(
+    loaded: sessionmaker[Session], tmp_path: Any
+) -> None:
+    """Sefaria hangs, and one address asks for sixty things at once: more than there are threads. The
+    rest of the app still answers, and so do other guests for what is at hand."""
+    hang, asked = threading.Event(), threading.Semaphore(0)  # released for each request that hangs
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if hang.is_set():
+            return sefaria_handler(request)
+        asked.release()
+        assert hang.wait(60)
+        return sefaria_handler(request)
+
+    app, _ = counting(loaded, GuestLimits(), tmp_path, handler)
+    app.app.state.chavruta.settings.trust_proxy = True  # type: ignore[attr-defined]
+    one, other = {"X-Forwarded-For": "203.0.113.5"}, {"X-Forwarded-For": "203.0.113.6"}
+    days = [{"day": (WEEKDAY.date() + timedelta(days=i)).isoformat()} for i in range(60)]
+    with app as client, ThreadPoolExecutor(64) as pool:  # `with`: one server, with its own 40 threads
+        try:
+            calls = [pool.submit(client.get, "/api/daf-yomi", params=d, headers=one) for d in days]
+            deadline = time.monotonic() + 20
+            while sum(c.done() for c in calls) < 56 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            told = [c.result() for c in calls if c.done()]
+            assert len(told) == 56  # four of this address wait for Sefaria, and no one waits for them
+            assert {(r.status_code, r.json()["reason"]) for r in told} == {(503, "guest_busy")}
+            assert client.get("/api/health").status_code == 200
+            daf = {"ref": "Berakhot 2a"}
+            assert client.get("/api/sugya", params=daf, headers=one).status_code == 200  # at hand
+            for _ in range(4):
+                assert asked.acquire(blocking=False)
+            others = pool.submit(client.get, "/api/links", params=daf, headers=other)
+            assert asked.acquire(timeout=20)  # another guest still has a place
+        finally:
+            hang.set()
+        assert others.result(20).status_code == 200
+        assert [c.result(20).status_code for c in calls].count(200) == 4
+        assert client.get("/api/daf-yomi", params=days[-1], headers=one).status_code == 200
+
+
+def test_a_place_is_given_back_however_the_fetch_ends() -> None:
+    limits = GuestLimits(at_once=2, at_once_each=1)
+
+    def ask() -> None:
+        call = before_request.get()
+        assert call is not None
+        call()
+
+    with limits.fetching("203.0.113.5"):  # nothing was asked yet, so it holds no place
+        with limits.fetching("203.0.113.5"):
+            ask()
+            ask()  # the same daf goes on asking in the place it has
+        ask()
+        with pytest.raises(GuestBusyError), limits.fetching("203.0.113.5"):
+            ask()
+        with limits.fetching("203.0.113.6"):
+            ask()
+            with pytest.raises(GuestBusyError), limits.fetching("203.0.113.7"):
+                ask()
+    spent = GuestLimits(fetches=0)
+    with pytest.raises(GuestLimitError), spent.fetching("203.0.113.5"):
+        ask()  # it took a place, and was then refused
+    assert not limits._waiting and not spent._waiting
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("who", ["guest", "a session that ended", "account"])
+def test_no_connection_to_the_database_is_held_while_sefaria_answers(
+    loaded: sessionmaker[Session], tmp_path: Any, who: str
+) -> None:
+    pool: Any = loaded.kw["bind"].pool
+    held: list[tuple[str, int]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        held.append((request.url.path, pool.checkedout()))
+        return sefaria_handler(request)
+
+    client, sent = counting(loaded, GuestLimits(), tmp_path, handler)
+    if who == "account":
+        sign_in(client)
+    elif who != "guest":
+        client.cookies.set("chavruta_session", "one that ended")
+    for path, params in FETCHES.items():
+        assert client.get(path, params=params).status_code == 200
+    assert len(held) == len(sent) > 6
+    assert {n for _, n in held} == {0}, held
 
 
 @pytest.mark.db

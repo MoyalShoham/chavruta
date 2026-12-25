@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
-import { useAccount, useForget } from '../account'
+import { Personal, useAccount, useForget } from '../account'
 import { api, ApiError, post, query } from '../api'
 import { useArrival, type Arrival } from '../arrive'
 import { useAttempt } from '../errors'
@@ -100,30 +100,32 @@ function NoteEditor({
       }),
     )
   return (
-    <form
-      className="note-editor"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save()
-      }}
-    >
-      <textarea
-        ref={box}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        dir="auto"
-        rows={2}
-        maxLength={10_000}
-        aria-label={t('addNote')}
-      />
-      <button type="submit" disabled={!body.trim()}>
-        {t('save')}
-      </button>
-      <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
-        {t('cancel')}
-      </button>
-      {failed && <ErrorNotice error={failed.error} onRetry={save} />}
-    </form>
+    <Personal>
+      <form
+        className="note-editor"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
+        <textarea
+          ref={box}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          dir="auto"
+          rows={2}
+          maxLength={10_000}
+          aria-label={t('addNote')}
+        />
+        <button type="submit" disabled={!body.trim()}>
+          {t('save')}
+        </button>
+        <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+          {t('cancel')}
+        </button>
+        {failed && <ErrorNotice error={failed.error} onRetry={save} />}
+      </form>
+    </Personal>
   )
 }
 
@@ -163,57 +165,59 @@ function CardMaker({ refName, stops }: { refName: string; stops: Stops }) {
     )
   }
   return (
-    <div className="card-maker">
-      <input
-        value={front}
-        onChange={(e) => setFront(e.target.value)}
-        placeholder={t('question')}
-        dir="auto"
-      />
-      <input
-        value={back}
-        onChange={(e) => setBack(e.target.value)}
-        placeholder={t('answer')}
-        dir="auto"
-      />
-      <button
-        type="button"
-        className="btn"
-        disabled={!front.trim() || !back.trim()}
-        onClick={() => add(front, back, 'manual')}
-      >
-        {t('addCard')}
-      </button>
-      <button
-        type="button"
-        className="btn secondary"
-        onClick={() =>
-          attempt(() =>
-            post<{ front: string; back: string }[]>('/api/cards/suggest', { unit: refName })
-              .then(setSuggested)
-              .then(refresh),
-          )
-        }
-      >
-        {t('suggestCards')}
-      </button>
-      {suggested.map((s) => (
-        <div key={s.front} className="suggested" dir="auto">
-          <strong>{s.front}</strong> — {s.back}{' '}
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('addCard')}
-            onClick={() => add(s.front, s.back, 'suggested')}
-          >
-            <Plus size={15} />
-          </button>
-        </div>
-      ))}
-      {user?.usage && <p className="muted small">{t('suggestCost')}</p>}
-      {message && <span className="muted">{message}</span>}
-      {failed && <ModelNotice error={failed.error} onRetry={failed.again} />}
-    </div>
+    <Personal>
+      <div className="card-maker">
+        <input
+          value={front}
+          onChange={(e) => setFront(e.target.value)}
+          placeholder={t('question')}
+          dir="auto"
+        />
+        <input
+          value={back}
+          onChange={(e) => setBack(e.target.value)}
+          placeholder={t('answer')}
+          dir="auto"
+        />
+        <button
+          type="button"
+          className="btn"
+          disabled={!front.trim() || !back.trim()}
+          onClick={() => add(front, back, 'manual')}
+        >
+          {t('addCard')}
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() =>
+            attempt(() =>
+              post<{ front: string; back: string }[]>('/api/cards/suggest', { unit: refName })
+                .then(setSuggested)
+                .then(refresh),
+            )
+          }
+        >
+          {t('suggestCards')}
+        </button>
+        {suggested.map((s) => (
+          <div key={s.front} className="suggested" dir="auto">
+            <strong>{s.front}</strong> — {s.back}{' '}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('addCard')}
+              onClick={() => add(s.front, s.back, 'suggested')}
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+        ))}
+        {user?.usage && <p className="muted small">{t('suggestCost')}</p>}
+        {message && <span className="muted">{message}</span>}
+        {failed && <ModelNotice error={failed.error} onRetry={failed.again} />}
+      </div>
+    </Personal>
   )
 }
 
@@ -691,9 +695,11 @@ export function SugyaView({
                         )}
                       </p>
                     ))}
-                    {notes.map((n) => (
-                      <NoteItem key={n.id} note={n} />
-                    ))}
+                    <Personal>
+                      {notes.map((n) => (
+                        <NoteItem key={n.id} note={n} />
+                      ))}
+                    </Personal>
                     <LineActions
                       refName={seg.ref}
                       label={placeLabel(seg.ref, lang)}

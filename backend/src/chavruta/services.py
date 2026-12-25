@@ -8,14 +8,15 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,6 +33,7 @@ from chavruta.db import (
     LoginSession,
     Message,
     Note,
+    PasswordReset,
     Plan,
     PlanProgress,
     Review,
@@ -76,6 +78,10 @@ class InvalidError(ValueError):
         self.reason = reason
 
 
+class BusyError(RuntimeError):
+    """The same thing is already being worked on."""
+
+
 # ---- accounts ----------------------------------------------------------------------------------------
 
 
@@ -97,6 +103,9 @@ def ensure_users(s: Session, learner_password: str, admin_password: str) -> None
         if not matches(user.password_hash, password):
             user.password_hash = user.configured_hash
             end_sessions(s, user)
+        # Whoever writes a password into the file wants it to be the only way in, and a link that was
+        # issued before is another one, whether or not the password itself is new.
+        cancel_reset_links(s, user)
     s.commit()
 
 
@@ -209,6 +218,40 @@ class CallLimit:
             return True
 
 
+class OneAtATime:
+    """Work under one key, one at a time. A learner whose connection dropped asks again while the first
+    answer is still being written: the second request waits here for the first, and then finds what it
+    kept instead of asking (and paying) again. In memory, like the limits above: the app is one
+    process. `waiting` requests may wait for a key, for `patience` seconds; past that, BusyError."""
+
+    def __init__(self, waiting: int = 2, patience: float = 240.0) -> None:
+        self.waiting, self.patience = waiting, patience
+        self._turns: dict[Hashable, tuple[threading.Lock, int]] = {}  # and how many hold or await it
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def turn(self, key: Hashable) -> Iterator[None]:
+        with self._lock:
+            mine, users = self._turns.get(key, (threading.Lock(), 0))
+            if users > self.waiting:
+                raise BusyError
+            self._turns[key] = (mine, users + 1)
+        try:
+            if not mine.acquire(timeout=self.patience):
+                raise BusyError
+            try:
+                yield
+            finally:
+                mine.release()
+        finally:
+            with self._lock:
+                mine, users = self._turns[key]
+                if users == 1:
+                    del self._turns[key]
+                else:
+                    self._turns[key] = (mine, users - 1)
+
+
 def load_strictness(settings: Any) -> Any:
     """The strictness the admin chose last, kept across restarts in the data directory."""
     from chavruta.scope import Strictness
@@ -262,6 +305,15 @@ def end_sessions(s: Session, user: User, keep: str | None = None) -> None:
     if keep is not None:
         stmt = stmt.where(LoginSession.token_hash != token_hash(keep))
     s.execute(stmt.values(revoked_at=now()))
+
+
+def cancel_reset_links(s: Session, user: User) -> None:
+    """The account's one-time links to a new password (passwords.py) stop working. The caller commits."""
+    s.execute(
+        update(PasswordReset)
+        .where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+        .values(used_at=now())
+    )
 
 
 def user_for(s: Session, token: str) -> User | None:
@@ -324,10 +376,11 @@ def ask(
     anchor_ref: str | None,
     read_line: Callable[[str], Sequence[Chunk]] | None = None,
     read_context: Callable[[str], Sequence[Chunk]] | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """`read_line` reads an anchored line the library does not hold (a daf read from Sefaria), and
     `read_context`, for explain mode, the text around it as well. A failure, there or in the model
-    call, leaves no empty conversation."""
+    call, leaves no empty conversation. `request_id` is kept with the question (see answer_kept)."""
     if not question.strip():
         raise InvalidError("the question is empty")
     if mode not in ("ask", "chavruta", "explain"):
@@ -345,6 +398,7 @@ def ask(
         # a later question goes by the conversation's own mode, whatever mode it is sent with
         explaining = (existing.mode if existing else mode) == "explain"
         read = read_context if explaining else read_line
+        s.commit()  # the line may come from Sefaria: nothing of the database is held while it does
         anchor = read(anchored) if read else ()
         if not anchor:
             raise InvalidError("that passage could not be found", reason="not_in_library")
@@ -368,28 +422,84 @@ def ask(
             s.commit()
         raise
     payload = answer_payload(a)
-    s.add(Message(conversation_id=conv.id, role="user", text=question.strip(), payload={}))
+    sent = {"request_id": request_id} if request_id else {}
+    s.add(Message(conversation_id=conv.id, role="user", text=question.strip(), payload=sent))
     s.add(Message(conversation_id=conv.id, role="assistant", text=a.text or _notice_text(a), payload=payload))
     s.commit()
     return {"conversation_id": conv.id, **payload}
+
+
+def answer_kept(s: Session, user: User, request_id: str | None) -> dict[str, Any] | None:
+    """The answer to the question this user sent with this id, as `ask` returned it; None if it has
+    none, because it failed or is new. Whatever was answered counts, a refusal too: this is the same
+    question, sent again by an app that did not hear back."""
+    if not request_id:
+        return None
+    question = s.scalars(
+        select(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.user_id == user.id,
+            Message.role == "user",
+            Message.payload["request_id"].as_string() == request_id,
+        )
+        .limit(1)
+    ).first()
+    if question is None:
+        return None
+    answer = s.scalars(
+        select(Message)
+        .where(
+            Message.conversation_id == question.conversation_id,
+            Message.role == "assistant",
+            Message.id > question.id,
+        )
+        .order_by(Message.id)
+        .limit(1)
+    ).first()
+    return None if answer is None else {"conversation_id": answer.conversation_id, **answer.payload}
+
+
+def _explanations(user: User) -> Select[tuple[str | None, int, dict[str, Any]]]:
+    """The explanations this user has: the line, the conversation and the answer. It is the first
+    answer of its conversation, and only one that explained: not a refusal, nor a later question
+    that was answered."""
+    first = (
+        select(func.min(Message.id))
+        .where(Message.conversation_id == Conversation.id, Message.role == "assistant")
+        .correlate(Conversation)
+        .scalar_subquery()
+    )
+    return (
+        select(Conversation.anchor_ref, Conversation.id, Message.payload)
+        .join(Message, Message.id == first)
+        .where(
+            Conversation.user_id == user.id,
+            Conversation.mode == "explain",
+            Message.payload["status"].as_string() == "answered",
+        )
+    )
 
 
 def explained_lines(s: Session, user: User, section: str) -> dict[str, int]:
     """The lines of a section this user has had explained, and the conversation that holds each
     explanation (the latest), so that it opens again without asking the model."""
     rows = s.execute(
-        select(Conversation.anchor_ref, Conversation.id)
-        .join(Message, Message.conversation_id == Conversation.id)
-        .where(
-            Conversation.user_id == user.id,
-            Conversation.mode == "explain",
-            Conversation.anchor_ref.startswith(f"{section}:", autoescape=True),
-            Message.role == "assistant",
-            Message.payload["status"].as_string() == "answered",
-        )
+        _explanations(user)
+        .where(Conversation.anchor_ref.startswith(f"{section}:", autoescape=True))
         .order_by(Conversation.id)
     )
-    return {str(ref): conversation_id for ref, conversation_id in rows}
+    return {str(ref): conversation_id for ref, conversation_id, _ in rows}
+
+
+def kept_explanation(s: Session, user: User, ref: str | None) -> dict[str, Any] | None:
+    """The explanation of a line this user already has (the latest), as `ask` returned it."""
+    if ref is None:
+        return None
+    row = s.execute(
+        _explanations(user).where(Conversation.anchor_ref == ref).order_by(Conversation.id.desc()).limit(1)
+    ).first()
+    return None if row is None else {"conversation_id": row[1], **row[2]}
 
 
 def _notice_text(a: Answer) -> str:
@@ -425,7 +535,10 @@ def conversation(s: Session, user: User, conversation_id: int) -> dict[str, Any]
         "mode": c.mode,
         "anchor_ref": c.anchor_ref,
         "title": c.title,
-        "messages": [{"role": m.role, "text": m.text, "answer": m.payload or None} for m in msgs],
+        "messages": [
+            {"role": m.role, "text": m.text, "answer": (m.payload or None) if m.role == "assistant" else None}
+            for m in msgs
+        ],
     }
 
 
@@ -655,15 +768,58 @@ def suggest_cards(
 # ---- the anatomy of an amud --------------------------------------------------------------------------
 
 
+def _shown(rows: Iterable[Any]) -> Any:
+    """Which of the anatomies written for one amud is shown. One a person worked on comes first,
+    whichever prompt wrote it, so a newer prompt's draft never takes its place: checked against the
+    daf, then corrected, then one that was checked and sent back to draft. Otherwise the one the
+    current prompt wrote; a draft of an older prompt that no one touched is not shown."""
+    newest = sorted(rows, key=lambda r: r.id, reverse=True)
+    checked = [r for r in newest if r.status == "reviewed"]
+    corrected = [r for r in newest if r.corrections]
+    returned = [r for r in newest if r.reviewed_at is not None]
+    current = [r for r in newest if r.prompt_version == anatomy.PROMPT_VERSION]
+    return next(iter(checked or corrected or returned or current), None)
+
+
 def stored_anatomy(s: Session, ref: str) -> AnatomyRow | None:
-    """The anatomy shown for an amud. One a person worked on (checked against the daf, or corrected)
-    comes first, whichever prompt wrote it, so a newer prompt's draft never takes its place; otherwise
-    the one the current prompt wrote."""
-    rows = s.scalars(select(AnatomyRow).where(AnatomyRow.ref == ref).order_by(AnatomyRow.id.desc())).all()
-    checked = [r for r in rows if r.status == "reviewed"]
-    corrected = [r for r in rows if r.corrections]
-    current = [r for r in rows if r.prompt_version == anatomy.PROMPT_VERSION]
-    return next(iter(checked or corrected or current), None)
+    """The anatomy shown for an amud (see _shown)."""
+    row: AnatomyRow | None = _shown(s.scalars(select(AnatomyRow).where(AnatomyRow.ref == ref)))
+    return row
+
+
+def _shown_ids(s: Session, refs: Iterable[str]) -> set[int]:
+    """The ids of the anatomies shown for these amudim."""
+    rows: dict[str, list[Any]] = {}
+    for r in s.execute(
+        select(
+            AnatomyRow.id,
+            AnatomyRow.ref,
+            AnatomyRow.prompt_version,
+            AnatomyRow.status,
+            AnatomyRow.corrections,
+            AnatomyRow.reviewed_at,
+        ).where(AnatomyRow.ref.in_(set(refs)))
+    ):
+        rows.setdefault(r.ref, []).append(r)
+    return {_shown(of_ref).id for of_ref in rows.values() if _shown(of_ref) is not None}
+
+
+def _open_reports(s: Session, user: User | None = None) -> list[tuple[AnatomyReport, str]]:
+    """The reports no one has dealt with yet, the oldest first, each with its amud; of one user, or of
+    everyone. A report is about the map it was sent from: once a newer prompt's map is shown for that
+    amud, its step is another step, so it is left out (it stays in the database, and comes back if
+    its map does)."""
+    q = (
+        select(AnatomyReport, AnatomyRow.ref)
+        .join(AnatomyRow, AnatomyRow.id == AnatomyReport.anatomy_id)
+        .where(AnatomyReport.resolved.is_(False))
+        .order_by(AnatomyReport.id)
+    )
+    if user is not None:
+        q = q.where(AnatomyReport.user_id == user.id)
+    rows = s.execute(q).all()
+    shown = _shown_ids(s, (ref for _, ref in rows))
+    return [(r, ref) for r, ref in rows if r.anatomy_id in shown]
 
 
 def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) -> AnatomyRow:
@@ -693,18 +849,19 @@ def store_anatomy(s: Session, ref: str, written: anatomy.Written, user: User) ->
 def anatomy_json(s: Session, row: AnatomyRow, viewer: User | None) -> dict[str, Any]:
     """An anatomy as `viewer` may see it. A guest (None) learns whether a person checked it and when,
     not who; the reports are the admin's; who wrote or corrected it is told to no one."""
+    checked = row.status == "reviewed"  # one sent back to draft still knows who checked it, and is a draft
     out: dict[str, Any] = {
         "ref": row.ref,
         "model": row.model,
         "created_at": row.created_at.isoformat(),
         "anatomy": row.data,
         "status": row.status,
-        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+        "reviewed_at": row.reviewed_at.isoformat() if checked and row.reviewed_at else None,
         "corrections": len(row.corrections or []),
     }
     if viewer is None:
         return out
-    reviewer = s.get(User, row.reviewed_by) if row.reviewed_by is not None else None
+    reviewer = s.get(User, row.reviewed_by) if checked and row.reviewed_by is not None else None
     out["reviewed_by"] = reviewer.display_name if reviewer else None
     if viewer.role == Role.ADMIN:
         reports = s.scalars(
@@ -735,10 +892,8 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
         raise InvalidError("no such step", reason="not_found")
     if not body:
         raise InvalidError("say what is wrong")
-    mine = s.scalars(
-        select(AnatomyReport).where(AnatomyReport.user_id == user.id, AnatomyReport.resolved.is_(False))
-    ).all()
-    for r in mine:
+    mine = _open_reports(s, user)
+    for r, _ in mine:
         if (r.anatomy_id, r.step, r.body) == (row.id, step, body):
             return {"id": r.id}  # sent twice
     if len(mine) >= OPEN_REPORTS:
@@ -752,15 +907,10 @@ def report_anatomy(s: Session, user: User, ref: str, step: int | None, body: str
 
 
 def open_reports(s: Session, user: User) -> list[dict[str, Any]]:
-    """Every report no one has dealt with yet, over all the amudim, the oldest first (admin)."""
+    """Every report no one has dealt with yet about a map that is shown, over all the amudim, the
+    oldest first (admin)."""
     require_admin(user)
-    rows = s.execute(
-        select(AnatomyReport, AnatomyRow.ref)
-        .join(AnatomyRow, AnatomyRow.id == AnatomyReport.anatomy_id)
-        .where(AnatomyReport.resolved.is_(False))
-        .order_by(AnatomyReport.id)
-    ).all()
-    return [{"ref": ref, **_report_json(r)} for r, ref in rows]
+    return [{"ref": ref, **_report_json(r)} for r, ref in _open_reports(s)]
 
 
 def _report_json(r: AnatomyReport) -> dict[str, Any]:
@@ -773,8 +923,8 @@ def review_anatomy(s: Session, user: User, ref: str, status: str) -> AnatomyRow:
         raise InvalidError("status is draft or reviewed")
     row = _anatomy_for(s, ref)
     row.status = status
-    row.reviewed_by = user.id if status == "reviewed" else None
-    row.reviewed_at = now() if status == "reviewed" else None
+    if status == "reviewed":  # and it is kept when the anatomy goes back to draft (see _shown)
+        row.reviewed_by, row.reviewed_at = user.id, now()
     s.commit()
     return row
 
@@ -864,6 +1014,7 @@ def plan_today(s: Session, user: User, plan_id: int, today: date, daf_of: Any) -
         raise NotFoundError("no such plan")
     done = {r.unit for r in s.scalars(select(PlanProgress).where(PlanProgress.plan_id == p.id))}
     if p.kind == "daf_yomi":
+        s.commit()  # nothing of the database is held while Sefaria's calendar is read
         daf = daf_of(today)
         units = [daf] if daf else []
         total = None
@@ -890,7 +1041,11 @@ def mark_done(s: Session, user: User, plan_id: int, unit: str, daf_of: Any, toda
     p = s.get(Plan, plan_id)
     if p is None or p.user_id != user.id:
         raise NotFoundError("no such plan")
-    valid = unit == daf_of(today) if p.kind == "daf_yomi" else unit in work_units(s, p.work_title or "")
+    if p.kind == "daf_yomi":
+        s.commit()  # as in plan_today
+        valid = unit == daf_of(today)
+    else:
+        valid = unit in work_units(s, p.work_title or "")
     if not valid:
         raise InvalidError("that is not part of this plan")
     s.execute(pg_insert(PlanProgress).values(plan_id=p.id, unit=unit).on_conflict_do_nothing())

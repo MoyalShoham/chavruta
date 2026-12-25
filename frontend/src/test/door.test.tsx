@@ -81,6 +81,12 @@ function server(
 ) {
   const state = { user: as ?? null }
   const asked: string[] = []
+  /** what a guest may read says that it was read as a guest */
+  const read = async (body: unknown) => {
+    const response = await json(body)
+    if (!state.user) response.headers.set('X-Chavruta-Viewer', 'guest')
+    return response
+  }
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     const [path = '', search = ''] = url.split('?')
     const method = init?.method ?? 'GET'
@@ -97,11 +103,11 @@ function server(
       state.user = null
       return json(null, 204)
     }
-    if (path === '/api/shas') return json(shas)
-    if (path === '/api/works') return json([])
+    if (path === '/api/shas') return read(shas)
+    if (path === '/api/works') return read([])
     if (path === '/api/sugya')
-      return json({ ...sugya(ref), notes: state.user && ref === 'Berakhot 37b' ? [NOTE] : [] })
-    if (path === '/api/links') return json({ ref, groups: {}, total: 0 })
+      return read({ ...sugya(ref), notes: state.user && ref === 'Berakhot 37b' ? [NOTE] : [] })
+    if (path === '/api/links') return read({ ref, groups: {}, total: 0 })
     if (path === '/api/anatomy') return json({ detail: 'none', reason: 'no_anatomy' }, 404)
     if (path === '/api/words')
       return json({ word: '', letters: '', abbreviation: false, entries: [], skipped: [] })
@@ -550,6 +556,38 @@ describe('a failure in words', () => {
     expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
   })
 
+  it('sends a question that may have been answered again as the same one, and a new one as new', async () => {
+    const sent: { question: string; request_id: string }[] = []
+    server(
+      {
+        '/api/ask': (init) => {
+          sent.push(JSON.parse(String(init?.body)))
+          return sent.length <= 2
+            ? Promise.reject(new TypeError('Failed to fetch')) // with the answer on its way
+            : json(answer)
+        },
+      },
+      sara,
+    )
+    ask()
+    await userEvent.click(screen.getByText(QUESTION))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/אין חיבור לאינטרנט/)
+    // typed again instead of pressing the button, it is still the same question
+    await userEvent.type(screen.getByLabelText('שאלה'), `${QUESTION}{Enter}`)
+    await waitFor(() => expect(sent).toHaveLength(2))
+    await userEvent.click(await screen.findByRole('button', { name: 'לנסות שוב' }))
+    await screen.findByText(/משעה שהכהנים נכנסים/)
+    expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
+    await userEvent.type(screen.getByLabelText('שאלה'), `${QUESTION}{Enter}`)
+    await waitFor(() => expect(document.querySelectorAll('.msg-user')).toHaveLength(2))
+    const ids = sent.map((x) => x.request_id)
+    expect(ids[0]).toMatch(/^[0-9a-f]{32}$/)
+    expect(ids.slice(0, 3)).toEqual([ids[0], ids[0], ids[0]])
+    expect(ids).toHaveLength(4)
+    expect(ids[3]).not.toBe(ids[0]) // it was answered: asking it once more is another question
+  })
+
   it('lets someone whose session ended sign in and go on with the same question', async () => {
     let tries = 0
     server(
@@ -572,6 +610,124 @@ describe('a failure in words', () => {
     expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
   })
 
+  it('opens the sign-in by itself when the session ended, and goes on from the same place', async () => {
+    const sent: unknown[] = []
+    const seen = server(
+      {
+        '/api/ask': (init) => {
+          sent.push(JSON.parse(String(init?.body)))
+          return seen.state.user
+            ? json(answer)
+            : json({ detail: 'sign in first', reason: 'sign_in' }, 401)
+        },
+      },
+      sara,
+    )
+    app()
+    const question = await screen.findByText(QUESTION)
+    seen.state.user = null // it ended while the app was open
+    await userEvent.click(question)
+    const dialog = await screen.findByRole('dialog', { name: 'כניסה' })
+    expect(document.querySelector('.msg-user')).toHaveTextContent(QUESTION) // behind it, as it was
+    await signIn(dialog)
+    expect(await screen.findByText(/משעה שהכהנים נכנסים/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/להיכנס שוב לחשבון/)).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.msg-user')).toHaveLength(1)
+    expect(sent).toEqual([sent[0], sent[0]])
+  })
+
+  /** Reads the daf, and writes a note on its first line after the session ended. */
+  const noteAfterTheEnd = async (member: User) => {
+    window.history.replaceState(null, '', '/daf/Berakhot_37b?step=3')
+    const seen = server({}, sara, member)
+    app()
+    await screen.findByText(NOTE.body)
+    const line = document.getElementById('Berakhot 37b:1')!
+    await userEvent.click(within(line).getByRole('button', { name: 'הוספת הערה' }))
+    await userEvent.type(within(line).getByRole('textbox', { name: 'הוספת הערה' }), 'לא לשכוח')
+    seen.state.user = null
+    await userEvent.click(within(line).getByRole('button', { name: 'שמירה' }))
+    const saves = () => seen.asked.filter((a) => a === 'POST /api/notes')
+    return { line, saves, dialog: await screen.findByRole('dialog', { name: 'כניסה' }) }
+  }
+
+  it('saves the note that was being written, once the same person is back', async () => {
+    const { line, saves, dialog } = await noteAfterTheEnd(sara)
+    expect(within(line).getByRole('textbox', { name: 'הוספת הערה' })).toHaveValue('לא לשכוח')
+    expect(saves()).toHaveLength(1)
+    await signIn(dialog)
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(document.getElementById('Berakhot 37b:1')).toBe(line)
+    await settled()
+    expect(saves()).toHaveLength(2)
+    expect(window.location.pathname + window.location.search).toBe('/daf/Berakhot_37b?step=3')
+    expect(screen.queryByText(/להיכנס שוב לחשבון/)).not.toBeInTheDocument()
+  })
+
+  it('does not save it in the account of someone else who signs in', async () => {
+    const { saves, dialog } = await noteAfterTheEnd({ ...free, id: 6, username: 'rivka' })
+    await signIn(dialog)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await settled()
+    expect(saves()).toHaveLength(1)
+    expect(screen.queryByDisplayValue('לא לשכוח')).not.toBeInTheDocument()
+  })
+
+  it('stays on the screen, with a way to sign in, when the sign-in is closed', async () => {
+    const { line, dialog } = await noteAfterTheEnd(sara)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'סגירה' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await settled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument() // it does not open again by itself
+    expect(within(line).getByRole('textbox', { name: 'הוספת הערה' })).toHaveValue('לא לשכוח')
+    await userEvent.click(
+      within(within(line).getByRole('alert')).getByRole('button', { name: 'כניסה' }),
+    )
+    expect(await screen.findByRole('dialog', { name: 'כניסה' })).toBeInTheDocument()
+  })
+
+  it('grades the card that was open, once, when the same person is back', async () => {
+    window.history.replaceState(null, '', '/study')
+    const card = { id: 4, ref: 'Berakhot 37b:1', front: 'מה מברכים?', back: 'מזונות' }
+    const grades: unknown[] = []
+    const seen = server(
+      {
+        'GET /api/cards': () => json(grades.length ? [] : [card]),
+        '/api/cards/4/review': (init) => {
+          if (!seen.state.user) return json({ detail: 'sign in first', reason: 'sign_in' }, 401)
+          grades.push(JSON.parse(String(init?.body)))
+          return json({})
+        },
+      },
+      sara,
+    )
+    app()
+    await screen.findByText('מה מברכים?')
+    await userEvent.click(screen.getByRole('button', { name: 'הצגת התשובה' }))
+    seen.state.user = null
+    await userEvent.click(screen.getByRole('button', { name: 'טוב' }))
+    const dialog = await screen.findByRole('dialog', { name: 'כניסה' })
+    expect(screen.getByText('מזונות')).toBeInTheDocument() // the card is open behind it
+    await signIn(dialog)
+    await waitFor(() => expect(screen.queryByText('מה מברכים?')).not.toBeInTheDocument())
+    await settled()
+    expect(grades).toEqual([{ grade: 4 }])
+  })
+
+  it('says the session ended as soon as a daf is read as a guest reads it', async () => {
+    window.history.replaceState(null, '', '/daf/Arakhin_14a')
+    const { state } = server({}, sara)
+    app()
+    await screen.findByRole('heading', { name: 'ערכין י״ד ע״א' })
+    expect(screen.queryByText(/להיכנס שוב לחשבון/)).not.toBeInTheDocument()
+    state.user = null
+    await userEvent.selectOptions(screen.getByLabelText('סוגיה'), 'Arakhin 14b')
+    expect(await screen.findByText(/צריך להיכנס שוב לחשבון/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ערכין י״ד ע״ב' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument() // nothing personal was pressed
+  })
+
   it('keeps the daf open when the session ended, and reads the notes again after signing in', async () => {
     window.history.replaceState(null, '', '/daf/Berakhot_37b')
     const { state } = server({}, sara)
@@ -585,6 +741,143 @@ describe('a failure in words', () => {
     await signIn()
     await waitFor(() => expect(screen.queryByText(/להיכנס שוב לחשבון/)).not.toBeInTheDocument())
     expect(await screen.findByText(NOTE.body)).toBeInTheDocument()
+  })
+
+  const lookAgain = () => act(() => void document.dispatchEvent(new Event('visibilitychange')))
+
+  it('hides what is personal when the session is found to have ended, and shows it again after it', async () => {
+    window.history.replaceState(null, '', '/daf/Berakhot_37b')
+    const { state, asked } = server({}, sara)
+    app()
+    await screen.findByText(NOTE.body)
+    const line = document.getElementById('Berakhot 37b:2')!
+    await userEvent.click(within(line).getByRole('button', { name: 'הוספת הערה' }))
+    const typed = within(line).getByRole('textbox', { name: 'הוספת הערה' })
+    await userEvent.type(typed, 'לא לשכוח')
+    state.user = null // it ended, and someone else may be at the computer
+    lookAgain()
+    await waitFor(() => expect(screen.getByText(NOTE.body)).not.toBeVisible())
+    expect(typed).not.toBeVisible()
+    expect(screen.queryByRole('button', { name: 'החשבון שלי' })).not.toBeInTheDocument()
+    expect(within(line).getByText(DAF['Berakhot 37b']!.lines['2']!.split(' ')[0]!)).toBeVisible()
+    // what takes an account opens the sign-in, and nothing that would not be seen
+    const other = document.getElementById('Berakhot 37b:3')!
+    await userEvent.click(within(other).getByRole('button', { name: 'הוספת הערה' }))
+    await signIn(await screen.findByRole('dialog', { name: 'כניסה' }))
+    await waitFor(() => expect(typed).toBeVisible())
+    expect(typed).toHaveValue('לא לשכוח')
+    expect(await screen.findByText(NOTE.body)).toBeVisible()
+    expect(asked).not.toContain('POST /api/notes')
+  })
+
+  it('hides an open conversation too, also when the screen was only left in view', async () => {
+    const timers = vi.spyOn(window, 'setInterval')
+    const { state } = server({ '/api/ask': () => json(answer) }, sara)
+    app()
+    await userEvent.click(await screen.findByText(QUESTION))
+    const answered = await screen.findByText(/משעה שהכהנים נכנסים/)
+    state.user = null
+    const look = timers.mock.calls.find(([, every]) => every === 5 * 60_000)![0] as () => void
+    timers.mockRestore()
+    act(look)
+    expect(await screen.findByText(/מה ששמור בחשבון.* לא מוצג כאן/)).toBeVisible()
+    expect(answered).not.toBeVisible()
+    await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'כניסה' }))
+    await signIn()
+    await waitFor(() => expect(answered).toBeVisible())
+    expect(screen.queryByText(/לא מוצג כאן/)).not.toBeInTheDocument()
+  })
+
+  it('stays hidden when they try another screen, which opens the sign-in', async () => {
+    window.history.replaceState(null, '', '/study')
+    const { state } = server(
+      { '/api/notes': () => json(state.user ? [NOTE] : {}, state.user ? 200 : 401) },
+      sara,
+    )
+    app()
+    await screen.findByRole('button', { name: 'החשבון שלי' })
+    state.user = null
+    lookAgain()
+    await screen.findByText(/לא מוצג כאן/)
+    await userEvent.click(header().getByRole('button', { name: 'הערות' }))
+    const dialog = await screen.findByRole('dialog', { name: 'כניסה' })
+    await settled()
+    expect(screen.getByText(/לא מוצג כאן/)).toBeVisible()
+    await signIn(dialog)
+    expect(await screen.findByText(NOTE.body)).toBeVisible()
+  })
+
+  it('goes on with what was refused when the same person signs in again from another tab', async () => {
+    const { state, asked } = server({}, sara)
+    window.history.replaceState(null, '', '/daf/Berakhot_37b')
+    app()
+    await screen.findByText(NOTE.body)
+    const line = document.getElementById('Berakhot 37b:1')!
+    await userEvent.click(within(line).getByRole('button', { name: 'הוספת הערה' }))
+    await userEvent.type(within(line).getByRole('textbox', { name: 'הוספת הערה' }), 'לא לשכוח')
+    state.user = null
+    await userEvent.click(within(line).getByRole('button', { name: 'שמירה' }))
+    await screen.findByRole('dialog', { name: 'כניסה' })
+    state.user = sara
+    lookAgain()
+    await waitFor(() => expect(asked.filter((a) => a === 'POST /api/notes')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText(/להיכנס שוב לחשבון/)).not.toBeInTheDocument()
+  })
+
+  describe('someone else signed in from another tab', () => {
+    const rivka: User = { ...sara, id: 6, username: 'rivka', display_name: 'Rivka' }
+    const HERS = { ...NOTE, id: 10, body: 'הערה של רבקה' }
+    const both = () => {
+      const seen = server(
+        {
+          '/api/notes': () => json(seen.state.user?.id === rivka.id ? [HERS] : [NOTE]),
+          '/api/sugya': () =>
+            json({
+              ...sugya('Berakhot 37b'),
+              notes: [seen.state.user?.id === rivka.id ? HERS : NOTE],
+            }),
+        },
+        sara,
+      )
+      return seen.state
+    }
+
+    it('shows them their own notes, and nothing of the one before', async () => {
+      window.history.replaceState(null, '', '/notes')
+      const state = both()
+      app()
+      await screen.findByText(NOTE.body)
+      state.user = rivka
+      lookAgain()
+      expect(await screen.findByText(HERS.body)).toBeInTheDocument()
+      expect(screen.queryByText(NOTE.body)).not.toBeInTheDocument()
+    })
+
+    it('reads the open daf again for them', async () => {
+      window.history.replaceState(null, '', '/daf/Berakhot_37b')
+      const state = both()
+      app()
+      await screen.findByText(NOTE.body)
+      state.user = rivka
+      lookAgain()
+      expect(await screen.findByText(HERS.body)).toBeInTheDocument()
+      expect(screen.queryByText(NOTE.body)).not.toBeInTheDocument()
+    })
+
+    it('does not put them in the chavruta of the one before', async () => {
+      window.history.replaceState(null, '', '/daf/Berakhot_37b')
+      const state = both()
+      app()
+      await screen.findByText(NOTE.body)
+      const line = document.getElementById('Berakhot 37b:2')!
+      await userEvent.click(within(line).getByRole('button', { name: 'ללמוד בחברותא' }))
+      expect(await screen.findByText(/ברכות ל״ז ע״ב, שורה 2/)).toBeInTheDocument()
+      state.user = rivka
+      lookAgain()
+      await waitFor(() => expect(screen.queryByText(/ל״ז ע״ב, שורה 2/)).not.toBeInTheDocument())
+      expect(screen.getByRole('textbox', { name: 'שאלה' })).toBeVisible()
+    })
   })
 
   it('says there is no connection, on the first load and in the middle', async () => {
@@ -761,6 +1054,9 @@ describe('the password', () => {
     await user.click(await screen.findByRole('button', { name: 'קישור לסיסמה חדשה עבור sara' }))
     const link = await screen.findByRole('textbox', { name: 'קישור לסיסמה חדשה עבור sara' })
     expect(link).toHaveValue(`${window.location.origin}/reset#fresh-token`)
+    // the server refuses one for the admin's own account, which has another way
+    expect(screen.queryByRole('button', { name: /עבור admin/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/במסך ״החשבון שלי״/)).toBeInTheDocument()
     expect(screen.getByText(/הקישור מוצג רק עכשיו/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'העתקת הקישור' }))
     expect(await screen.findByRole('button', { name: 'הועתק' })).toBeInTheDocument()

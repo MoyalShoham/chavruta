@@ -1,6 +1,6 @@
 import { Check, Layers } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useForget } from '../account'
+import { Personal, useForget } from '../account'
 import { BACK_MAX, cardOf, FRONT_MAX, stepRef } from '../anatomy/card'
 import type { Anatomy, Step } from '../anatomy/types'
 import { del, post } from '../api'
@@ -90,71 +90,77 @@ export function StepCard({
 
   if (kept)
     return (
-      <div className="step-card">
-        <p ref={says} className="step-kept" tabIndex={-1}>
-          <Check size={16} aria-hidden="true" />
-          <span>{t('stepSaved')}</span>
-        </p>
-        <button type="button" className="ghost" disabled={busy} onClick={remove}>
-          {t('removeSaved')}
-        </button>
-        {error}
-      </div>
+      <Personal>
+        <div className="step-card">
+          <p ref={says} className="step-kept" tabIndex={-1}>
+            <Check size={16} aria-hidden="true" />
+            <span>{t('stepSaved')}</span>
+          </p>
+          <button type="button" className="ghost" disabled={busy} onClick={remove}>
+            {t('removeSaved')}
+          </button>
+          {error}
+        </div>
+      </Personal>
     )
   if (form)
     return (
-      <form
-        className="step-card step-card-form"
-        aria-label={t('saveStep')}
-        onSubmit={(e) => {
-          e.preventDefault()
-          save()
-        }}
-      >
-        <label>
-          {t('question')}
-          <textarea
-            ref={front}
-            value={form.front}
-            rows={3}
-            maxLength={FRONT_MAX}
-            dir="auto"
-            onChange={(e) => setForm({ ...form, front: e.target.value })}
-          />
-        </label>
-        <label>
-          {t('answer')}
-          <textarea
-            value={form.back}
-            rows={5}
-            maxLength={BACK_MAX}
-            dir="auto"
-            onChange={(e) => setForm({ ...form, back: e.target.value })}
-          />
-        </label>
-        {anatomy.review?.status === 'draft' && <p className="muted small">{t('cardFromDraft')}</p>}
-        <div className="note-actions">
-          <button
-            type="submit"
-            className="btn"
-            disabled={busy || !form.front.trim() || !form.back.trim()}
-          >
-            {t('save')}
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => {
-              moved.current = true
-              reset()
-              setForm(null)
-            }}
-          >
-            {t('cancel')}
-          </button>
-        </div>
-        {error}
-      </form>
+      <Personal>
+        <form
+          className="step-card step-card-form"
+          aria-label={t('saveStep')}
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <label>
+            {t('question')}
+            <textarea
+              ref={front}
+              value={form.front}
+              rows={3}
+              maxLength={FRONT_MAX}
+              dir="auto"
+              onChange={(e) => setForm({ ...form, front: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('answer')}
+            <textarea
+              value={form.back}
+              rows={5}
+              maxLength={BACK_MAX}
+              dir="auto"
+              onChange={(e) => setForm({ ...form, back: e.target.value })}
+            />
+          </label>
+          {anatomy.review?.status === 'draft' && (
+            <p className="muted small">{t('cardFromDraft')}</p>
+          )}
+          <div className="note-actions">
+            <button
+              type="submit"
+              className="btn"
+              disabled={busy || !form.front.trim() || !form.back.trim()}
+            >
+              {t('save')}
+            </button>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => {
+                moved.current = true
+                reset()
+                setForm(null)
+              }}
+            >
+              {t('cancel')}
+            </button>
+          </div>
+          {error}
+        </form>
+      </Personal>
     )
   return (
     <div className="step-card">

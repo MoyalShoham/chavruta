@@ -54,10 +54,11 @@ class AllowlistTransport(httpx.HTTPTransport):
         return super().handle_request(request)
 
 
-def http_client(timeout: float = 30.0) -> httpx.Client:
+def http_client(timeout: float = 30.0, connect: float | None = None) -> httpx.Client:
+    """`timeout` is for each wait of a request: for the next bytes, say. `connect` is for the first."""
     return httpx.Client(
         transport=AllowlistTransport(),
-        timeout=timeout,
+        timeout=httpx.Timeout(timeout, connect=connect or timeout),
         follow_redirects=True,
         headers={"User-Agent": "chavruta-study-partner/0.1"},
     )

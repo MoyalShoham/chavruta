@@ -357,6 +357,7 @@ function Flow({
   onShowInDaf,
   onRun,
   stepCard,
+  onWrite,
   review,
 }: {
   anatomy: Anatomy
@@ -366,6 +367,8 @@ function Flow({
   onShowInDaf: (ref: string) => void
   onRun: (set: FigureState) => void
   stepCard?: ReactNode
+  /** the reader started to write about this step */
+  onWrite: () => void
   review?: ReviewProps | undefined
 }) {
   const { t, lang } = useI18n()
@@ -529,7 +532,14 @@ function Flow({
             </div>
             {stepCard}
             {review && (
-              <StepReview key={step} anatomy={anatomy} index={step} step={s} review={review} />
+              <StepReview
+                key={step}
+                anatomy={anatomy}
+                index={step}
+                step={s}
+                review={review}
+                onWrite={onWrite}
+              />
             )}
           </article>
         )}
@@ -811,6 +821,10 @@ export function AnatomyPanel({
   })
   /** the learner took over: playing stops where they are */
   const pause = () => setPlayer((p) => (p && p.phase !== 'end' ? { ...p, playing: false } : p))
+  const goTo = (i: number) => {
+    pause()
+    onStep(i)
+  }
   const onMachine = (s: FigureState) => {
     pause()
     if (!tried) {
@@ -826,7 +840,7 @@ export function AnatomyPanel({
           <Sparkles size={13} aria-hidden="true" />
           {anatomy.generated ? t('anatomyGenerated') : t('anatomyNote')}
         </span>
-        {review && <ReviewBar anatomy={anatomy} review={review} onStep={onStep} />}
+        {review && <ReviewBar anatomy={anatomy} review={review} onStep={goTo} />}
         <h3>{anatomy.title}</h3>
         <p className="an-lede">{anatomy.lede}</p>
         <button type="button" className="btn an-play" onClick={play}>
@@ -913,12 +927,10 @@ export function AnatomyPanel({
           anatomy={anatomy}
           sugya={sugya}
           step={step}
-          onStep={(i) => {
-            pause()
-            onStep(i)
-          }}
+          onStep={goTo}
           onShowInDaf={onShowInDaf}
           stepCard={stepCard?.(step, pause)}
+          onWrite={pause}
           review={review}
           onRun={(set) => {
             pause()

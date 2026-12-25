@@ -57,6 +57,8 @@ networks:
     ipam:
       config:
         - subnet: 172.30.99.0/24
+          gateway: 172.30.99.1
+          ip_range: 172.30.99.128/25 # the others' addresses, so none of them takes caddy's
 
 volumes:
   caddy:

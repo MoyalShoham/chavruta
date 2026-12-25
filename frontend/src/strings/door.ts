@@ -141,6 +141,10 @@ export const door = {
     he: 'הקישור מוצג רק עכשיו. שלחו אותו ישירות לבעלי החשבון: מי שמחזיק בו יכול לבחור את הסיסמה.',
     en: 'The link is shown only now. Send it straight to the owner of the account: whoever holds it can choose the password.',
   },
+  ownPassword: {
+    he: 'את הסיסמה שלכם מחליפים במסך ״החשבון שלי״, עם הסיסמה הנוכחית.',
+    en: 'Your own password is changed under “My account”, with the current one.',
+  },
   linkUntil: { he: 'בתוקף עד {time}', en: 'Valid until {time}' },
   copyLink: { he: 'העתקת הקישור', en: 'Copy the link' },
   copied: { he: 'הועתק', en: 'Copied' },
@@ -166,6 +170,11 @@ export const door = {
   errSignIn: {
     he: 'צריך להיכנס שוב לחשבון. אחרי הכניסה תמשיכו מאותו מקום.',
     en: 'You need to sign in again. After that you go on from the same place.',
+  },
+  sessionEnded: { he: 'צריך להיכנס שוב לחשבון', en: 'You need to sign in again' },
+  hiddenTillBack: {
+    he: 'בינתיים מה ששמור בחשבון, ומה שהתחלתם לכתוב, לא מוצג כאן.',
+    en: 'Until then, what is kept in the account, and what you began to write, is not shown here.',
   },
   errCredentials: {
     he: 'שם המשתמש או הסיסמה לא נכונים.',
@@ -202,6 +211,10 @@ export const door = {
   errCallLimit: {
     he: 'נשלחו הרבה שאלות בזמן קצר. נסו שוב מאוחר יותר; הקריאה בדפים ממשיכה כרגיל.',
     en: 'Many questions were sent in a short time. Try again later; reading goes on as usual.',
+  },
+  errStillAnswering: {
+    he: 'Claude עוד עונה על השאלה הזו. נסו שוב בעוד רגע, והתשובה תגיע. השאלה לא תיספר פעמיים.',
+    en: 'Claude is still answering this question. Try again in a moment for the answer. It is not counted twice.',
   },
   errModelBusy: {
     he: 'יש כרגע עומס אצל Claude, והבקשה לא טופלה. נסו שוב בעוד דקה.',
@@ -254,6 +267,10 @@ export const door = {
   errGuestLimit: {
     he: 'נפתחו מכאן הרבה דפים או מילים בזמן קצר. חכו דקה ונסו שוב, או היכנסו לחשבון.',
     en: 'Many dapim or words were opened from here in a short time. Wait a minute and try again, or sign in.',
+  },
+  errGuestBusy: {
+    he: 'יש כרגע הרבה בקשות לטקסטים מספריא. נסו שוב בעוד כמה שניות.',
+    en: 'Many texts are being fetched from Sefaria right now. Try again in a few seconds.',
   },
   errAlreadySubscribed: {
     he: 'כבר יש לכם מנוי פעיל.',

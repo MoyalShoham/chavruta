@@ -1,5 +1,6 @@
 import { ArrowRight, NotebookPen, Pencil, Search, StickyNote, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAccount } from '../account'
 import { api, del, post, put } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -230,26 +231,32 @@ function grouped(entries: Entry[]): Group[] {
 interface Left {
   notesTyped: string
   noteOpened: number
+  /** whose it is: Back can also bring here whoever signed in after them */
+  notesOf: number | undefined
 }
-const leftBehind = (): Partial<Left> => (window.history.state ?? {}) as Partial<Left>
+const leftBehind = (by: number | undefined): Partial<Left> => {
+  const left = (window.history.state ?? {}) as Partial<Left>
+  return left.notesOf === by ? left : {}
+}
 
 /** The learner's notes: by tractate and daf, with a box to find one, each opening at its line. */
 export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   const { t, lang } = useI18n()
   const [entries, setEntries] = useState<Entry[] | null>(null)
-  const [back] = useState(leftBehind)
+  const by = useAccount().user?.id
+  const [back] = useState(() => leftBehind(by))
   const [typed, setTyped] = useState(back.notesTyped ?? '')
   const read = entries !== null
   // Back from the daf: the same search, at the note that was opened
   useEffect(() => {
     if (!read || back.noteOpened === undefined) return
-    window.history.replaceState(null, '') // once, and never for whoever signs in here next
+    window.history.replaceState(null, '') // once
     const button = document.getElementById(`note-${back.noteOpened}`)
     button?.scrollIntoView?.({ block: 'center' })
     button?.focus({ preventScroll: true })
   }, [read])
   const open = (note: Note) => {
-    const left: Left = { notesTyped: typed, noteOpened: note.id }
+    const left: Left = { notesTyped: typed, noteOpened: note.id, notesOf: by }
     window.history.replaceState(left, '')
     onOpen(note.ref)
   }

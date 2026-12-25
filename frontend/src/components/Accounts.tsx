@@ -1,5 +1,6 @@
 import { Copy, KeyRound, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { useAccount } from '../account'
 import { api, post } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -9,6 +10,7 @@ import { ErrorNotice } from './ErrorNotice'
 /** For the admin: who has an account, and a one-time link for someone who forgot their password. */
 export function Accounts() {
   const { t, lang } = useI18n()
+  const { user } = useAccount()
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
   const [link, setLink] = useState<{ username: string; url: string; until: string } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -72,15 +74,19 @@ export function Accounts() {
                 )}{' '}
                 {a.role === 'ADMIN' && <span className="badge">{t('roleAdmin')}</span>}
               </span>
-              <button
-                type="button"
-                className="btn secondary"
-                aria-label={t('resetLinkFor').replace('{name}', a.username)}
-                onClick={() => make(a.username)}
-              >
-                <KeyRound size={15} aria-hidden="true" />
-                {t('makeResetLink')}
-              </button>
+              {a.username === user?.username ? (
+                <span className="muted small">{t('ownPassword')}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  aria-label={t('resetLinkFor').replace('{name}', a.username)}
+                  onClick={() => make(a.username)}
+                >
+                  <KeyRound size={15} aria-hidden="true" />
+                  {t('makeResetLink')}
+                </button>
+              )}
             </div>
             {link?.username === a.username && (
               <div className="reset-link" role="status">

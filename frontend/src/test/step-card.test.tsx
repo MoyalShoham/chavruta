@@ -5,6 +5,7 @@ import { anatomies } from '../anatomy'
 import { berakhot37b } from '../anatomy/berakhot37b'
 import { BACK_MAX, cardOf, FRONT_MAX } from '../anatomy/card'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
+import { MOVES, type MoveType } from '../anatomy/moves'
 import { App } from '../App'
 import { I18nProvider } from '../i18n'
 import type { Card } from '../types'
@@ -83,6 +84,32 @@ describe('the card of a step', () => {
     expect(asked.size).toBeGreaterThan(3)
     for (const q of asked)
       expect(q).toMatch(/^מה (נאמר (כאן|במקור הזה)|ה(שאלה|קושיא|דחייה|תירוץ|ראיה|מסקנה))\?$/)
+  })
+
+  it('asks about the type of each move, and about none where a term has none', () => {
+    const asked = (kind: string) =>
+      cardOf(berakhot37b, { ...berakhot37b.steps[0]!, kind })
+        .front.split('\n')
+        .at(-1)
+    const by: Record<MoveType, string> = {
+      source: 'מה נאמר במקור הזה?',
+      statement: 'מה נאמר כאן?',
+      question: 'מה השאלה?',
+      challenge: 'מה הקושיא?',
+      rejection: 'מה הדחייה?',
+      answer: 'מה התירוץ?',
+      proof: 'מה הראיה?',
+      ruling: 'מה המסקנה?',
+    }
+    // a possibility is not the question itself, and a teiku has no conclusion
+    const other = ['אפשרות', 'תיקו']
+    for (const move of MOVES)
+      for (const term of move.terms)
+        expect(asked(term), term).toBe(other.includes(term) ? 'מה נאמר כאן?' : by[move.id])
+    expect(asked('קושיא · מיתיבי')).toBe(by.challenge)
+    expect(asked('אפשרות שנייה')).toBe('מה נאמר כאן?')
+    for (const none of ['דיוק', 'סברא', 'שיטה', 'וכי תימא', 'הלכה למשה מסיני', ''])
+      expect(asked(none), none).toBe('מה נאמר כאן?')
   })
 
   it('never cuts a quotation: where it does not fit, the short one takes its place', () => {

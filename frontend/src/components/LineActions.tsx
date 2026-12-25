@@ -1,10 +1,10 @@
 import { ChevronDown, Lightbulb, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useAccount, useForget } from '../account'
-import { api, ApiError, post, query } from '../api'
-import { isReason } from '../errors'
+import { api, ApiError, newRequestId, post } from '../api'
+import { explain } from '../errors'
 import { useI18n } from '../i18n'
-import type { Answer, Conversation, Sugya } from '../types'
+import type { Answer, Conversation } from '../types'
 import { AnswerView } from './AnswerView'
 import { useNeedsAccount, type Stops } from './Guest'
 import { ModelNotice, QuotaLine, Upgrade } from './Plan'
@@ -29,7 +29,7 @@ interface Props {
  */
 export function LineActions({ refName, label, gemara, saved, children }: Props) {
   const { t } = useI18n()
-  const { user, refresh } = useAccount()
+  const { user, away, refresh } = useAccount()
   const { need, stops, prompt } = useNeedsAccount()
   const [view, setView] = useState<'closed' | 'cost' | 'open'>('closed')
   const [busy, setBusy] = useState(false)
@@ -42,8 +42,6 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
   const opener = useRef<HTMLButtonElement>(null)
   // an answer that comes after the one who asked has left is not shown to whoever is here now
   const turn = useRef(0)
-  /** the question went out once, whatever came back */
-  const asked = useRef(false)
 
   const show = (read: () => Promise<Answer>) => {
     const mine = ++turn.current
@@ -66,36 +64,26 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
     return found
   }
 
-  const ask = () =>
-    show(async () => {
-      let signedOut = false
-      try {
-        if (asked.current) {
-          // The connection can break with the answer on its way, on a phone above all. It was then
-          // counted and kept: it is looked for before the same question is asked again.
-          const section = refName.split(':')[0] ?? refName
-          const { explained } = await api<Sugya>(`/api/sugya?${query({ ref: section })}`)
-          const id = explained?.[refName]
-          if (id !== undefined) return await kept(id)
-        }
-        asked.current = true
-        return await post<Answer>('/api/ask', {
-          question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
-          mode: 'explain',
-          anchor_ref: refName,
-        })
-      } catch (e) {
-        signedOut = isReason(e, 'sign_in')
-        throw e
-      } finally {
-        // the free questions left; not after the session ended, so the line stays on the screen
-        if (!signedOut) refresh()
-      }
-    })
+  /** "Try again" sends this very question once more, with no word on its cost: the first may have been
+   * answered with nobody there to read it. The server then gives that answer, and counts it once. */
+  const ask = () => {
+    const question = {
+      question: `${label}: ${t(gemara ? 'explainLineQuestion' : 'explainPassageQuestion')}`,
+      mode: 'explain',
+      anchor_ref: refName,
+      request_id: newRequestId(),
+    }
+    show(() => post<Answer>('/api/ask', question).finally(refresh)) // the free questions left
+  }
+
+  const problem = failed && explain(failed.error)
+  /** closed and opened, a question that can still get its answer is where it was, not at its cost */
+  const goesOn = !!problem && !!(problem.retry || problem.signIn)
 
   const start = () => {
     if (answer || busy) setView('open')
     else if (saved !== undefined) show(() => kept(saved))
+    else if (goesOn) setView('open')
     else if (usage) {
       refresh()
       setFailed(null)
@@ -110,7 +98,6 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
 
   useForget(() => {
     turn.current += 1
-    asked.current = false
     setView('closed')
     setBusy(false)
     setAnswer(null)
@@ -119,7 +106,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
 
   return (
     <>
-      <div id={panel} aria-live="polite">
+      <div id={panel} aria-live="polite" hidden={!!away}>
         {view === 'cost' && usage && usage.left <= 0 && <Upgrade reason="quota" />}
         {view === 'cost' && usage && usage.left > 0 && (
           <div className="explained">
@@ -177,7 +164,7 @@ export function LineActions({ refName, label, gemara, saved, children }: Props) 
           <Lightbulb size={16} aria-hidden="true" />
           {t(gemara ? 'explainLine' : 'explainPassage')}{' '}
           <span className="sr-only">{refName.split(':').slice(-1)[0]}</span>
-          {(answer?.status === 'answered' || saved !== undefined) && (
+          {!away && (answer?.status === 'answered' || saved !== undefined) && (
             <span className="tag">{t('explainKept')}</span>
           )}
         </button>

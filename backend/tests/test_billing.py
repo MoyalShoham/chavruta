@@ -9,18 +9,32 @@ import json
 import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from chavruta.billing import Paddle, verify_signature
+from chavruta.billing import Paddle, QuotaExceededError, release_call, reserve_call, verify_signature
+from chavruta.db import AiUsage, User
 from chavruta.llm import Mode, RecordingLLM
 from tests.test_anatomy import AnatomyLLM, no_anatomies  # noqa: F401 (a fixture)
-from tests.test_api import ADMIN_PW, H, answer_llm, build, sign_in
+from tests.test_api import (
+    ADMIN_PW,
+    WEEKDAY,
+    H,
+    SlowLLM,
+    answer_llm,
+    build,
+    same_account,
+    sign_in,
+    until_one_waits_for_a_lock,
+)
 
 pytestmark = pytest.mark.db
 
@@ -120,7 +134,7 @@ def test_a_line_explained_is_one_free_question_and_is_refused_when_none_are_left
     llm = answer_llm()
     client = make(llm, free_calls_per_day=2, free_calls_per_month=20)
     new_account(client)
-    line = {"question": "הסבירי לי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
+    line = {"question": "הסבירי את השורה", "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
     first = client.post("/api/ask", json=line, headers=H)
     assert first.status_code == 200 and first.json()["status"] == "answered"
     assert client.get("/api/me").json()["usage"] == {
@@ -144,6 +158,128 @@ def test_a_failed_call_does_not_cost_a_question(make: Callable[..., TestClient],
     new_account(client)
     assert client.post("/api/ask", json=Q, headers=H).status_code == 503
     assert client.get("/api/me").json()["usage"]["today"] == 0
+
+
+def usage_today(client: TestClient) -> int:
+    today: int = client.get("/api/me").json()["usage"]["today"]
+    return today
+
+
+def test_whatever_goes_wrong_a_call_with_no_answer_is_given_back(make: Callable[..., TestClient]) -> None:
+    class Broken(AnatomyLLM):
+        def create(self, request: dict[str, Any]) -> dict[str, Any]:
+            raise ValueError("the model's answer could not be read")
+
+    client = make(Broken())
+    new_account(client)
+    line = {**Q, "mode": "explain", "anchor_ref": "Berakhot 2a:4"}
+    for path, body in (("ask", Q), ("ask", line), ("cards/suggest", {"unit": "Berakhot 2a:1"})):
+        with pytest.raises(ValueError, match="could not be read"):
+            client.post(f"/api/{path}", json=body, headers=H)
+        assert usage_today(client) == 0, path
+    # refused before the model is asked: not a passage, not the account's conversation, too many calls
+    client = make(per_hour=0)
+    new_account(client)
+    assert client.post("/api/ask", json=Q, headers=H).status_code == 429
+    assert usage_today(client) == 0
+    client = make()
+    new_account(client)
+    assert client.post("/api/ask", json={**Q, "conversation_id": 999_999}, headers=H).status_code == 404
+    assert client.post("/api/cards/suggest", json={"unit": "Nowhere 1"}, headers=H).status_code >= 400
+    assert usage_today(client) == 0
+
+
+def test_questions_sent_together_do_not_pass_the_quota(make: Callable[..., TestClient]) -> None:
+    """Checked before the call and counted after it, all of them would pass on the same last question."""
+    llm = SlowLLM()
+    client = make(llm, free_calls_per_day=2, free_calls_per_month=20)
+    new_account(client)
+    with ThreadPoolExecutor() as pool:
+        sent = [pool.submit(same_account(client).post, "/api/ask", json=Q, headers=H) for _ in range(5)]
+        try:
+            for _ in range(2):
+                assert llm.started.acquire(timeout=20)
+            deadline = time.monotonic() + 20
+            while sum(r.done() for r in sent) < 3 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            # counted from the moment it is asked, so the account sees that none are left
+            assert client.get("/api/me").json()["usage"]["left"] == 0
+        finally:
+            llm.release.set()
+    assert sorted(r.result().status_code for r in sent) == [200, 200, 402, 402, 402]
+    assert len(llm.answer_requests) == 2 and usage_today(client) == 2
+
+
+def test_the_last_question_is_reserved_by_one_call_at_a_time(
+    make: Callable[..., TestClient], loaded: sessionmaker[Session]
+) -> None:
+    """The second call checks only after the first has counted: both hold the account's row to do it."""
+    account = new_account(make())
+
+    def second() -> None:
+        with loaded() as other:
+            user = other.get(User, account["id"])
+            assert user is not None
+            reserve_call(other, user, WEEKDAY.date(), 1, 20)
+
+    with loaded() as s, ThreadPoolExecutor() as pool:
+        s.scalars(select(User).where(User.id == account["id"]).with_for_update(key_share=True)).one()
+        s.add(AiUsage(user_id=account["id"], day=WEEKDAY.date(), calls=1))
+        s.flush()
+        running = pool.submit(second)
+        until_one_waits_for_a_lock(loaded)
+        s.commit()
+        with pytest.raises(QuotaExceededError):
+            running.result(timeout=20)
+    with loaded() as s:
+        assert s.scalar(select(AiUsage.calls).where(AiUsage.user_id == account["id"])) == 1
+
+
+def test_a_question_reserved_when_the_server_died_is_lost_for_that_day_only(
+    make: Callable[..., TestClient], loaded: sessionmaker[Session]
+) -> None:
+    """Between the reservation and the answer nothing is held but the count of that day."""
+    client = make(free_calls_per_day=1, free_calls_per_month=20)
+    account = new_account(client)
+    with loaded() as s:
+        user = s.get(User, account["id"])
+        assert user is not None
+        reserve_call(s, user, WEEKDAY.date(), 1, 20)  # and the process ends here
+    assert client.post("/api/ask", json=Q, headers=H).status_code == 402
+    tomorrow = make(free_calls_per_day=1, free_calls_per_month=20, now=WEEKDAY + timedelta(hours=14))
+    tomorrow.cookies.update(client.cookies)
+    assert tomorrow.post("/api/ask", json=Q, headers=H).status_code == 200
+    # given back on the day it was taken, even when midnight passed, and never below none
+    with loaded() as s:
+        for _ in range(2):
+            release_call(s, account["id"], WEEKDAY.date())
+    assert usage_today(client) == 0
+    assert tomorrow.get("/api/me").json()["usage"] == {
+        "today": 1, "month": 1, "per_day": 1, "per_month": 20, "left": 0,
+    }  # fmt: skip
+
+
+def test_a_line_asked_for_again_is_charged_once(make: Callable[..., TestClient]) -> None:
+    client = make(free_calls_per_day=1, free_calls_per_month=20)
+    new_account(client)
+    line = {**Q, "mode": "explain", "anchor_ref": "Berakhot 2a:1"}
+    first = client.post("/api/ask", json=line, headers=H).json()
+    # the connection dropped before the answer came: "try again" finds it, with no question left
+    again = client.post("/api/ask", json=line, headers=H)
+    assert again.status_code == 200 and again.json() == first
+    assert usage_today(client) == 1
+
+
+def test_a_question_sent_again_with_its_id_is_charged_once(make: Callable[..., TestClient]) -> None:
+    client = make(free_calls_per_day=1, free_calls_per_month=20)
+    new_account(client)
+    question = {**Q, "request_id": uuid.uuid4().hex}
+    first = client.post("/api/ask", json=question, headers=H).json()
+    again = client.post("/api/ask", json=question, headers=H)
+    assert again.status_code == 200 and again.json() == first
+    assert usage_today(client) == 1
+    other = client.post("/api/ask", json={**question, "request_id": uuid.uuid4().hex}, headers=H)
+    assert (other.status_code, other.json()["reason"]) == (402, "quota")
 
 
 def test_card_suggestions_count_against_the_quota(make: Callable[..., TestClient]) -> None:
