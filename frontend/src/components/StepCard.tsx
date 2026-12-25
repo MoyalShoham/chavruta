@@ -1,5 +1,5 @@
 import { Check, Layers } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Personal, useForget } from '../account'
 import { BACK_MAX, cardOf, FRONT_MAX, stepRef } from '../anatomy/card'
 import type { Anatomy, Step } from '../anatomy/types'
@@ -51,7 +51,7 @@ export function StepCard({
   // the button that was pressed gives way to something else, which takes the focus
   const state = kept ? 'kept' : form ? 'open' : 'closed'
   const moved = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!moved.current) return
     moved.current = false
     const next = { kept: says, open: front, closed: opener }[state]

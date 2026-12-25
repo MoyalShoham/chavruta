@@ -70,7 +70,7 @@ function NoteEditor({
   const opener = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const wasOpen = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) box.current?.focus()
     else if (wasOpen.current) opener.current?.focus({ preventScroll: true })
     wasOpen.current = open

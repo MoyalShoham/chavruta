@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /** What a learner came to a daf for: its beginning, a line of it, or a step of its anatomy. */
 export interface Arrival {
@@ -28,7 +28,7 @@ export function useArrival(
   const waiting = useRef(false)
   // a touch while the daf is still on its way is not yet about the page
   const shown = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     waiting.current = arrival !== null
     shown.current = false
   }, [arrival])
@@ -41,7 +41,8 @@ export function useArrival(
       for (const kind of TOUCHES) window.removeEventListener(kind, stop)
     }
   }, [])
-  useEffect(() => {
+  // as the page changes, not after: the daf is never seen at one place and then at another
+  useLayoutEffect(() => {
     if (!waiting.current || page === null) return
     shown.current = true
     const el = document.getElementById(target) ?? document.getElementById(otherwise)

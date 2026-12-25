@@ -102,7 +102,10 @@ describe('when the session ended, and the same person signs in again', () => {
     state.user = null
     await userEvent.click(screen.getByRole('button', { name: 'שמירה' }))
     await signIn()
-    expect(await screen.findByText(`${NOTE.body}!`)).toBeVisible()
+    // the words are also in the box they were typed in: it is saved once its buttons are back
+    expect(await button(/^עריכה/)).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: /^עריכה/ })).toBeNull()
+    expect(screen.getByText(`${NOTE.body}!`)).toBeVisible()
     expect(state.notes.map((n) => n.body)).toEqual([`${NOTE.body}!`])
   })
 

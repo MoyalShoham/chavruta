@@ -1,5 +1,5 @@
 import { ArrowRight, NotebookPen, Pencil, Search, StickyNote, Trash2, Undo2 } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAccount } from '../account'
 import { api, del, post, put } from '../api'
 import { useAttempt } from '../errors'
@@ -40,7 +40,7 @@ export function NoteItem({
   const undoButton = useRef<HTMLButtonElement>(null)
   const text = useRef<HTMLTextAreaElement>(null)
   const moved = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!moved.current) return
     moved.current = false
     if (mode === 'shown') editButton.current?.focus()
@@ -248,7 +248,7 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   const [typed, setTyped] = useState(back.notesTyped ?? '')
   const read = entries !== null
   // Back from the daf: the same search, at the note that was opened
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!read || back.noteOpened === undefined) return
     window.history.replaceState(null, '') // once
     const button = document.getElementById(`note-${back.noteOpened}`)

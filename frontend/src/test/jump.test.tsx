@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JumpTo } from '../components/JumpTo'
@@ -465,7 +465,7 @@ describe('on the page of a daf', () => {
     expect(scrolled).not.toHaveBeenCalled()
     await userEvent.type(screen.getByRole('combobox', { name: 'מעבר לדף' }), 'ב״מ כא{Enter}')
     await screen.findByRole('heading', { name: 'בבא מציעא כ״א ע״א' })
-    expect(went).toEqual(['Bava Metzia 21a'])
+    await waitFor(() => expect(went).toEqual(['Bava Metzia 21a']))
     const daf = screen.getByRole('group', { name: 'בבא מציעא כ״א ע״א' })
     expect(daf).toHaveFocus()
     expect(scrolled.mock.contexts).toEqual([daf])

@@ -9,7 +9,7 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAccount } from '../account'
 import { anatomyOf } from '../anatomy'
 import { api, del, post } from '../api'
@@ -41,7 +41,7 @@ function Review({ onOpen }: { onOpen: Open }) {
   // the button that was pressed is gone: the focus goes to what it brought, the answer or the next card
   const face = useRef<HTMLDivElement>(null)
   const pressed = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pressed.current) face.current?.focus({ preventScroll: true })
     pressed.current = false
   }, [revealed, card?.id])

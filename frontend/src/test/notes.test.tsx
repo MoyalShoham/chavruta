@@ -185,7 +185,9 @@ describe('a note', () => {
     await userEvent.keyboard('{Enter}')
     await userEvent.type(box(), ' ביום ראשון')
     await userEvent.click(screen.getByRole('button', { name: 'שמירה' }))
-    expect(await screen.findByText('לשאול את הרב ביום ראשון')).toBeInTheDocument()
+    // the words are already in the box they were typed in: it is saved once its buttons are back
+    await waitFor(() => expect(edit()).toHaveFocus())
+    expect(screen.getByText('לשאול את הרב ביום ראשון')).toBeInTheDocument()
     expect(state.notes.find((n) => n.id === 4)?.body).toBe('לשאול את הרב ביום ראשון')
     expect(prompted).not.toHaveBeenCalled()
     // an empty note is not a note: there is a button for deleting
@@ -246,8 +248,7 @@ describe('a note', () => {
     expect(line.getByRole('textbox')).toHaveFocus()
     await userEvent.keyboard('לחזור לזה')
     await userEvent.click(line.getByRole('button', { name: 'שמירה' }))
-    await line.findByText('לחזור לזה')
-    await userEvent.click(line.getByRole('button', { name: 'מחיקה: ערכין י״ד ע״א, שורה 1' }))
+    await userEvent.click(await line.findByRole('button', { name: 'מחיקה: ערכין י״ד ע״א, שורה 1' }))
     await userEvent.click(await line.findByRole('button', { name: 'להחזיר אותה' }))
     expect(await line.findByText('לחזור לזה')).toBeInTheDocument()
     expect(state.notes.map((n) => [n.ref, n.body])).toEqual([['Arakhin 14a:1', 'לחזור לזה']])
