@@ -49,7 +49,39 @@ it('is as dark by choice as on a device that is dark', () => {
   expect(rule(":root:not([data-theme='light'])")).toEqual(chosen)
 })
 
+/** what words stand on: everything a rule gives as a background, but for the solid colors, whose words
+ * have a color of their own, and lines and dots */
+const SURFACES = ['bg', 'bg-tint', 'surface', 'surface-2', 'surface-sunk']
+  .concat(['accent-soft', 'gold-soft', 'warn-soft', 'danger-soft', 'success-soft'])
+  .map((name) => `--${name}`)
+const NO_WORDS = ['--border', '--border-strong', '--move', '--scrim']
+const OWN_WORDS = ['--accent', '--accent-hover', '--gold', '--an-a', '--an-b']
+
+it('knows every background of the stylesheets', () => {
+  const used = [...plain.matchAll(/background(?:-color)?:\s*var\((--[\w-]+)\)/g)].map((m) => m[1]!)
+  const known = [...SURFACES, ...NO_WORDS, ...OWN_WORDS]
+  expect(used.filter((x) => !known.includes(x))).toEqual([])
+})
+
 describe.each(Object.entries(themes))('in the %s theme', (_, tokens) => {
+  it.each(SURFACES)(
+    'quiet words can be read on %s, and are still quieter than the others',
+    (on) => {
+      const color = rule('.muted').color!
+      expect(color).toBe('var(--ink-3)')
+      expect(contrast(tokens, color, `var(${on})`)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(tokens, 'var(--ink-2)', `var(${on})`)).toBeGreaterThan(
+        1.2 * contrast(tokens, color, `var(${on})`),
+      )
+    },
+  )
+
+  it('the count on a type of move that was chosen has the ink of its words', () => {
+    // its background is tinted with the color of the move, where quiet words would be too faint
+    expect(rule(".an-move[aria-pressed='true'] .an-move-n").color).toBe('inherit')
+    expect(rule(".an-move[aria-pressed='true']").color).toBe('var(--ink)')
+  })
+
   it('the line that says an explanation is not a source can be read', () => {
     const color = rule('.explained .muted').color!
     expect(contrast(tokens, color, rule('.explained').background!)).toBeGreaterThanOrEqual(4.5)

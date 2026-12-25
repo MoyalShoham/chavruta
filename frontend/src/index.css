@@ -19,7 +19,7 @@
   --surface-sunk: #f1ece2;
   --ink: #1a2130;
   --ink-2: #485266;
-  --ink-3: #7a8294;
+  --ink-3: #60687a;
   --border: #e5ddcf;
   --border-strong: #d2c7b2;
   --accent: #1e3a5f;
@@ -3636,6 +3636,10 @@ tr.disabled {
 .an-move-n {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+.an-move[aria-pressed='true'] .an-move-n {
+  color: inherit;
 }
 
 /* two lines are kept for it, so the map does not jump when a type is chosen */

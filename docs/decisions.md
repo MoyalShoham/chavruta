@@ -439,6 +439,8 @@ question, but not the question itself.
   Rashi and Tosafot as side rules in their own colors, and the actions on a passage shown on hover
   (always on a phone). An answer reads as a document with small numbered citations; text with no
   citation keeps its dotted underline (§1), in a softer tone.
+- **Quiet words can be read:** the token for them (`--ink-3`) keeps the 4.5:1 of WCAG AA on every
+  surface that words stand on, in both themes. A test reads the stylesheets and holds them to it.
 - **Phone layout:** the tabs move to a bottom bar within reach of the thumb, the question box sits
   above it, and the conversation list folds behind a button.
 - **Dark mode** follows the system until the learner picks one; the choice is kept in this browser.
