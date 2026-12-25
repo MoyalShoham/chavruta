@@ -445,7 +445,7 @@ describe('any daf of the Shas', () => {
     expect(screen.getByText('William Davidson Edition - English')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('סוגיה')).toHaveValue('Arakhin 14a'))
     expect(screen.getByRole('option', { name: 'י״ד ע״א' })).toBeInTheDocument()
-    expect(asked).toContain('/api/sugya?ref=Arakhin+14a')
+    await waitFor(() => expect(asked).toContain('/api/sugya?ref=Arakhin+14a'))
   })
 
   it('opens a clicked word in the dictionary, Jastrow only, and names what is not shown', async () => {

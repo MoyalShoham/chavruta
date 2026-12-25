@@ -1,5 +1,5 @@
 import { Check, Flag, Pencil, ShieldCheck } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy, OpenReport, Step } from '../anatomy/types'
 import { Personal, useAccount, useForget } from '../account'
@@ -163,8 +163,8 @@ export function StepReview({
   const { need, stops, prompt } = useNeedsAccount()
   const opener = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
-  // the keyboard goes back to the button when the form closes
-  useEffect(() => {
+  // the keyboard goes back to the button as the form closes: there is no moment when it is nowhere
+  useLayoutEffect(() => {
     if (wasOpen.current && !open) opener.current?.focus()
     wasOpen.current = open
   }, [open])
@@ -233,7 +233,7 @@ function useOpenForm<T extends HTMLElement>(
   onKeyDown: (e: KeyboardEvent) => void
 } {
   const first = useRef<T>(null)
-  useEffect(() => first.current?.focus(), [])
+  useLayoutEffect(() => first.current?.focus(), [])
   return {
     first,
     onKeyDown: (e) => {

@@ -9,7 +9,7 @@ import {
   Sparkles,
   StickyNote,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
@@ -379,12 +379,13 @@ export function SugyaView({
   }, [sugya?.ref, ref, at, !!anatomy])
   const canWrite = !!sugya && !handMade && !!shas && !!tractate && sugya.ref === ref
 
+  // what a guest was told of one amud is never on the screen with the next
+  useLayoutEffect(clear, [sugya?.ref])
   useEffect(() => {
     if (!sugya) return
     setStep(pendingStep.current ?? 0)
     pendingStep.current = null
     setAnatomyError(null)
-    clear()
     if (anatomyOf(sugya.ref)) return
     readWritten(sugya.ref)
   }, [sugya?.ref])

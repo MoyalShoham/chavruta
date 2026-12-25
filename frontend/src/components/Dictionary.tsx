@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -233,7 +234,7 @@ export function WordCard({ open, onClose }: { open: OpenWord; onClose: () => voi
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
 
-  useEffect(() => card.current?.focus({ preventScroll: true }), [el])
+  useLayoutEffect(() => card.current?.focus({ preventScroll: true }), [el])
 
   // The card lies over the foot of the page: a word under it moves up into view.
   useEffect(() => {

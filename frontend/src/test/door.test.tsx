@@ -12,6 +12,7 @@ import { I18nProvider } from '../i18n'
 import { door } from '../strings/door'
 import type { Shas, Sugya, User } from '../types'
 import daf from './anatomy-daf.json'
+import { asSoonAs } from './soon'
 
 const DAF = daf as Record<string, { lines: Record<string, string>; commentary: string[] }>
 
@@ -448,7 +449,10 @@ describe('the other screens, for someone with no account', () => {
     await userEvent.click(ask!)
     expect(screen.getByText('כדי לשאול שאלה צריך להיכנס לחשבון.')).toBeInTheDocument()
     await userEvent.click(first!)
-    expect(await screen.findByText(berakhot37b.lede)).toBeInTheDocument()
+    // the sugya is there, and plays: its opening words are on the page and in the player
+    expect(await screen.findByText(berakhot37b.lede, { selector: '.an-lede' })).toBeInTheDocument()
+    const player = await screen.findByRole('complementary', { name: 'הסוגיה מתנגנת' })
+    expect(within(player).getByText(berakhot37b.lede)).toBeInTheDocument()
     expect(window.location.pathname).toBe('/daf/Berakhot_37b')
   })
 
@@ -788,6 +792,20 @@ describe('a failure in words', () => {
     expect(screen.queryByText(/לא מוצג כאן/)).not.toBeInTheDocument()
   })
 
+  it('is found to have ended from the first moment that someone is signed in', async () => {
+    window.history.replaceState(null, '', '/study')
+    const { state } = server({}, sara)
+    asSoonAs(
+      () => screen.queryByRole('button', { name: 'החשבון שלי' }),
+      () => {
+        state.user = null
+        document.dispatchEvent(new Event('visibilitychange'))
+      },
+    )
+    app()
+    expect(await screen.findByText(/לא מוצג כאן/)).toBeVisible()
+  })
+
   it('stays hidden when they try another screen, which opens the sign-in', async () => {
     window.history.replaceState(null, '', '/study')
     const { state } = server(
@@ -863,6 +881,25 @@ describe('a failure in words', () => {
       lookAgain()
       expect(await screen.findByText(HERS.body)).toBeInTheDocument()
       expect(screen.queryByText(NOTE.body)).not.toBeInTheDocument()
+    })
+
+    it('does not show them, even for a moment, what was hidden of the one before', async () => {
+      window.history.replaceState(null, '', '/daf/Berakhot_37b')
+      const state = both()
+      app()
+      await screen.findByText(NOTE.body)
+      state.user = null
+      lookAgain()
+      await screen.findByText(/לא מוצג כאן/)
+      let left: boolean | null = null
+      asSoonAs(
+        () => !screen.queryByText(/לא מוצג כאן/),
+        () => (left = screen.queryByText(NOTE.body) !== null),
+      )
+      state.user = rivka
+      lookAgain()
+      expect(await screen.findByText(HERS.body)).toBeVisible()
+      expect(left).toBe(false)
     })
 
     it('does not put them in the chavruta of the one before', async () => {
@@ -999,8 +1036,14 @@ describe('the password', () => {
         return json(sara)
       },
     })
+    let shownWith = ''
+    asSoonAs(
+      () => screen.queryByLabelText('סיסמה חדשה'),
+      () => (shownWith = window.location.href),
+    )
     app()
     const box = await screen.findByLabelText('סיסמה חדשה')
+    expect(shownWith).toMatch(/\/reset$/)
     expect(window.location.href).not.toContain('one-time-token')
     expect(asked.join()).not.toContain('one-time-token')
     await userEvent.click(screen.getByRole('button', { name: 'הצגת הסיסמה' }))

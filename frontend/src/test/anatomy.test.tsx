@@ -10,6 +10,7 @@ import { AnatomyPanel, stepDuration } from '../components/Anatomy'
 import { I18nProvider } from '../i18n'
 import type { Sugya } from '../types'
 import daf from './anatomy-daf.json'
+import { asSoonAs } from './soon'
 
 /* The amudim as the app reads them from Sefaria (scripts/anatomy-fixture.py). */
 afterEach(() => vi.unstubAllGlobals())
@@ -392,9 +393,15 @@ describe('an anatomy written by the model', () => {
     expect(box).toHaveFocus()
     expect(screen.getByRole('button', { name: 'שליחה' })).toBeDisabled()
     fireEvent.change(box, { target: { value: 'נראה לי שההסבר לא מתאים לשורה' } })
+    let focused: Element | null = null
+    asSoonAs(
+      () => screen.queryByText('תודה, הדיווח נשלח.'),
+      () => (focused = document.activeElement),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'שליחה' }))
     expect(await screen.findByText('תודה, הדיווח נשלח.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' })).toHaveFocus()
+    expect(focused).toBe(screen.getByRole('button', { name: 'מצאתי טעות בשלב הזה' }))
+    expect(focused).toHaveFocus()
     expect(sent).toEqual([
       {
         url: '/api/anatomy/reports',

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useState, type FormEvent } from 'react'
 import { post } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -23,7 +23,8 @@ export function ResetPassword({
   const [user, setUser] = useState<User | null>(null)
   const { failed, attempt } = useAttempt()
 
-  useEffect(() => {
+  // before the screen is painted: the token is never in the address of a screen that can be seen
+  useLayoutEffect(() => {
     if (window.location.hash) forgetToken()
     // another link opened in the same tab changes only what is after the #
     const onHash = () => {

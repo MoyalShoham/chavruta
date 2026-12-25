@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { api, newRequestId, post } from '../api'
 import { useAccount } from '../account'
 import { explain, useAttempt } from '../errors'
@@ -82,7 +82,8 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
       .then(setHistory)
       .catch(() => undefined)
 
-  useEffect(() => {
+  // before the screen is there to press: a question sent at once must not be cleared away after it
+  useLayoutEffect(() => {
     setMessages([])
     setConversationId(null)
     setFailed(null)
