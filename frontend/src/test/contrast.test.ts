@@ -61,9 +61,15 @@ describe.each(Object.entries(themes))('in the %s theme', (_, tokens) => {
     for (const color of [faded.color!, rule('.an-flow .an-node.an-faded .an-k b').color!])
       expect(contrast(tokens, color, faded.background!)).toBeGreaterThanOrEqual(4.5)
   })
+
   it('where the words of a review card come from can be read', () => {
     const color = rule('.flashcard .muted').color!
     expect(rule('.step-card-form .muted').color).toBe(color)
     expect(contrast(tokens, color, 'var(--surface)')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('what is hidden until signing in again, and why, can be read', () => {
+    const color = rule('.signed-out .empty').color!
+    expect(contrast(tokens, color, 'var(--bg)')).toBeGreaterThanOrEqual(4.5)
   })
 })
