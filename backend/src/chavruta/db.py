@@ -166,10 +166,14 @@ class ChunkRow(Base):
 
 class Note(Base):
     __tablename__ = "notes"
+    # the same request sent again writes nothing again; notes with no request are not equal to each other
+    __table_args__ = (UniqueConstraint("user_id", "request_id", name="uq_notes_user_id_request_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     ref: Mapped[str] = mapped_column(String(200), index=True)
     body: Mapped[str] = mapped_column(Text)
+    # the app's own name for the request that wrote it (services.add_note)
+    request_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -179,6 +183,8 @@ class Card(Base):
     __table_args__ = (
         CheckConstraint("ease >= 1.3"),
         CheckConstraint("length(front) > 0 AND length(back) > 0"),
+        # a step of an anatomy is saved once; cards with no step are not equal to each other
+        UniqueConstraint("user_id", "ref", "step", name="uq_cards_user_id_ref_step"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -190,7 +196,9 @@ class Card(Base):
     repetitions: Mapped[int] = mapped_column(Integer, default=0)
     lapses: Mapped[int] = mapped_column(Integer, default=0)
     due: Mapped[date | None] = mapped_column(Date)
-    origin: Mapped[str] = mapped_column(String(20), default="manual")  # manual | suggested
+    origin: Mapped[str] = mapped_column(String(20), default="manual")  # manual | suggested | anatomy
+    # the step of the amud's anatomy it was made from, counted from 0; `ref` is then the step's line
+    step: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

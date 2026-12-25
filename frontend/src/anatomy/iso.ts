@@ -296,7 +296,7 @@ export function readMats(el: Element): Mats {
     crumb: g('--mat-crumb', '#c68a43'),
     glass: g('--mat-glass', '#cfe0e6'),
     ink: g('--ink', '#1a2130'),
-    ink2: g('--ink-3', '#7a8294'),
+    ink2: g('--ink-3', '#60687a'),
     a: g('--an-a', '#a8711c'),
     b: g('--an-b', '#4f6e45'),
   }

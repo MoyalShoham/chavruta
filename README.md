@@ -22,8 +22,10 @@ An AI study partner (חברותא) for classical Jewish texts, Hebrew first. You
   against the text before it is shown, and it is marked as not a source and as a draft until the
   admin has checked it against the daf. A learner who finds a mistake can report it from the step;
 - study in chavruta mode, where the partner asks you questions about a passage;
-- follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards and
-  personal notes.
+- go to any daf by typing it as you would write it ("ב״מ כא", "Berakhot 37b"), at a text size that
+  suits you;
+- follow Daf Yomi in the app or a plan of your own, with spaced-repetition review cards, also from a
+  step of an anatomy, and personal notes you can search by word or place.
 
 It is not a posek. Practical questions get a disclaimer; sensitive ones get "ask your rabbi" first,
 and a crisis gets emergency numbers before anything else. It is prompted to present a machloket as
@@ -292,7 +294,8 @@ flowchart LR
   - chavruta mode anchored on a passage, of the library or of a daf read from Sefaria;
   - Daf Yomi from Sefaria's calendar, opened in the app, and work plans that carry missed days
     forward;
-  - SM-2 review cards, hand-written or suggested by Claude from a single passage.
+  - SM-2 review cards, hand-written, made from a step of an anatomy in its own words, or suggested
+    by Claude from a single passage.
 - **The anatomy of a sugya** (`frontend/src/anatomy`, `anatomy.py`):
   - three figures above the daf: a machine whose working is the sugya's criterion; the
     give-and-take in two lanes, where each step marks its exact words in the daf, shows the Rashi

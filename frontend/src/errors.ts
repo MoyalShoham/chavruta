@@ -59,6 +59,7 @@ const REASONS: Record<string, Explanation> = {
   payments: { key: 'paymentsSoon' },
   payments_down: { key: 'errPaymentsDown', retry: true },
   already_subscribed: { key: 'errAlreadySubscribed' },
+  step_saved: { key: 'errStepSaved' },
   not_found: { key: 'errNotFound' },
   invalid: { key: 'errInvalid', edit: true },
 }

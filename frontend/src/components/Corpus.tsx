@@ -4,6 +4,7 @@ import type { OpenReport } from '../anatomy/types'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { CorpusOverview } from '../types'
+import { CATEGORY_HE } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
 import { Reports } from './Review'
 
@@ -85,7 +86,9 @@ export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => voi
             <tr key={w.id} className={w.enabled ? '' : 'disabled'}>
               <td>
                 <strong>{lang === 'he' ? w.he_title : w.title}</strong>
-                <div className="muted small">{w.category}</div>
+                <div className="muted small">
+                  {lang === 'he' ? (CATEGORY_HE[w.category] ?? w.category) : w.category}
+                </div>
               </td>
               <td>
                 {Object.entries(w.chunks)
@@ -111,7 +114,7 @@ export function Corpus({ onOpen }: { onOpen: (ref: string, step?: number) => voi
                 <input
                   type="checkbox"
                   checked={w.enabled}
-                  aria-label={`${t('enabled')} ${w.title}`}
+                  aria-label={`${t('enabled')} ${lang === 'he' ? w.he_title : w.title}`}
                   onChange={(e) =>
                     attempt(() =>
                       post(`/api/corpus/works/${w.id}/enabled`, {

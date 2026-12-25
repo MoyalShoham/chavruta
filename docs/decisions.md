@@ -439,8 +439,11 @@ question, but not the question itself.
   Rashi and Tosafot as side rules in their own colors, and the actions on a passage shown on hover
   (always on a phone). An answer reads as a document with small numbered citations; text with no
   citation keeps its dotted underline (§1), in a softer tone.
+- **Quiet words can be read:** the token for them (`--ink-3`) keeps the 4.5:1 of WCAG AA on every
+  surface that words stand on, in both themes. A test reads the stylesheets and holds them to it.
 - **Phone layout:** the tabs move to a bottom bar within reach of the thumb, the question box sits
-  above it, and the conversation list folds behind a button.
+  above it, and the conversation list folds behind a button. Every field has letters of 16px, because an
+  iPhone zooms into a smaller one.
 - **Dark mode** follows the system until the learner picks one; the choice is kept in this browser.
 
 **How it was checked:** a script signs in to a local stack and photographs every screen in light,
@@ -1030,3 +1033,88 @@ overloaded, a bare 500.
   reached, a line above the page says so, and what is open stays open.
 - **A form's error names the field, never the value,** because the value may be a password. FastAPI's own
   answer repeats the input.
+
+## 30. A daf is typed, and the app reads it where the learner is
+
+A daf was chosen from two long lists: 37 tractates, then up to 350 amudim. Someone who learns knows the
+place by heart and wants to say it: "ב״מ כא".
+
+**Chosen:**
+- **Read in the browser, from the list the app already loads** (`jump.ts`, over `/api/shas`). It is
+  instant, a guest has it, and nothing is sent.
+- **As it is written by hand:** with or without geresh and gershayim, "דף", "ע״ב", "עמוד ב", a dot or a
+  colon for the side, also inside a citation ("(ברכות לז:)."), Hebrew or English, numerals in either. Any
+  beginning of a tractate's name is enough. Abbreviations are only the ones in common use, listed in one
+  table. What fits two tractates offers both.
+- **A daf typed without its tractate is read in the one on the page.** With its side it comes first, before
+  the names it could begin: "נד ע״ב" in Shabbat is Shabbat 54b, and Nedarim 72a is offered after it. Only
+  a whole name comes before it: "עז ב" is Avodah Zarah 2, and daf 77 of the page is offered beside it.
+- **It never guesses a daf.** With no side it offers both sides. A daf the tractate does not have gets a
+  sentence with its first and last amud. For a name the list does not have it says that it did not find
+  such a tractate here, and not that there is none: שקלים, מידות and קינים are tractates, and are not in
+  the app.
+- **An empty field offers today's daf.** The two lists stay under the field, for whoever would rather look.
+- **One set of names** (`names.ts`) for the library, the Bavli and the books their links lead to, and one
+  function that writes a reference as a Hebrew reader says it (`places.ts`). A backend test holds it to
+  the corpus and to `shas.json`. A book with no Hebrew name there keeps its English reference.
+
+**Rejected:** a search endpoint. It would send a request for every letter, and be slow on a phone with a
+poor connection.
+
+## 31. The size of the text and light or dark are settled before the first paint
+
+**Chosen:**
+- **Four sizes, for everything that is learned** (Gemara, translation, commentaries, notes, cards, the
+  steps of an anatomy) and not for the buttons around it. One CSS factor, `--read`.
+- **One tap from the daf,** in the bar that stays over it, with light, dark or "same as device".
+- **Kept on the device** and read by a small file of its own (`public/display.js`) before the page is
+  drawn, so nothing jumps. It is a file and not an inline script because the security policy allows no
+  inline scripts.
+- **Changing the size keeps the line** that was being read where it is.
+
+**Checked** by the widths of the font's letters, with no browser: at the largest size on 390 px no word of
+the texts in the repository is wider than its column. Anything longer breaks instead of widening the page.
+
+## 32. Notes: found by their place, changed where they stand, deleted with a way back
+
+**Chosen:**
+- **Grouped by tractate and daf,** in the order of the books and of the page, with Hebrew names. The box
+  finds a note by its words or its place, written as a daf is written.
+- **Deleting asks nothing and can be undone.** The row stays, with "bring it back", until the page is
+  left. A question before every deletion teaches people to press yes, and a message that disappears after
+  a few seconds runs out on whoever reads slowly or uses a screen reader. The screen keeps the deleted
+  notes, not the row (`notes.ts`), so searching, saving another note or reading the daf again leaves them
+  as they are.
+- **A note does not leave while its text is open,** whatever is searched for: what is being written is
+  never lost to a search. Once it is saved it stays until the search is typed again.
+- **A lost answer is not a second note.** The app names each note it writes, as it does a question (§29),
+  and sends it again under the same name (`notes.request_id`, migration 0008). The server then answers with
+  the note it already wrote. A deletion that is tried again and finds no such note is a deletion.
+- **A note opens the daf at its line** (`/daf/Berakhot_37b:5`), and Back returns to the same search. What
+  fills in above the line while the page loads does not push it away, until the learner's first touch.
+  The search is kept in the browser's history with whose it is, so Back never shows it to someone else.
+
+**Weak points:** the note is really deleted, and bringing it back writes it again, so it gets a new number
+and today's date. The list holds up to 2,000 notes.
+
+## 33. A review card from a step of the anatomy, in the step's own words
+
+**Chosen:**
+- **No model.** The front is the step's title, its speaker and its move, and a question fixed for that
+  type of move ("מה הקושיא?", §24). The back is its explanation and the words it quotes from the daf, with
+  their place. A quotation is never cut. The learner can change both before saving. A move with no type
+  (§24) is asked about in words that are true of any step, "מה נאמר כאן?", and so are two terms that their
+  type's question does not fit: a possibility is not the question it is weighed in, and a teiku is no
+  conclusion.
+- **The ordinary cards and schedule,** with one new column, `cards.step` (migration 0007). The card's
+  reference is the step's line, so it has a place on the page even without its anatomy.
+- **A step is saved once** for each learner. The database holds that, so two open tabs cannot save it
+  twice. The step says that it is saved, and can be let go of there.
+- **The card says what its words are worth.** From an anatomy Claude wrote, it says "from a draft" until a
+  person has checked the anatomy (§26). That is read when the card is shown and not stored with it. A step
+  that was corrected after it was saved leaves the card as it is, in the learner's words, and the card says
+  that the step has changed.
+
+**Weak points:** a card holds the number of the step. If an anatomy is written again with other steps, the
+card opens the same amud at that number, which may be another step; it does say that something changed.
+Taking a step out of the review forgets its schedule.

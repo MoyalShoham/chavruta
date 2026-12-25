@@ -16,6 +16,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AccountContext, Personal } from './account'
 import { api, ApiError, onClosed, onTakenForGuest } from './api'
+import type { Arrival } from './arrive'
 import { AccountPanel } from './components/Account'
 import { Accounts } from './components/Accounts'
 import { Ask } from './components/Ask'
@@ -23,21 +24,31 @@ import { Corpus } from './components/Corpus'
 import { Dialog } from './components/Dialog'
 import { ErrorNotice } from './components/ErrorNotice'
 import { GuestHome, GuestNotes, NeedsAccount, SignedOut } from './components/Guest'
+import { Notes } from './components/Notes'
 import { PlanButton } from './components/Plan'
 import { ResetPassword } from './components/ResetPassword'
-import { Closed, Login, Notes, Starting } from './components/Simple'
+import { Closed, Login, Starting } from './components/Simple'
 import { Study } from './components/Study'
 import { SugyaView } from './components/SugyaView'
 import { isReason } from './errors'
+import { useDisplay } from './display'
 import { useI18n } from './i18n'
 import { useOverlay } from './overlay'
+import { sectionOf } from './places'
 import { isReset } from './reset'
 import { currentRoute, goTo, type Route, type Tab } from './route'
 import type { ClosedStatus, User } from './types'
-import { BrandMark, useTheme } from './ui'
+import { BrandMark } from './ui'
 
 /** The amud the Text screen opens on: one with a hand-written anatomy, the app's clearest feature. */
 export const FIRST_DAF = 'Berakhot 37b'
+
+/** What an address asks to be shown: a line or a step, where it names one. */
+const arrivalOf = (r: Route): Arrival | null => {
+  if (r.play || !r.ref) return null
+  if (r.ref !== sectionOf(r.ref)) return { at: 'line', line: r.ref }
+  return r.step ? { at: 'step' } : null
+}
 
 /** How often a screen in view asks whether its session is still there. Asking does not prolong it. */
 const LOOK_EVERY = 5 * 60_000
@@ -54,7 +65,7 @@ const ICONS: Record<Tab, LucideIcon> = {
 
 export function App() {
   const { t, lang, setLang } = useI18n()
-  const [theme, toggleTheme] = useTheme()
+  const { shown: theme, setTheme } = useDisplay()
   const [status, setStatus] = useState<ClosedStatus | null>(null)
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [initial] = useState(currentRoute)
@@ -63,6 +74,8 @@ export function App() {
   const [step, setStep] = useState(initial.step ?? 0)
   // a link with ?play=1 plays the sugya once; the address then drops it
   const [play, setPlay] = useState(initial.play ?? false)
+  // what the daf was opened for, to bring it into view; nothing when they only came back to the tab
+  const [arrival, setArrival] = useState(() => arrivalOf(initial))
   const [anchor, setAnchor] = useState<{ ref: string; label: string } | null>(null)
   // a one-time link to a new password: the only screen that is no tab
   const [resetting, setResetting] = useState(isReset)
@@ -81,13 +94,17 @@ export function App() {
       if (r.ref) setSugyaRef(r.ref)
       setStep(r.step ?? 0)
       setPlay(r.play ?? false)
+      setArrival(arrivalOf(r))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
   const setTab = (k: Tab) => {
+    // another screen starts at its top, not as far down as they were in the daf
+    if (k !== tab) document.documentElement.scrollTop = 0
     setTabState(k)
+    setArrival(null)
     goTo(k === 'learn' ? { tab: k, ref: sugyaRef, step } : { tab: k })
   }
 
@@ -203,12 +220,21 @@ export function App() {
   const needsCode = !!status?.signup_code
   const signIn = () => overlay.open('signIn')
 
-  const open = (ref: string, at = 0, andPlay = false) => {
+  /** Opens a daf from another screen: at its beginning, at the line its ref names, or at a step. */
+  const open = (ref: string, at?: number, andPlay = false) => {
+    document.documentElement.scrollTop = 0
     setSugyaRef(ref)
-    setStep(at)
+    setStep(at ?? 0)
     setPlay(andPlay)
+    setArrival(
+      andPlay
+        ? null
+        : at !== undefined
+          ? { at: 'step' }
+          : (arrivalOf({ tab: 'learn', ref }) ?? { at: 'daf' }),
+    )
     setTabState('learn')
-    goTo({ tab: 'learn', ref, step: at })
+    goTo({ tab: 'learn', ref, step: at ?? 0 })
   }
   const tabs: Tab[] =
     user?.role === 'ADMIN'
@@ -270,7 +296,7 @@ export function App() {
             <button
               type="button"
               className="icon-btn"
-              onClick={toggleTheme}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}
               title={theme === 'dark' ? t('themeLight') : t('themeDark')}
             >
@@ -355,10 +381,11 @@ export function App() {
                 initialRef={sugyaRef}
                 initialStep={step}
                 autoplay={play}
+                arriving={arrival}
                 onNavigate={(ref, at) => {
                   setPlay(false)
                   // a new daf is a new entry in the history; a step within it replaces the entry
-                  const how = ref === sugyaRef ? 'replace' : 'push'
+                  const how = sectionOf(ref) === sectionOf(sugyaRef) ? 'replace' : 'push'
                   setSugyaRef(ref)
                   setStep(at)
                   goTo({ tab: 'learn', ref, step: at }, how)

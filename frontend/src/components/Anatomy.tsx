@@ -22,10 +22,14 @@ import {
 import { useI18n } from '../i18n'
 import { along, ease, P, pts, readMats, type Mats, type Vec3 } from '../anatomy/iso'
 import { moveOf, MOVES, type MoveType } from '../anatomy/moves'
+import { Place } from './Place'
 import { ReviewBar, StepReview, type ReviewProps } from './Review'
 import type { Anatomy, Figure, FigureState, Step } from '../anatomy/types'
 import { remember, remembered } from '../remember'
 import type { Sugya } from '../types'
+
+/** the id of the step that is open, for whoever came to the daf for it */
+export const STEP_NOW = 'an-now'
 
 const reducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
@@ -352,6 +356,7 @@ function Flow({
   onStep,
   onShowInDaf,
   onRun,
+  stepCard,
   onWrite,
   review,
 }: {
@@ -361,6 +366,7 @@ function Flow({
   onStep: (i: number) => void
   onShowInDaf: (ref: string) => void
   onRun: (set: FigureState) => void
+  stepCard?: ReactNode
   /** the reader started to write about this step */
   onWrite: () => void
   review?: ReviewProps | undefined
@@ -444,16 +450,14 @@ function Flow({
           ))}
         </div>
         {s && (
-          <article className="an-detail" aria-live="polite">
+          <article className="an-detail" id={STEP_NOW} tabIndex={-1} aria-live="polite">
             <div className="an-d-meta">
               <span>
                 {s.kind}
                 {moves[step] && !s.kind.startsWith(moves[step].he) && ` (${moves[step][lang]})`}
               </span>
               <span>{s.who}</span>
-              <bdi className="an-mono">
-                {anatomy.ref}:{s.line}
-              </bdi>
+              <Place of={`${anatomy.ref}:${s.line}`} />
             </div>
             <h4>{s.title}</h4>
             <p className="an-gloss">{s.gloss}</p>
@@ -526,6 +530,7 @@ function Flow({
                 {t('next')}
               </button>
             </div>
+            {stepCard}
             {review && (
               <StepReview
                 key={step}
@@ -743,6 +748,7 @@ export function AnatomyPanel({
   onStep,
   onShowInDaf,
   autoplay = false,
+  stepCard,
   review,
 }: {
   anatomy: Anatomy
@@ -752,6 +758,8 @@ export function AnatomyPanel({
   onShowInDaf: (ref: string) => void
   /** start playing the sugya as soon as it is shown */
   autoplay?: boolean
+  /** keeping the step at this index for review; `onUse` is called when the learner turns to it */
+  stepCard?: (index: number, onUse: () => void) => ReactNode
   /** a written anatomy: reporting mistakes, and the admin's review */
   review?: ReviewProps
 }) {
@@ -921,6 +929,7 @@ export function AnatomyPanel({
           step={step}
           onStep={goTo}
           onShowInDaf={onShowInDaf}
+          stepCard={stepCard?.(step, pause)}
           onWrite={pause}
           review={review}
           onRun={(set) => {

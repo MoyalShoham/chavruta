@@ -9,28 +9,45 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAccount } from '../account'
+import { anatomyOf } from '../anatomy'
 import { api, del, post } from '../api'
 import { useAttempt } from '../errors'
-import { useI18n } from '../i18n'
-import type { Card, DafYomi, PlanSummary, PlanToday, WorkInfo } from '../types'
+import { useI18n, type Key } from '../i18n'
+import { placeLabel, sectionOf } from '../places'
+import type { Card, DafYomi, Lang, PlanSummary, PlanToday, WorkInfo } from '../types'
 import { EmptyState } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
 import { NeedsAccount } from './Guest'
+import { Place } from './Place'
 
-function Review() {
+/** Opens a daf at the line its ref names, or at a step of its anatomy. */
+type Open = (ref: string, step?: number) => void
+
+function Review({ onOpen }: { onOpen: Open }) {
   const { t } = useI18n()
-  const [due, setDue] = useState<Card[]>([])
+  const [due, setDue] = useState<Card[] | null>(null)
   const [revealed, setRevealed] = useState(false)
   const { failed, attempt } = useAttempt()
   const load = () => api<Card[]>('/api/cards?due=true').then(setDue)
   useEffect(() => {
     attempt(load)
   }, [])
-  const card = due[0]
+  const card = due?.[0]
+  const step = card?.step ?? null
+  // where the words of a card from a step come from; an anatomy written by hand needs no notice
+  const written = card && step !== null && !anatomyOf(sectionOf(card.ref))
+  // the button that was pressed is gone: the focus goes to what it brought, the answer or the next card
+  const face = useRef<HTMLDivElement>(null)
+  const pressed = useRef(false)
+  useLayoutEffect(() => {
+    if (pressed.current) face.current?.focus({ preventScroll: true })
+    pressed.current = false
+  }, [revealed, card?.id])
   const grade = (g: number) => {
     if (!card) return
+    pressed.current = true
     attempt(async () => {
       await post(`/api/cards/${card.id}/review`, { grade: g })
       setRevealed(false)
@@ -42,15 +59,19 @@ function Review() {
       <h3 className="card-title">
         <Layers size={19} aria-hidden="true" />
         {t('dueCards')}
-        <span className="count">{due.length}</span>
+        {due && <span className="count">{due.length}</span>}
       </h3>
       {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
-      {!card && !failed && <EmptyState icon={<Check size={24} />} title={t('noDue')} />}
+      {due?.length === 0 && !failed && (
+        <EmptyState icon={<Check size={24} />} title={t('noDue')}>
+          {t('noDueHint')}
+        </EmptyState>
+      )}
       {card && (
         <div className="flashcard">
-          <div className="face">
+          <div className="face" ref={face} tabIndex={-1}>
             <p className="muted small">
-              <bdi>{card.ref}</bdi>
+              <Place of={card.ref} />
             </p>
             <p className="front" dir="auto">
               {card.front}
@@ -60,6 +81,10 @@ function Review() {
                 {card.back}
               </p>
             )}
+            {written && card.anatomy !== 'reviewed' && (
+              <p className="muted small">{t('cardFromDraft')}</p>
+            )}
+            {written && card.changed && <p className="muted small">{t('cardChanged')}</p>}
           </div>
           {revealed ? (
             <div className="grades">
@@ -77,8 +102,25 @@ function Review() {
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setRevealed(true)}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                pressed.current = true
+                setRevealed(true)
+              }}
+            >
               {t('show')}
+            </button>
+          )}
+          {revealed && (
+            <button
+              type="button"
+              className="ghost card-open"
+              onClick={() => (step === null ? onOpen(card.ref) : onOpen(sectionOf(card.ref), step))}
+            >
+              <BookOpenText size={16} aria-hidden="true" />
+              {t(step === null ? 'openLine' : 'openStep')}
             </button>
           )}
         </div>
@@ -87,16 +129,25 @@ function Review() {
   )
 }
 
+/** A plan's name. The server keeps it in English ("Berakhot, 1 a day"); a Hebrew reader gets it in
+ * theirs. */
+function planTitle(plan: PlanSummary, lang: Lang, t: (k: Key) => string): string {
+  if (plan.kind === 'daf_yomi') return t('dafYomi')
+  const m = /^(.+), (\d+) a day$/.exec(plan.title)
+  if (lang !== 'he' || !m?.[1]) return plan.title
+  return `${placeLabel(m[1], lang)}, ${m[2]} ${t('perDay')}`
+}
+
 function PlanCard({
   plan,
   onOpen,
   onDeleted,
 }: {
   plan: PlanSummary
-  onOpen: (ref: string) => void
+  onOpen: Open
   onDeleted: () => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [today, setToday] = useState<PlanToday | null>(null)
   const { failed, attempt } = useAttempt()
   const load = () => api<PlanToday>(`/api/plans/${plan.id}/today`).then(setToday)
@@ -106,7 +157,7 @@ function PlanCard({
   return (
     <div className="plan">
       <div className="plan-head">
-        <strong>{plan.title}</strong>
+        <strong>{planTitle(plan, lang, t)}</strong>
         {today?.total ? (
           <span className="muted small">
             {t('progress')}: {today.done}/{today.total}
@@ -137,7 +188,7 @@ function PlanCard({
         {today?.units.map((u) => (
           <li key={u.ref} className={u.done ? 'done' : ''}>
             <button type="button" className="link" onClick={() => onOpen(u.ref)}>
-              <bdi>{u.ref}</bdi>
+              <Place of={u.ref} />
             </button>
             {!u.done && (
               <button
@@ -160,13 +211,7 @@ function PlanCard({
 }
 
 /** Today's daf, for anyone. `onFollow` adds it as a study plan, where that can be done. */
-function DafCard({
-  onOpen,
-  onFollow,
-}: {
-  onOpen: (ref: string) => void
-  onFollow?: (() => void) | undefined
-}) {
+function DafCard({ onOpen, onFollow }: { onOpen: Open; onFollow?: (() => void) | undefined }) {
   const { t } = useI18n()
   const [daf, setDaf] = useState<DafYomi | null>(null)
   const { failed, attempt } = useAttempt()
@@ -189,7 +234,7 @@ function DafCard({
             {t('dafYomiMissing')}
           </p>
         ) : (
-          <div className="daf-name">{daf?.ref ? <bdi>{daf.ref}</bdi> : '…'}</div>
+          <div className="daf-name">{daf?.ref ? <Place of={daf.ref} /> : '…'}</div>
         )}
         {daf?.ref && !daf.in_library && <p className="daf-note">{t('notInLibrary')}</p>}
       </div>
@@ -223,7 +268,7 @@ function DafCard({
   )
 }
 
-export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
+export function Study({ onOpen }: { onOpen: Open }) {
   const { guest } = useAccount()
   if (!guest) return <MyStudy onOpen={onOpen} />
   return (
@@ -234,7 +279,7 @@ export function Study({ onOpen }: { onOpen: (ref: string) => void }) {
   )
 }
 
-function MyStudy({ onOpen }: { onOpen: (ref: string) => void }) {
+function MyStudy({ onOpen }: { onOpen: Open }) {
   const { t, lang } = useI18n()
   const [plans, setPlans] = useState<PlanSummary[]>([])
   const [works, setWorks] = useState<WorkInfo[]>([])
@@ -261,6 +306,7 @@ function MyStudy({ onOpen }: { onOpen: (ref: string) => void }) {
             : () => attempt(() => post('/api/plans', { kind: 'daf_yomi' }).then(loadPlans))
         }
       />
+      <Review onOpen={onOpen} />
       <section className="card plans-card">
         <h3 className="card-title">
           <ListChecks size={19} aria-hidden="true" />
@@ -305,7 +351,6 @@ function MyStudy({ onOpen }: { onOpen: (ref: string) => void }) {
           </button>
         </form>
       </section>
-      <Review />
     </div>
   )
 }

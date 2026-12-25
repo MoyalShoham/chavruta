@@ -5,30 +5,38 @@ import {
   Layers,
   MessagesSquare,
   Network,
-  Pencil,
   Plus,
   Sparkles,
   StickyNote,
-  Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { Personal, useAccount, useForget } from '../account'
-import { api, ApiError, del, post, put, query } from '../api'
+import { api, ApiError, newRequestId, post, query } from '../api'
+import { useArrival, type Arrival } from '../arrive'
 import { useAttempt } from '../errors'
 import { dirOf, useI18n } from '../i18n'
+import { add, change, merge, type Kept } from '../notes'
+import { placeLabel, sectionOf } from '../places'
 import { remember, remembered } from '../remember'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
 import { amudLabel } from '../ui'
-import { AnatomyPanel } from './Anatomy'
+import { AnatomyPanel, STEP_NOW } from './Anatomy'
 import { ConnectionsMap } from './ConnectionsMap'
+import { DisplayMenu } from './DisplayMenu'
 import { WORD_HELP, WordCard, WordHint, WordText, type OpenWord } from './Dictionary'
 import { ErrorNotice } from './ErrorNotice'
 import { useNeedsAccount, type Stops } from './Guest'
+import { JumpTo } from './JumpTo'
 import { LineActions } from './LineActions'
+import { NoteItem } from './Notes'
+import { Place } from './Place'
 import { ModelNotice } from './Plan'
+import { StepCard } from './StepCard'
+
+export { sectionOf }
 
 interface Props {
   initialRef: string
@@ -38,16 +46,12 @@ interface Props {
   onNavigate?: (ref: string, step: number) => void
   /** play the anatomy's sugya once it is shown */
   autoplay?: boolean
+  /** the line or step the daf was opened for */
+  arriving?: Arrival | null
   /** learn a passage in chavruta: its ref, and its name as the learner reads it */
   onChavruta: (ref: string, label: string) => void
   /** the admin reviews and corrects written anatomies */
   isAdmin?: boolean
-}
-
-/** The section a segment ref belongs to: "Berakhot 2a:3" -> "Berakhot 2a". */
-export function sectionOf(ref: string): string {
-  const i = ref.indexOf(':')
-  return i === -1 ? ref : ref.slice(0, i)
 }
 
 function NoteEditor({
@@ -57,19 +61,34 @@ function NoteEditor({
 }: {
   refName: string
   stops: Stops
-  onSaved: () => void
+  onSaved: (note: Note) => void
 }) {
   const { t } = useI18n()
   const [body, setBody] = useState('')
   const [open, setOpen] = useState(false)
   const { failed, attempt } = useAttempt()
+  // one tap opens the box ready to write in, and closing it gives the button back
+  const opener = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const wasOpen = useRef(false)
+  useLayoutEffect(() => {
+    if (open) box.current?.focus()
+    else if (wasOpen.current) opener.current?.focus({ preventScroll: true })
+    wasOpen.current = open
+  }, [open])
+  // the same words sent again, because no answer came, are the same note and not a second one
+  const sent = useRef<{ body: string; id: string } | null>(null)
+  const forgotten = useRef(0)
   useForget(() => {
+    forgotten.current += 1
+    sent.current = null
     setOpen(false)
     setBody('')
   })
   if (!open)
     return (
       <button
+        ref={opener}
         type="button"
         className="ghost"
         onClick={(e) => stops('note', e.currentTarget) || setOpen(true)}
@@ -78,14 +97,20 @@ function NoteEditor({
         {t('addNote')}
       </button>
     )
-  const save = () =>
+  const save = () => {
+    if (sent.current?.body !== body) sent.current = { body, id: newRequestId() }
+    const { id } = sent.current
+    const by = forgotten.current
     attempt(() =>
-      post<Note>('/api/notes', { ref: refName, body }).then(() => {
+      post<Note>('/api/notes', { ref: refName, body, request_id: id }).then((note) => {
+        if (forgotten.current !== by) return // whoever wrote it has left, and someone else may be here
+        sent.current = null
         setBody('')
         setOpen(false)
-        onSaved()
+        onSaved(note)
       }),
     )
+  }
   return (
     <Personal>
       <form
@@ -96,10 +121,12 @@ function NoteEditor({
         }}
       >
         <textarea
+          ref={box}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           dir="auto"
           rows={2}
+          maxLength={10_000}
           aria-label={t('addNote')}
         />
         <button type="submit" disabled={!body.trim()}>
@@ -111,42 +138,6 @@ function NoteEditor({
         {failed && <ErrorNotice error={failed.error} onRetry={save} />}
       </form>
     </Personal>
-  )
-}
-
-function NoteItem({ note, onChanged }: { note: Note; onChanged: () => Promise<void> }) {
-  const { t } = useI18n()
-  const { failed, attempt } = useAttempt()
-  return (
-    <>
-      <div className="note" dir="auto">
-        <StickyNote size={16} aria-hidden="true" />
-        <span className="note-body">{note.body}</span>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t('delete')}
-          title={t('delete')}
-          onClick={() => attempt(() => del(`/api/notes/${note.id}`).then(onChanged))}
-        >
-          <Trash2 size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t('edit')}
-          title={t('edit')}
-          onClick={() => {
-            const body = window.prompt(t('edit'), note.body)
-            if (body)
-              attempt(() => put(`/api/notes/${note.id}`, { ref: note.ref, body }).then(onChanged))
-          }}
-        >
-          <Pencil size={15} />
-        </button>
-      </div>
-      {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
-    </>
   )
 }
 
@@ -242,11 +233,14 @@ function CardMaker({ refName, stops }: { refName: string; stops: Stops }) {
   )
 }
 
+const DAF_TOP = 'daf-top'
+
 export function SugyaView({
   initialRef,
   initialStep = 0,
   onNavigate,
   autoplay = false,
+  arriving = null,
   onChavruta,
   isAdmin = false,
 }: Props) {
@@ -265,7 +259,16 @@ export function SugyaView({
     setStep(0)
     setRefState(r)
   }
+  const [arrival, setArrival] = useState<Arrival | null>(arriving)
+  useEffect(() => setArrival(arriving), [arriving])
+  /** the learner chose another daf: it opens at its beginning, wherever they were in the last one */
+  const go = (r: string, quiet = true) => {
+    setRef(r)
+    setArrival({ at: 'daf', quiet })
+  }
   const [sugya, setSugya] = useState<Sugya | null>(null)
+  // of the daf on the page, with those that were deleted here
+  const [notes, setNotes] = useState<Kept[]>([])
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
   const [linksFailed, setLinksFailed] = useState(false)
@@ -299,6 +302,13 @@ export function SugyaView({
       .then((s) => {
         if (!here()) return
         setSugya(s)
+        setNotes((all) =>
+          merge(
+            all.filter((k) => sectionOf(k.note.ref) === s.ref),
+            s.notes,
+            mine,
+          ),
+        )
         setError(null)
         if (s.ref !== r) setRef(s.ref) // a whole daf ("Arakhin 14") opens on its first amud
       })
@@ -335,7 +345,8 @@ export function SugyaView({
   // Someone signed in or out over the open daf. Their notes, the lines they had explained and what an
   // account is told of an anatomy leave the screen with them, and are read again for whoever is here.
   useForget(() => {
-    setSugya((s) => s && { ...s, notes: [], explained: {} })
+    setSugya((s) => s && { ...s, notes: [], explained: {}, saved_steps: [] })
+    setNotes([])
     setWritten((w) =>
       w?.review ? { ...w, review: { ...w.review, reviewedBy: null, reports: [] } } : w,
     )
@@ -363,15 +374,12 @@ export function SugyaView({
   // a step from the address may be past the end of the anatomy
   const at = anatomy ? Math.max(0, Math.min(step, anatomy.steps.length - 1)) : 0
   const marked = anatomy && anatomyOn ? anatomy.steps[at] : undefined
-  const tractateHe =
-    shown && sugya
-      ? `${shown.he_title} ${amudLabel(sugya.ref.slice(shown.title.length + 1), 'he')}`
-      : null
-  /** a segment as a learner names it: "ברכות ל״ז ע״ב, שורה 5" */
-  const segLabel = (segRef: string) => {
-    const line = segRef.split(':').slice(-1)[0]
-    return lang === 'he' && tractateHe ? `${tractateHe}, ${t('line')} ${line}` : segRef
-  }
+  useArrival(
+    arrival,
+    arrival?.at === 'step' ? STEP_NOW : (arrival?.line ?? DAF_TOP),
+    DAF_TOP,
+    sugya?.ref === ref ? `${ref} ${!!anatomy}` : null,
+  )
 
   // Back or Forward (or a link) changed the address: follow it.
   useEffect(() => {
@@ -427,63 +435,23 @@ export function SugyaView({
   }
 
   return (
-    <div className="sugya">
+    <div
+      className="sugya"
+      id={DAF_TOP}
+      tabIndex={-1}
+      role="group"
+      aria-label={sugya ? placeLabel(sugya.ref, lang) : undefined}
+    >
       <div className="sugya-nav">
-        <select
-          value={tractate ? `t:${tractate.title}` : `w:${sugya?.work ?? ''}`}
-          onChange={(e) => {
-            const [kind, title] = [e.target.value.slice(0, 2), e.target.value.slice(2)]
-            if (kind === 't:') {
-              const x = shas?.tractates.find((y) => y.title === title)
-              if (x?.amudim[0]) setRef(`${x.title} ${x.amudim[0]}`)
-            } else {
-              const w = works.find((y) => y.title === title)
-              if (w?.sections[0]) setRef(w.sections[0])
-            }
-          }}
-          aria-label={t('works')}
-        >
-          <optgroup label={t('library')}>
-            {works
-              .filter((w) => !shas?.tractates.some((x) => x.title === w.title))
-              .map((w) => (
-                <option key={w.title} value={`w:${w.title}`}>
-                  {lang === 'he' ? w.he_title : w.title}
-                </option>
-              ))}
-          </optgroup>
-          {shas && (
-            <optgroup label={t('talmud')}>
-              {shas.tractates.map((x) => (
-                <option key={x.title} value={`t:${x.title}`}>
-                  {lang === 'he' ? x.he_title : x.title}
-                  {shas.library.includes(x.title) ? ` · ${t('inLibrary')}` : ''}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        <select value={ref} onChange={(e) => setRef(e.target.value)} aria-label={t('learn')}>
-          {tractate
-            ? tractate.amudim.map((a) => (
-                <option key={a} value={`${tractate.title} ${a}`}>
-                  {amudLabel(a, lang)}
-                </option>
-              ))
-            : (work?.sections ?? [ref]).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-        </select>
+        <JumpTo shas={shas} here={tractate?.title} onGo={(r) => go(r, false)} />
         <span className="stepper">
           <button
             type="button"
             className="icon-btn bordered"
             disabled={!sugya?.previous}
-            aria-label={t('previous')}
-            title={t('previous')}
-            onClick={() => sugya?.previous && setRef(sugya.previous)}
+            aria-label={t(tractate ? 'previousAmud' : 'previous')}
+            title={t(tractate ? 'previousAmud' : 'previous')}
+            onClick={() => sugya?.previous && go(sugya.previous)}
           >
             <ChevronLeft size={18} className="flip-rtl" />
           </button>
@@ -491,13 +459,14 @@ export function SugyaView({
             type="button"
             className="icon-btn bordered"
             disabled={!sugya?.next}
-            aria-label={t('next')}
-            title={t('next')}
-            onClick={() => sugya?.next && setRef(sugya.next)}
+            aria-label={t(tractate ? 'nextAmud' : 'next')}
+            title={t(tractate ? 'nextAmud' : 'next')}
+            onClick={() => sugya?.next && go(sugya.next)}
           >
             <ChevronRight size={18} className="flip-rtl" />
           </button>
         </span>
+        <DisplayMenu />
         <span className="toggles">
           <label className="chip">
             <input
@@ -552,6 +521,56 @@ export function SugyaView({
           )}
         </span>
       </div>
+      <div className="by-list">
+        <span className="muted small">{t('byList')}</span>
+        <select
+          value={tractate ? `t:${tractate.title}` : `w:${sugya?.work ?? ''}`}
+          onChange={(e) => {
+            const [kind, title] = [e.target.value.slice(0, 2), e.target.value.slice(2)]
+            if (kind === 't:') {
+              const x = shas?.tractates.find((y) => y.title === title)
+              if (x?.amudim[0]) go(`${x.title} ${x.amudim[0]}`)
+            } else {
+              const w = works.find((y) => y.title === title)
+              if (w?.sections[0]) go(w.sections[0])
+            }
+          }}
+          aria-label={t('works')}
+        >
+          <optgroup label={t('library')}>
+            {works
+              .filter((w) => !shas?.tractates.some((x) => x.title === w.title))
+              .map((w) => (
+                <option key={w.title} value={`w:${w.title}`}>
+                  {lang === 'he' ? w.he_title : w.title}
+                </option>
+              ))}
+          </optgroup>
+          {shas && (
+            <optgroup label={t('talmud')}>
+              {shas.tractates.map((x) => (
+                <option key={x.title} value={`t:${x.title}`}>
+                  {lang === 'he' ? x.he_title : x.title}
+                  {shas.library.includes(x.title) ? ` · ${t('inLibrary')}` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <select value={ref} onChange={(e) => go(e.target.value)} aria-label={t('learn')}>
+          {tractate
+            ? tractate.amudim.map((a) => (
+                <option key={a} value={`${tractate.title} ${a}`}>
+                  {amudLabel(a, lang)}
+                </option>
+              ))
+            : (work?.sections ?? [ref]).map((s) => (
+                <option key={s} value={s}>
+                  {placeLabel(s, lang)}
+                </option>
+              ))}
+        </select>
+      </div>
       {canWrite && !anatomy && !writing && (
         <p className="muted small an-offer">
           <Sparkles size={14} aria-hidden="true" />
@@ -593,6 +612,23 @@ export function SugyaView({
           onShowInDaf={(r) => {
             document.getElementById(r)?.scrollIntoView?.({ block: 'center' })
           }}
+          stepCard={(i, onUse) => {
+            const step = anatomy.steps[i]
+            return (
+              step && (
+                <StepCard
+                  key={`card-${i}`}
+                  anatomy={anatomy}
+                  index={i}
+                  step={step}
+                  saved={sugya.saved_steps ?? []}
+                  onChange={(now) => setSugya((s) => s && { ...s, saved_steps: now })}
+                  onStale={() => void load(ref)}
+                  onUse={onUse}
+                />
+              )
+            )
+          }}
           review={{ isAdmin, onChanged: () => readWritten(anatomy.ref) }}
         />
       )}
@@ -601,16 +637,10 @@ export function SugyaView({
           <div className="segments">
             <div className="sugya-title">
               <h2>
-                <bdi>{lang === 'he' && tractateHe ? tractateHe : sugya.ref}</bdi>
+                <Place of={sugya.ref} />
               </h2>
-              {shown ? (
-                <span className="eyebrow">
-                  <bdi>{lang === 'he' ? sugya.ref : shown.title}</bdi>
-                </span>
-              ) : (
-                work && (
-                  <span className="eyebrow">{lang === 'he' ? work.he_title : work.title}</span>
-                )
+              {lang === 'en' && (shown ?? work) && (
+                <span className="eyebrow">{(shown ?? work)?.title}</span>
               )}
               {fromSefaria && (
                 <span className="source-fetched" title={t('fromSefariaDaf')}>
@@ -630,7 +660,7 @@ export function SugyaView({
             {sugya.segments.map((seg) => {
               const he = seg.texts.find((x) => x.language === 'he')
               const en = seg.texts.find((x) => x.language === 'en')
-              const notes = guest ? [] : sugya.notes.filter((n) => n.ref === seg.ref)
+              const written = guest ? [] : notes.filter((k) => k.note.ref === seg.ref)
               const commentary = seg.commentary.filter(
                 (c) =>
                   ((c.work.startsWith('Rashi') && show.Rashi) ||
@@ -638,7 +668,12 @@ export function SugyaView({
                   (c.language === 'he' || show.translation),
               )
               return (
-                <article key={seg.ref} className="segment" id={seg.ref}>
+                <article
+                  key={seg.ref}
+                  className={arrival?.line === seg.ref ? 'segment came' : 'segment'}
+                  id={seg.ref}
+                  tabIndex={-1}
+                >
                   <div className="segment-ref">
                     <bdi>{seg.ref.split(':').slice(-1)[0]}</bdi>
                   </div>
@@ -684,13 +719,20 @@ export function SugyaView({
                       </p>
                     ))}
                     <Personal>
-                      {notes.map((n) => (
-                        <NoteItem key={n.id} note={n} onChanged={() => load(ref)} />
+                      {written.map((k) => (
+                        <NoteItem
+                          key={k.key}
+                          kept={k}
+                          onChange={(now) => {
+                            const at = reading.current
+                            setNotes((all) => change(all, k.key, { ...now, at }))
+                          }}
+                        />
                       ))}
                     </Personal>
                     <LineActions
                       refName={seg.ref}
-                      label={segLabel(seg.ref)}
+                      label={placeLabel(seg.ref, lang)}
                       gemara={!!shown}
                       saved={guest ? undefined : sugya.explained?.[seg.ref]}
                     >
@@ -699,7 +741,10 @@ export function SugyaView({
                           <NoteEditor
                             refName={seg.ref}
                             stops={stopped}
-                            onSaved={() => void load(ref)}
+                            onSaved={(note) => {
+                              const at = reading.current
+                              setNotes((all) => add(all, note, at))
+                            }}
                           />
                           <CardMaker refName={seg.ref} stops={stopped} />
                           <button
@@ -707,7 +752,7 @@ export function SugyaView({
                             className="ghost"
                             onClick={(e) =>
                               stopped('chavruta', e.currentTarget) ||
-                              onChavruta(seg.ref, segLabel(seg.ref))
+                              onChavruta(seg.ref, placeLabel(seg.ref, lang))
                             }
                           >
                             <MessagesSquare size={15} aria-hidden="true" />
@@ -745,7 +790,7 @@ export function SugyaView({
               {t('connections')}
             </h3>
             {links ? (
-              <ConnectionsMap links={links} onOpen={(r) => setRef(sectionOf(r))} />
+              <ConnectionsMap links={links} onOpen={(r) => go(sectionOf(r), false)} />
             ) : linksFailed ? (
               <p className="muted small" role="status">
                 {t('linksFailed')}{' '}

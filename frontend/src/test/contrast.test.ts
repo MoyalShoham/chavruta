@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import css from '../index.css?raw'
+import { repoFile } from './repo'
 
-/* The stylesheet's own colors, read from it: what a reader has to read keeps the 4.5:1 of WCAG AA. */
+/* The stylesheets' own colors, read from them: what a reader has to read keeps the 4.5:1 of WCAG AA. */
 
-const plain = css.replace(/\/\*[\s\S]*?\*\//g, '')
+const plain = ['index', 'door', 'daily']
+  .map((name) => repoFile(`frontend/src/${name}.css`))
+  .join('')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** the declarations of the rules with exactly this selector: a later one adds to an earlier one */
 function rule(selector: string): Record<string, string> {
@@ -19,7 +22,10 @@ function rule(selector: string): Record<string, string> {
   return out
 }
 
-const themes = { light: rule(':root'), dark: rule(":root[data-theme='dark']") }
+/** dark is written twice, for a device that asks for it and for whoever chose it */
+const chosen = rule(":root[data-theme='dark']")
+
+const themes = { light: rule(':root'), dark: chosen }
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -39,7 +45,43 @@ function contrast(tokens: Record<string, string>, text: string, background: stri
   return (high + 0.05) / (low + 0.05)
 }
 
+it('is as dark by choice as on a device that is dark', () => {
+  expect(rule(":root:not([data-theme='light'])")).toEqual(chosen)
+})
+
+/** what words stand on: everything a rule gives as a background, but for the solid colors, whose words
+ * have a color of their own, and lines and dots */
+const SURFACES = ['bg', 'bg-tint', 'surface', 'surface-2', 'surface-sunk']
+  .concat(['accent-soft', 'gold-soft', 'warn-soft', 'danger-soft', 'success-soft'])
+  .map((name) => `--${name}`)
+const NO_WORDS = ['--border', '--border-strong', '--move', '--scrim']
+const OWN_WORDS = ['--accent', '--accent-hover', '--gold', '--an-a', '--an-b']
+
+it('knows every background of the stylesheets', () => {
+  const used = [...plain.matchAll(/background(?:-color)?:\s*var\((--[\w-]+)\)/g)].map((m) => m[1]!)
+  const known = [...SURFACES, ...NO_WORDS, ...OWN_WORDS]
+  expect(used.filter((x) => !known.includes(x))).toEqual([])
+})
+
 describe.each(Object.entries(themes))('in the %s theme', (_, tokens) => {
+  it.each(SURFACES)(
+    'quiet words can be read on %s, and are still quieter than the others',
+    (on) => {
+      const color = rule('.muted').color!
+      expect(color).toBe('var(--ink-3)')
+      expect(contrast(tokens, color, `var(${on})`)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(tokens, 'var(--ink-2)', `var(${on})`)).toBeGreaterThan(
+        1.2 * contrast(tokens, color, `var(${on})`),
+      )
+    },
+  )
+
+  it('the count on a type of move that was chosen has the ink of its words', () => {
+    // its background is tinted with the color of the move, where quiet words would be too faint
+    expect(rule(".an-move[aria-pressed='true'] .an-move-n").color).toBe('inherit')
+    expect(rule(".an-move[aria-pressed='true']").color).toBe('var(--ink)')
+  })
+
   it('the line that says an explanation is not a source can be read', () => {
     const color = rule('.explained .muted').color!
     expect(contrast(tokens, color, rule('.explained').background!)).toBeGreaterThanOrEqual(4.5)
@@ -50,5 +92,16 @@ describe.each(Object.entries(themes))('in the %s theme', (_, tokens) => {
     expect(faded.opacity).toBeUndefined()
     for (const color of [faded.color!, rule('.an-flow .an-node.an-faded .an-k b').color!])
       expect(contrast(tokens, color, faded.background!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('where the words of a review card come from can be read', () => {
+    const color = rule('.flashcard .muted').color!
+    expect(rule('.step-card-form .muted').color).toBe(color)
+    expect(contrast(tokens, color, 'var(--surface)')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('what is hidden until signing in again, and why, can be read', () => {
+    const color = rule('.signed-out .empty').color!
+    expect(contrast(tokens, color, 'var(--bg)')).toBeGreaterThanOrEqual(4.5)
   })
 })

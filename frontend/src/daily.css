@@ -1,0 +1,498 @@
+/*
+ * Daily use: finding a daf by typing, the size of the text, notes, and cards from a step of an
+ * anatomy. Loaded after index.css and door.css; every value is a token from index.css.
+ */
+
+:root {
+  /* the height of the bar over a daf, so what is scrolled to does not end up under it */
+  --bar-h: 58px;
+}
+
+/* ---- the bar over a daf, and finding a daf in it -------------------------------------------- */
+
+.sugya {
+  scroll-margin-top: calc(var(--header-h) + var(--s-3));
+}
+
+.sugya:focus,
+.segment:focus,
+.an-detail:focus,
+.flashcard .face:focus {
+  outline: none;
+}
+
+.segment,
+.an-detail {
+  scroll-margin-top: calc(var(--header-h) + var(--bar-h) + var(--s-5));
+}
+
+.jump {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 400px;
+  min-width: 0;
+}
+
+.jump-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.jump input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 36px var(--s-3);
+  border-color: transparent;
+  background: var(--surface-sunk);
+  text-overflow: ellipsis;
+}
+
+.jump .jump-typed {
+  padding-inline-end: 40px;
+}
+
+.jump-icon {
+  position: absolute;
+  inset-inline-start: var(--s-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.jump-field > .icon-btn {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.jump-pop {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 12;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+}
+
+.jump-pop[hidden] {
+  display: none;
+}
+
+.jump-pop ul {
+  max-height: min(46vh, 340px);
+  margin: 0;
+  padding: var(--s-1);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.jump-pop ul:empty {
+  display: none;
+}
+
+.jump-pop li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.jump-pop li:hover {
+  background: var(--surface-sunk);
+}
+
+.jump-pop li[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.jump-tractate {
+  font-weight: 600;
+}
+
+.jump-says {
+  margin: 0;
+  padding: var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* the two lists, for whoever would rather choose than type */
+.by-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-block: calc(-1 * var(--s-3)) 0;
+}
+
+.by-list select {
+  min-height: 40px;
+  max-width: 100%;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+/* ---- reading comfort ------------------------------------------------------------------------- */
+
+/* at the largest size a long word (a quotation, a reference) breaks and never widens the page */
+.segment-texts,
+.an-detail,
+.flashcard,
+.note-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.display-menu {
+  display: inline-flex;
+}
+
+.display-panel {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 12;
+  display: grid;
+  gap: var(--s-4);
+  max-width: 420px;
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+}
+
+.display-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.display-panel legend {
+  margin-block-end: var(--s-2);
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.display-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+}
+
+.display-choices label {
+  position: relative;
+  display: grid;
+  grid-template-rows: 34px auto;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--s-2) 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.display-choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.display-choices label:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.display-choices label:has(input:focus-visible) {
+  box-shadow: var(--ring);
+}
+
+.display-letter {
+  display: grid;
+  place-items: center;
+  font-family: var(--text);
+  line-height: 1;
+}
+
+.display-small {
+  font-size: 17px;
+}
+
+.display-normal {
+  font-size: 21px;
+}
+
+.display-large {
+  font-size: 26px;
+}
+
+.display-largest {
+  font-size: 32px;
+}
+
+/* ---- notes ----------------------------------------------------------------------------------- */
+
+/* the line someone came for: its number is marked, as under the pointer */
+.segment.came .segment-ref {
+  background: var(--gold-soft);
+  color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.note > .notice {
+  flex: 1 1 100%;
+}
+
+.note-deleted {
+  align-items: center;
+  justify-content: space-between;
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.note-deleted .btn,
+.note-editing .btn {
+  min-height: 40px;
+}
+
+.note-editing textarea,
+.note-editor textarea {
+  flex: 1 1 100%;
+  width: 100%;
+  min-height: 84px;
+  field-sizing: content;
+  max-height: 50vh;
+}
+
+.notes-screen {
+  max-width: 760px;
+}
+
+.notes-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-block: var(--s-4) var(--s-3);
+}
+
+.notes-find svg {
+  position: absolute;
+  inset-inline-start: var(--s-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.notes-find input {
+  width: 100%;
+  min-height: 44px;
+  padding-inline-start: 38px;
+}
+
+.notes-book {
+  margin-block-start: var(--s-6);
+}
+
+.notes-book h2 {
+  font-family: var(--text);
+  font-size: var(--fs-xl);
+}
+
+.notes-daf {
+  margin-block-start: var(--s-3);
+}
+
+.notes-daf h3 {
+  margin-block-end: var(--s-2);
+  font-size: var(--fs-md);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.notes-daf ul {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* where it was written and what can be done with it stand over the note, whatever its length */
+.notes-daf .note {
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.notes-daf .note-body {
+  order: 1;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.note-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px var(--s-4);
+  border: none;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* ---- a review card from a step ---------------------------------------------------------------- */
+
+.step-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding-block-start: var(--s-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.step-card > .notice {
+  flex: 1 1 100%;
+}
+
+.step-card .btn,
+.step-card .ghost,
+.card-open {
+  min-height: 40px;
+}
+
+.step-kept {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.step-kept:focus {
+  outline: none;
+}
+
+.step-kept svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--success);
+}
+
+/* where the words of a card come from is there to be read, as in .explained */
+.step-card-form .muted,
+.flashcard .muted {
+  color: var(--ink-2);
+}
+
+.step-card-form,
+.step-card-form label {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.step-card-form label {
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.step-card-form textarea {
+  width: 100%;
+  font-family: var(--text);
+  font-size: calc(var(--fs-md) * var(--read));
+  line-height: 1.6;
+  field-sizing: content;
+  max-height: 50vh;
+}
+
+/* the lines of a card made from a step stay lines */
+.flashcard .front,
+.flashcard .back {
+  white-space: pre-line;
+}
+
+.card-open {
+  justify-self: center;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bar-h: 108px;
+  }
+
+  /* the words of a card grow by the learner's choice, and never go under the 16px of every field */
+  .step-card-form textarea {
+    font-size: max(16px, calc(var(--fs-md) * var(--read)));
+  }
+
+  /* what is offered is as wide as the bar, not as the field */
+  .jump {
+    position: static;
+    flex-basis: 0;
+    max-width: none;
+  }
+
+  .note .icon-btn,
+  .sugya-nav .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* what is shown on the daf: one line that slides sideways, so the bar leaves room to read */
+  .sugya-nav .toggles {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .sugya-nav .chip {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .by-list select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .by-list .small {
+    flex-basis: 100%;
+  }
+}

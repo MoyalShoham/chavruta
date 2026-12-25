@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
@@ -69,7 +69,10 @@ function json(body: unknown, status = 200) {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
 
 /** A paragraph by its whole text, though its words are separate elements (the dictionary). */
 const paragraph = (text: string) => (_: string, el: Element | null) =>
@@ -352,7 +355,7 @@ describe('Corpus dashboard', () => {
     expect(await screen.findByText('license CC-BY-NC is not open')).toBeInTheDocument()
     expect(screen.getByText('לא נכלל')).toBeInTheDocument()
     // learners' reports, over all the amudim: each opens the step it is about
-    await userEvent.click(await screen.findByRole('button', { name: 'Shabbat 2a שלב 2' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'שבת ב׳ ע״א שלב 2' }))
     expect(onOpen).toHaveBeenCalledWith('Shabbat 2a', 1)
   })
 })
@@ -441,11 +444,38 @@ describe('any daf of the Shas', () => {
     )
     expect(await screen.findByText(paragraph('מלתא אגב אורחיה'))).toBeInTheDocument()
     expect(screen.getByText('מספריא')).toBeInTheDocument()
-    expect(screen.getByText(/אינו חלק מהספרייה שנמדדה/)).toBeInTheDocument()
+    expect(screen.getByText(/אינו חלק מהספרייה של האתר, ואינו נסרק/)).toBeInTheDocument()
     expect(screen.getByText('William Davidson Edition - English')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('סוגיה')).toHaveValue('Arakhin 14a'))
     expect(screen.getByRole('option', { name: 'י״ד ע״א' })).toBeInTheDocument()
     await waitFor(() => expect(asked).toContain('/api/sugya?ref=Arakhin+14a'))
+  })
+
+  it('says where a daf from Sefaria comes from in plain words, in both languages', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(daf)
+        if (url.startsWith('/api/links')) return json({ ref: daf.ref, groups: {} })
+        return json([])
+      }),
+    )
+    for (const [lang, says] of [
+      ['he', 'אינו חלק מהספרייה של האתר'],
+      ['en', "not part of this site's library"],
+    ] as const) {
+      localStorage.setItem('chavruta-lang', lang)
+      render(
+        <I18nProvider>
+          <SugyaView initialRef="Arakhin 14a" onChavruta={() => undefined} />
+        </I18nProvider>,
+      )
+      expect(await screen.findByText(new RegExp(says))).toBeInTheDocument()
+      // how the library was tested is our business, not a learner's
+      expect(document.body.textContent).not.toMatch(/נמדד|measured/)
+      cleanup()
+    }
   })
 
   it('opens a clicked word in the dictionary, Jastrow only, and names what is not shown', async () => {

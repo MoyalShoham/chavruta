@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { daily } from './strings/daily'
 import { door } from './strings/door'
 import type { Lang } from './types'
 
@@ -72,8 +73,8 @@ const strings = {
     en: 'Not in the library: it is read from Sefaria, in openly licensed versions.',
   },
   fromSefariaDaf: {
-    he: 'הדף נקרא מספריא כשנפתח, במהדורות ברישיון פתוח בלבד. הוא אינו חלק מהספרייה שנמדדה, ואינו נסרק כששואלים שאלה.',
-    en: 'Read from Sefaria when opened, in openly licensed versions only. It is not part of the measured library, and is not searched when you ask a question.',
+    he: 'הדף נקרא מספריא כשנפתח, במהדורות ברישיון פתוח בלבד. הוא אינו חלק מהספרייה של האתר, ואינו נסרק כששואלים שאלה.',
+    en: "Read from Sefaria when opened, in openly licensed versions only. It is not part of this site's library, and is not searched when you ask a question.",
   },
   talmud: { he: 'תלמוד בבלי', en: 'Babylonian Talmud' },
   library: { he: 'הספרייה', en: 'Library' },
@@ -373,6 +374,7 @@ const strings = {
     en: '{left} of {total} free questions left',
   },
   ...door,
+  ...daily,
 } satisfies Record<string, Record<Lang, string>>
 
 export type Key = keyof typeof strings

@@ -53,6 +53,8 @@ COOKIE = "chavruta_session"
 CLIENT_HEADER = "X-Chavruta-Client"
 VIEWER_HEADER = "X-Chavruta-Viewer"
 REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
+#: the app's own name for a request, sent again with it when the answer was lost
+REQUEST_ID = r"^[A-Za-z0-9\-]{16,64}$"
 WEBHOOK_PATH = "/api/billing/paddle"
 OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
 PASSWORDS = ("password", "current", "new_password")
@@ -105,7 +107,7 @@ class AskIn(Body):
     mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
     #: made up by the client for each question, and the same when it sends that question again
-    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9\-]{16,64}$")
+    request_id: str | None = Field(default=None, pattern=REQUEST_ID)
 
 
 class NoteIn(Body):
@@ -113,11 +115,18 @@ class NoteIn(Body):
     body: str = Field(min_length=1, max_length=10_000)
 
 
+class NewNoteIn(NoteIn):
+    #: made up by the client for each note, and the same when it sends that note again
+    request_id: str | None = Field(default=None, pattern=REQUEST_ID)
+
+
 class CardIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     front: str = Field(min_length=1, max_length=1000)
     back: str = Field(min_length=1, max_length=2000)
     origin: str = Field(default="manual", pattern="^(manual|suggested)$")
+    # made from this step of the amud's anatomy, counted from 0; `ref` is then the step's line
+    step: int | None = Field(default=None, ge=0, le=99)
 
 
 class ReviewIn(Body):
@@ -284,6 +293,8 @@ def guarded(fn: Callable[[], Any]) -> Any:
         raise Problem(404, e.reason, str(e)) from e
     except services.ForbiddenError as e:
         raise Problem(403, "admin_only", str(e)) from e
+    except services.ConflictError as e:
+        raise Problem(409, e.reason, str(e)) from e
     except services.InvalidError as e:
         raise Problem(422, e.reason, str(e)) from e
 
@@ -625,10 +636,11 @@ def create_app(state: AppState) -> FastAPI:
     def sugya(
         ref: Annotated[str, Query(pattern=REF_PATTERN)], request: Request, viewer: Viewer, s: Db, st: State
     ) -> dict[str, Any]:
-        """A section with its translation, the commentaries on each segment, the user's notes, and
-        the lines they have had explained (line -> conversation, to open without a new question). A
-        daf of the Bavli the library does not hold is read from Sefaria ("source": "sefaria"): open
-        versions only, the ones passed over listed in "skipped"."""
+        """A section with its translation, the commentaries on each segment, the user's notes, the
+        lines they have had explained (line -> conversation, to open without a new question) and the
+        steps of its anatomy they keep as review cards. A daf of the Bavli the library does not hold
+        is read from Sefaria ("source": "sefaria"): open versions only, the ones passed over listed in
+        "skipped"."""
         ref = st.shas.normalize(ref) or ref
         with fetching(request, st, viewer, s):
             source, work, chunks, commentary, skipped = _daf_text(st, ref)
@@ -664,6 +676,7 @@ def create_app(state: AppState) -> FastAPI:
             "segments": list(segments.values()),
             "notes": services.notes(s, viewer, ref) if viewer else [],
             "explained": services.explained_lines(s, viewer, ref) if viewer else {},
+            "saved_steps": services.saved_steps(s, viewer, ref) if viewer else [],
             "previous": previous,
             "next": following,
             "attribution": _attribution([*chunks, *commentary]),
@@ -814,15 +827,15 @@ def create_app(state: AppState) -> FastAPI:
         return services.notes(s, user, ref)
 
     @app.post("/api/notes", status_code=201)
-    def add_note(body: NoteIn, user: Me, s: Db) -> dict[str, Any]:
-        result: dict[str, Any] = guarded(lambda: services.save_note(s, user, body.ref, body.body))
+    def add_note(body: NewNoteIn, user: Me, s: Db) -> dict[str, Any]:
+        result: dict[str, Any] = guarded(
+            lambda: services.add_note(s, user, body.ref, body.body, body.request_id)
+        )
         return result
 
     @app.put("/api/notes/{note_id}")
     def edit_note(note_id: int, body: NoteIn, user: Me, s: Db) -> dict[str, Any]:
-        result: dict[str, Any] = guarded(
-            lambda: services.save_note(s, user, body.ref, body.body, _id(note_id))
-        )
+        result: dict[str, Any] = guarded(lambda: services.edit_note(s, user, _id(note_id), body.body))
         return result
 
     @app.delete("/api/notes/{note_id}", status_code=204)
@@ -842,7 +855,7 @@ def create_app(state: AppState) -> FastAPI:
         if not held and body.ref.partition(":")[0] not in st.shas:  # a daf read from Sefaria
             raise Problem(422, "not_in_library", "that passage is not in the library")
         result: dict[str, Any] = guarded(
-            lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin)
+            lambda: services.add_card(s, user, body.ref, body.front, body.back, body.origin, body.step)
         )
         return result
 
