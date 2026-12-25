@@ -1,9 +1,10 @@
 import { ArrowRight, NotebookPen, Pencil, Search, StickyNote, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAccount } from '../account'
-import { api, del, post, put } from '../api'
+import { api, ApiError, del, newRequestId, post, put } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
+import { change, keep, type Change, type Kept } from '../notes'
 import { bookName, byPlace, placeLabel, placeOf, type Place as Where } from '../places'
 import { fill } from '../strings/daily'
 import type { Note } from '../types'
@@ -13,29 +14,28 @@ import { ErrorNotice } from './ErrorNotice'
 /**
  * A note, in the daf and in the list of notes: its text, changed in place, and deleted at once with
  * a way to take it back. The place it was deleted from keeps "undo" until the page is left, so no one
- * is asked "are you sure" about every note, and no timer runs out on them.
+ * is asked "are you sure" about every note, and no timer runs out on them. What became of it is kept by
+ * the screen it is on (notes.ts), since a search or another note can take this row away and back.
  */
 export function NoteItem({
-  note: given,
+  kept: { note, deleted, editing, undoId },
   onChange,
   lead,
 }: {
-  note: Note
-  /** the note as it now is; null once it is deleted */
-  onChange?: (now: Note | null) => void
+  kept: Kept
+  onChange: (now: Change) => void
   /** what stands before the text: where it was written */
   lead?: ReactNode
 }) {
   const { t, lang } = useI18n()
-  const [note, setNote] = useState(given)
-  const [mode, setMode] = useState<'shown' | 'editing' | 'deleted'>('shown')
-  const [draft, setDraft] = useState('')
+  const mode = deleted ? 'deleted' : editing ? 'editing' : 'shown'
+  const [draft, setDraft] = useState(note.body)
   const [busy, setBusy] = useState(false)
   const { failed, attempt, reset } = useAttempt()
   const id = useId()
-  useEffect(() => setNote(given), [given])
 
-  // each change takes away the button that made it: the focus goes to what stands in its place
+  // each change takes away the button that made it: the focus goes to what stands in its place, unless
+  // it went on to something else, like the search, while the server was asked
   const editButton = useRef<HTMLButtonElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
   const text = useRef<HTMLTextAreaElement>(null)
@@ -43,6 +43,7 @@ export function NoteItem({
   useLayoutEffect(() => {
     if (!moved.current) return
     moved.current = false
+    if (document.activeElement && document.activeElement !== document.body) return
     if (mode === 'shown') editButton.current?.focus()
     if (mode === 'deleted') undoButton.current?.focus()
     if (mode === 'editing') {
@@ -50,9 +51,9 @@ export function NoteItem({
       text.current?.setSelectionRange(draft.length, draft.length)
     }
   }, [mode])
-  const go = (to: typeof mode) => {
+  const change = (now: Change) => {
     moved.current = true
-    setMode(to)
+    onChange(now)
   }
 
   const run = (what: () => Promise<void>) => {
@@ -64,25 +65,27 @@ export function NoteItem({
   }
   const remove = () =>
     run(async () => {
-      await del(`/api/notes/${note.id}`)
-      go('deleted')
-      onChange?.(null)
+      try {
+        await del(`/api/notes/${note.id}`)
+      } catch (e) {
+        // there is no such note: it was deleted before, and that answer was lost on the way
+        if (!(e instanceof ApiError && e.status === 404)) throw e
+      }
+      change({ deleted: true, undoId: newRequestId() })
     })
   const undo = () =>
     run(async () => {
-      const back = await post<Note>('/api/notes', { ref: note.ref, body: note.body })
-      setNote(back)
-      go('shown')
-      onChange?.(back)
+      const back = { ref: note.ref, body: note.body, request_id: undoId }
+      change({ deleted: false, note: await post<Note>('/api/notes', back) })
     })
   const save = () =>
     run(async () => {
-      if (draft.trim() !== note.body) {
-        const now = await put<Note>(`/api/notes/${note.id}`, { ref: note.ref, body: draft.trim() })
-        setNote(now)
-        onChange?.(now)
-      }
-      go('shown')
+      const body = draft.trim()
+      const now =
+        body === note.body
+          ? note
+          : await put<Note>(`/api/notes/${note.id}`, { ref: note.ref, body })
+      change({ editing: false, note: now })
     })
   const error = failed && <ErrorNotice error={failed.error} onRetry={failed.again} />
   const place = placeLabel(note.ref, lang)
@@ -133,7 +136,7 @@ export function NoteItem({
             className="btn secondary"
             onClick={() => {
               reset()
-              go('shown')
+              change({ editing: false })
             }}
           >
             {t('cancel')}
@@ -158,7 +161,7 @@ export function NoteItem({
           onClick={() => {
             reset()
             setDraft(note.body)
-            go('editing')
+            change({ editing: true })
           }}
         >
           <Pencil size={16} aria-hidden="true" />
@@ -202,11 +205,8 @@ function search(entries: Entry[], typed: string): Entry[] {
 }
 
 /** One of the learner's notes on this screen; it keeps its place in the list after it is deleted. */
-interface Entry {
-  key: number
-  note: Note
+interface Entry extends Kept {
   place: Where
-  deleted: boolean
 }
 
 interface Group {
@@ -264,13 +264,18 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
   useEffect(() => {
     attempt(() =>
       api<Note[]>('/api/notes').then((notes) =>
-        setEntries(
-          notes.map((note) => ({ key: note.id, note, place: placeOf(note.ref), deleted: false })),
-        ),
+        setEntries(notes.map((note) => ({ ...keep(note), place: placeOf(note.ref) }))),
       ),
     )
   }, [])
   const found = useMemo(() => search(entries ?? [], typed), [entries, typed])
+  // A note does not leave from under the hand that changes it, whatever is searched for: it stays while
+  // its text is open, and after that until the search is typed again.
+  const [held, setHeld] = useState<number[]>([])
+  const shown = useMemo(() => {
+    const all = new Set(found)
+    return (entries ?? []).filter((e) => all.has(e) || e.editing || held.includes(e.key))
+  }, [entries, found, held])
 
   if (failed) return <ErrorNotice error={failed.error} onRetry={failed.again} />
   if (!entries) return <p className="muted">…</p>
@@ -282,11 +287,10 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
     )
 
   const count = found.filter((e) => !e.deleted).length
-  const changed = (key: number) => (now: Note | null) =>
-    setEntries(
-      (all) =>
-        all?.map((e) => (e.key !== key ? e : { ...e, note: now ?? e.note, deleted: !now })) ?? all,
-    )
+  const changed = (key: number) => (now: Change) => {
+    setHeld((keys) => [...keys, key])
+    setEntries((all) => all && change(all, key, now))
+  }
   const line = (e: Entry) =>
     e.place.line === null ? t('wholePlace') : `${t('line')} ${e.place.line}`
   /** the daf without its tractate, which stands over it: "ל״ז ע״ב" */
@@ -306,7 +310,10 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
         <input
           type="search"
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => {
+            setTyped(e.target.value)
+            setHeld([])
+          }}
           aria-label={t('findNote')}
           placeholder={t('findNoteHint')}
           dir={typed ? 'auto' : undefined}
@@ -322,7 +329,7 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
               ? t('oneNoteFound')
               : fill(t('notesFound'), { n: count }))}
       </p>
-      {grouped(found).map((g) => (
+      {grouped(shown).map((g) => (
         <section key={g.book} className="notes-book">
           <h2>
             <bdi>{(lang === 'he' && bookName(g.book)) || g.book}</bdi>
@@ -336,7 +343,7 @@ export function Notes({ onOpen }: { onOpen: (ref: string) => void }) {
                 {s.entries.map((e) => (
                   <li key={e.key}>
                     <NoteItem
-                      note={e.note}
+                      kept={e}
                       onChange={changed(e.key)}
                       lead={
                         <button

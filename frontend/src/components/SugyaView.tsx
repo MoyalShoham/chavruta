@@ -14,10 +14,11 @@ import { anatomyOf } from '../anatomy'
 import { fromApi, type AnatomyResponse } from '../anatomy/generated'
 import type { Anatomy } from '../anatomy/types'
 import { Personal, useAccount, useForget } from '../account'
-import { api, ApiError, post, query } from '../api'
+import { api, ApiError, newRequestId, post, query } from '../api'
 import { useArrival, type Arrival } from '../arrive'
 import { useAttempt } from '../errors'
 import { dirOf, useI18n } from '../i18n'
+import { add, change, merge, type Kept } from '../notes'
 import { placeLabel, sectionOf } from '../places'
 import { remember, remembered } from '../remember'
 import type { Card, Links, Note, Shas, Sugya, WorkInfo } from '../types'
@@ -60,7 +61,7 @@ function NoteEditor({
 }: {
   refName: string
   stops: Stops
-  onSaved: () => void
+  onSaved: (note: Note) => void
 }) {
   const { t } = useI18n()
   const [body, setBody] = useState('')
@@ -75,7 +76,12 @@ function NoteEditor({
     else if (wasOpen.current) opener.current?.focus({ preventScroll: true })
     wasOpen.current = open
   }, [open])
+  // the same words sent again, because no answer came, are the same note and not a second one
+  const sent = useRef<{ body: string; id: string } | null>(null)
+  const forgotten = useRef(0)
   useForget(() => {
+    forgotten.current += 1
+    sent.current = null
     setOpen(false)
     setBody('')
   })
@@ -91,14 +97,20 @@ function NoteEditor({
         {t('addNote')}
       </button>
     )
-  const save = () =>
+  const save = () => {
+    if (sent.current?.body !== body) sent.current = { body, id: newRequestId() }
+    const { id } = sent.current
+    const by = forgotten.current
     attempt(() =>
-      post<Note>('/api/notes', { ref: refName, body }).then(() => {
+      post<Note>('/api/notes', { ref: refName, body, request_id: id }).then((note) => {
+        if (forgotten.current !== by) return // whoever wrote it has left, and someone else may be here
+        sent.current = null
         setBody('')
         setOpen(false)
-        onSaved()
+        onSaved(note)
       }),
     )
+  }
   return (
     <Personal>
       <form
@@ -255,6 +267,8 @@ export function SugyaView({
     setArrival({ at: 'daf', quiet })
   }
   const [sugya, setSugya] = useState<Sugya | null>(null)
+  // of the daf on the page, with those that were deleted here
+  const [notes, setNotes] = useState<Kept[]>([])
   const [loading, setLoading] = useState(false)
   const [links, setLinks] = useState<Links | null>(null)
   const [linksFailed, setLinksFailed] = useState(false)
@@ -288,6 +302,13 @@ export function SugyaView({
       .then((s) => {
         if (!here()) return
         setSugya(s)
+        setNotes((all) =>
+          merge(
+            all.filter((k) => sectionOf(k.note.ref) === s.ref),
+            s.notes,
+            mine,
+          ),
+        )
         setError(null)
         if (s.ref !== r) setRef(s.ref) // a whole daf ("Arakhin 14") opens on its first amud
       })
@@ -325,6 +346,7 @@ export function SugyaView({
   // account is told of an anatomy leave the screen with them, and are read again for whoever is here.
   useForget(() => {
     setSugya((s) => s && { ...s, notes: [], explained: {}, saved_steps: [] })
+    setNotes([])
     setWritten((w) =>
       w?.review ? { ...w, review: { ...w.review, reviewedBy: null, reports: [] } } : w,
     )
@@ -638,7 +660,7 @@ export function SugyaView({
             {sugya.segments.map((seg) => {
               const he = seg.texts.find((x) => x.language === 'he')
               const en = seg.texts.find((x) => x.language === 'en')
-              const notes = guest ? [] : sugya.notes.filter((n) => n.ref === seg.ref)
+              const written = guest ? [] : notes.filter((k) => k.note.ref === seg.ref)
               const commentary = seg.commentary.filter(
                 (c) =>
                   ((c.work.startsWith('Rashi') && show.Rashi) ||
@@ -697,8 +719,15 @@ export function SugyaView({
                       </p>
                     ))}
                     <Personal>
-                      {notes.map((n) => (
-                        <NoteItem key={n.id} note={n} />
+                      {written.map((k) => (
+                        <NoteItem
+                          key={k.key}
+                          kept={k}
+                          onChange={(now) => {
+                            const at = reading.current
+                            setNotes((all) => change(all, k.key, { ...now, at }))
+                          }}
+                        />
                       ))}
                     </Personal>
                     <LineActions
@@ -712,7 +741,10 @@ export function SugyaView({
                           <NoteEditor
                             refName={seg.ref}
                             stops={stopped}
-                            onSaved={() => void load(ref)}
+                            onSaved={(note) => {
+                              const at = reading.current
+                              setNotes((all) => add(all, note, at))
+                            }}
                           />
                           <CardMaker refName={seg.ref} stops={stopped} />
                           <button

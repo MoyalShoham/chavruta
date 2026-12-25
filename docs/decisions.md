@@ -1079,7 +1079,14 @@ the texts in the repository is wider than its column. Anything longer breaks ins
   finds a note by its words or its place, written as a daf is written.
 - **Deleting asks nothing and can be undone.** The row stays, with "bring it back", until the page is
   left. A question before every deletion teaches people to press yes, and a message that disappears after
-  a few seconds runs out on whoever reads slowly or uses a screen reader.
+  a few seconds runs out on whoever reads slowly or uses a screen reader. The screen keeps the deleted
+  notes, not the row (`notes.ts`), so searching, saving another note or reading the daf again leaves them
+  as they are.
+- **A note does not leave while its text is open,** whatever is searched for: what is being written is
+  never lost to a search. Once it is saved it stays until the search is typed again.
+- **A lost answer is not a second note.** The app names each note it writes, as it does a question (§29),
+  and sends it again under the same name (`notes.request_id`, migration 0008). The server then answers with
+  the note it already wrote. A deletion that is tried again and finds no such note is a deletion.
 - **A note opens the daf at its line** (`/daf/Berakhot_37b:5`), and Back returns to the same search. What
   fills in above the line while the page loads does not push it away, until the learner's first touch.
   The search is kept in the browser's history with whose it is, so Back never shows it to someone else.

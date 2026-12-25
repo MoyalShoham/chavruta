@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { I18nProvider } from '../i18n'
+import { add, change, merge, type Kept } from '../notes'
 import type { Note } from '../types'
 import { json, serve, written } from './daily.server'
 
@@ -252,6 +253,231 @@ describe('a note', () => {
     await userEvent.click(await line.findByRole('button', { name: 'להחזיר אותה' }))
     expect(await line.findByText('לחזור לזה')).toBeInTheDocument()
     expect(state.notes.map((n) => [n.ref, n.body])).toEqual([['Arakhin 14a:1', 'לחזור לזה']])
+  })
+})
+
+const remove = (place: string) => screen.findByRole('button', { name: `מחיקה: ${place}` })
+const bringBack = () => screen.findByRole('button', { name: 'להחזיר אותה' })
+
+describe('a note and the search', () => {
+  const box = () => screen.getByRole('searchbox')
+  const rows = () => screen.queryAllByRole('listitem').length
+
+  it('is still deleted, with its way back, after a search hid it', async () => {
+    const { state } = serve({ notes: NOTES })
+    at('/notes')
+    app()
+    await userEvent.click(await remove('ברכות ל״ז ע״א, שורה 1'))
+    await bringBack()
+    await userEvent.type(box(), 'ערכין')
+    expect(rows()).toBe(1)
+    expect(screen.queryByText('ההערה נמחקה.')).toBeNull()
+    await userEvent.clear(box())
+    expect(rows()).toBe(4)
+    expect(screen.queryByText('דעת רבן גמליאל')).toBeNull()
+    expect(screen.getByText('ההערה נמחקה.')).toBeInTheDocument()
+    await userEvent.click(await bringBack())
+    expect(await screen.findByText('דעת רבן גמליאל')).toBeInTheDocument()
+    expect(state.notes.map((n) => n.body).sort()).toEqual(NOTES.map((n) => n.body).sort())
+  })
+
+  it('leaves the keyboard in the search when the answer to the deletion comes later', async () => {
+    let arrive: () => void = () => undefined
+    const late = new Promise<void>((done) => (arrive = done))
+    serve({ notes: NOTES, over: { 'DELETE /api/notes/2': () => late.then(() => json(null, 204)) } })
+    at('/notes')
+    app()
+    await userEvent.click(await remove('ברכות ל״ז ע״א, שורה 1'))
+    await userEvent.type(box(), 'ברכות')
+    arrive()
+    await bringBack()
+    expect(box()).toHaveFocus()
+    await userEvent.type(box(), ' לז ב')
+    expect(box()).toHaveValue('ברכות לז ב')
+  })
+
+  it('stays, with what is being written in it, whatever is searched for', async () => {
+    const { state } = serve({ notes: NOTES })
+    at('/notes')
+    app()
+    const edit = 'עריכה: ברכות ל״ז ע״ב, שורה 2'
+    await userEvent.click(await screen.findByRole('button', { name: edit }))
+    await userEvent.type(screen.getByRole('textbox', { name: edit }), ', ולשאול')
+    await userEvent.type(box(), 'ערכין')
+    expect(rows()).toBe(2)
+    expect(screen.getByRole('textbox', { name: edit })).toHaveValue('חביצא: לברר מה זה, ולשאול')
+    // the one that was found is what the search says it found
+    expect(document.querySelector('.notes-screen [role="status"]')).toHaveTextContent(
+      'נמצאה הערה אחת',
+    )
+    await userEvent.type(box(), ' פסחים')
+    expect(screen.getByText('אין הערה עם המילים האלה.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: edit })).toHaveValue('חביצא: לברר מה זה, ולשאול')
+    // once it is saved it does not leave from under the keyboard, until something else is searched for
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: edit })).toHaveFocus())
+    expect(state.notes.find((n) => n.id === 1)?.body).toBe('חביצא: לברר מה זה, ולשאול')
+    await userEvent.type(box(), '!')
+    expect(rows()).toBe(0)
+  })
+})
+
+describe('when the answer of the server is lost on the way', () => {
+  const again = () => screen.findByRole('button', { name: /לנסות שוב/ })
+
+  it('a note that was deleted is deleted, when it is tried again', async () => {
+    const { state, lost } = serve({ notes: NOTES })
+    at('/notes')
+    app()
+    lost.add('DELETE /api/notes/2')
+    await userEvent.click(await remove('ברכות ל״ז ע״א, שורה 1'))
+    const retry = await again()
+    expect(state.notes).toHaveLength(3)
+    await userEvent.click(retry)
+    expect(await screen.findByText('ההערה נמחקה.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.click(await bringBack())
+    expect(await screen.findByText('דעת רבן גמליאל')).toBeInTheDocument()
+    expect(state.notes).toHaveLength(4)
+  })
+
+  it('a note is brought back once, however many times it is tried, also after a search', async () => {
+    const { state, lost } = serve({ notes: NOTES })
+    at('/notes')
+    app()
+    await userEvent.click(await remove('ברכות ל״ז ע״א, שורה 1'))
+    lost.add('POST /api/notes')
+    await userEvent.click(await bringBack())
+    await again()
+    lost.add('POST /api/notes')
+    await userEvent.click(await again())
+    await waitFor(() => expect(lost.size).toBe(0))
+    await userEvent.type(screen.getByRole('searchbox'), 'ערכין')
+    await userEvent.clear(screen.getByRole('searchbox'))
+    await userEvent.click(await bringBack())
+    expect(await screen.findByText('דעת רבן גמליאל')).toBeInTheDocument()
+    expect(state.notes.filter((n) => n.ref === 'Berakhot 37a:1')).toHaveLength(1)
+    // deleted again, it is another request that brings it back
+    await userEvent.click(await remove('ברכות ל״ז ע״א, שורה 1'))
+    await userEvent.click(await bringBack())
+    expect(await screen.findByText('דעת רבן גמליאל')).toBeInTheDocument()
+    expect(state.notes.filter((n) => n.ref === 'Berakhot 37a:1')).toHaveLength(1)
+  })
+
+  it('a new note is written once; other words are another note', async () => {
+    const { state, lost } = serve()
+    at('/daf/Arakhin_14a')
+    app()
+    const line = within((await screen.findByText(/מלתא/)).closest('article')!)
+    const write = async (text: string) => {
+      await userEvent.click(line.getByRole('button', { name: /הערה$/ }))
+      await userEvent.type(line.getByRole('textbox'), text)
+      await userEvent.click(line.getByRole('button', { name: 'שמירה' }))
+    }
+    lost.add('POST /api/notes')
+    await write('לחזור לזה')
+    await userEvent.click(await again())
+    expect(await line.findByText('לחזור לזה')).toBeInTheDocument()
+    expect(state.notes).toHaveLength(1)
+    await write('לחזור לזה') // the same words on purpose
+    await waitFor(() => expect(state.notes).toHaveLength(2))
+    expect(await line.findAllByText('לחזור לזה')).toHaveLength(2)
+  })
+})
+
+describe('a note that was deleted on the daf', () => {
+  const open = async () => {
+    const server = serve({
+      notes: [
+        note(5, 'Arakhin 14a:1', 'הראשונה'),
+        note(6, 'Arakhin 14a:1', 'השנייה'),
+        note(7, 'Arakhin 14a:2', 'בשורה אחרת'),
+      ],
+      anatomies: { 'Arakhin 14a': written() },
+    })
+    at('/daf/Arakhin_14a')
+    app()
+    await screen.findByText('הראשונה')
+    const line = (n: number) => within(document.getElementById(`Arakhin 14a:${n}`)!)
+    await userEvent.click(line(1).getAllByRole('button', { name: /^מחיקה/ })[0]!)
+    await line(1).findByText('ההערה נמחקה.')
+    return { ...server, line }
+  }
+
+  it('can be brought back after another one was saved, and after the daf was read again', async () => {
+    const { state, asked, line } = await open()
+    await userEvent.click(line(1).getByRole('button', { name: 'הוספת הערה' }))
+    await userEvent.type(line(1).getByRole('textbox'), 'חדשה')
+    await userEvent.click(line(1).getByRole('button', { name: 'שמירה' }))
+    expect(await line(1).findByText('חדשה')).toBeInTheDocument()
+    expect(line(1).getByText('ההערה נמחקה.')).toBeInTheDocument()
+
+    // a step that was saved from another tab has the daf read again; a note from there comes with it
+    state.cards = [{ ref: 'Arakhin 14a:1', step: 0, id: 50 } as (typeof state.cards)[number]]
+    state.notes = [note(60, 'Arakhin 14a:2', 'מלשונית אחרת'), ...state.notes]
+    const readings = () => asked.filter((a) => a.startsWith('GET /api/sugya')).length
+    const before = readings()
+    await userEvent.click(await screen.findByRole('button', { name: 'שמירה לחזרה' }))
+    const form = screen.getByRole('textbox', { name: 'שאלה' }).closest('form')!
+    await userEvent.click(within(form).getByRole('button', { name: 'שמירה' }))
+    expect(await line(2).findByText('מלשונית אחרת')).toBeInTheDocument()
+    expect(readings()).toBe(before + 1)
+    expect(line(1).getByText('ההערה נמחקה.')).toBeInTheDocument()
+
+    await userEvent.click(line(1).getByRole('button', { name: 'להחזיר אותה' }))
+    expect(await line(1).findByText('הראשונה')).toBeInTheDocument()
+    const texts = ['חדשה', 'הראשונה', 'השנייה']
+    for (const text of texts) expect(line(1).getAllByText(text)).toHaveLength(1)
+    expect(state.notes.map((n) => n.body).sort()).toEqual(
+      [...texts, 'בשורה אחרת', 'מלשונית אחרת'].sort(),
+    )
+  })
+
+  it('is gone for good once the page is left', async () => {
+    const { line } = await open()
+    await userEvent.click(screen.getByRole('button', { name: 'העמוד הבא' }))
+    await waitFor(() => expect(document.getElementById('Arakhin 14b:1')).not.toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'העמוד הקודם' }))
+    expect(await screen.findByText('השנייה')).toBeInTheDocument()
+    expect(line(1).queryByText('ההערה נמחקה.')).toBeNull()
+  })
+})
+
+describe('the notes of a daf that is read again', () => {
+  const [a, b, c] = [note(1, 'x', 'a'), note(2, 'x', 'b'), note(3, 'x', 'c')]
+
+  it('are as the server has them, and the deleted ones stay in their place', () => {
+    const all = change(merge([], [a, b, c], 1), 2, { deleted: true, at: 1 })
+    const now = merge(all, [note(4, 'x', 'new'), { ...c, body: 'c!' }], 2)
+    expect(now.map((k) => [k.note.body, k.deleted])).toEqual([
+      ['new', false],
+      ['b', true], // 1 was deleted somewhere else
+      ['c!', false],
+    ])
+  })
+
+  it('are not put back by an answer that is older than what was done here', () => {
+    let all = merge([], [a, b, c], 1)
+    all = change(all, 1, { deleted: true, at: 2 })
+    all = change(all, 1, { deleted: false, note: note(9, 'x', 'a'), at: 2 })
+    all = change(all, 2, { note: { ...b, body: 'b!' }, at: 2 })
+    all = add(change(all, 3, { deleted: true, at: 2 }), note(10, 'x', 'new'), 2)
+    const bodies = (kept: Kept[]) => kept.map((k) => (k.deleted ? '-' : k.note.body))
+    expect(bodies(merge(all, [a, b, c], 2))).toEqual(['new', 'a', 'b!', '-'])
+    // the reading after it knows all of that, and what was changed since in another tab
+    const later = [note(10, 'x', 'new!'), note(9, 'x', 'a'), { ...b, body: 'b!!' }]
+    expect(bodies(merge(all, later, 3))).toEqual(['new!', 'a', 'b!!', '-'])
+  })
+
+  it('are not there twice when the one that was brought back was read before its answer came', () => {
+    const all = change(merge([], [a, b], 1), 1, { deleted: true, at: 1 })
+    const read = merge(all, [note(9, 'x', 'a'), b], 2)
+    expect(read.map((k) => k.note.id)).toEqual([9, 1, 2])
+    const back = change(read, 1, { deleted: false, note: note(9, 'x', 'a'), at: 2 })
+    expect(back.map((k) => [k.key, k.note.id])).toEqual([
+      [1, 9],
+      [2, 2],
+    ])
   })
 })
 

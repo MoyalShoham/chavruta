@@ -82,6 +82,7 @@ function server(
 ) {
   const state = { user: as ?? null }
   const asked: string[] = []
+  const written: (typeof NOTE)[] = []
   /** what a guest may read says that it was read as a guest */
   const read = async (body: unknown) => {
     const response = await json(body)
@@ -107,7 +108,10 @@ function server(
     if (path === '/api/shas') return read(shas)
     if (path === '/api/works') return read([])
     if (path === '/api/sugya')
-      return read({ ...sugya(ref), notes: state.user && ref === 'Berakhot 37b' ? [NOTE] : [] })
+      return read({
+        ...sugya(ref),
+        notes: state.user && ref === 'Berakhot 37b' ? [...written, NOTE] : [],
+      })
     if (path === '/api/links') return read({ ref, groups: {}, total: 0 })
     if (path === '/api/anatomy') return json({ detail: 'none', reason: 'no_anatomy' }, 404)
     if (path === '/api/words')
@@ -122,6 +126,12 @@ function server(
       })
     if (!state.user) return json({ detail: 'sign in first', reason: 'sign_in' }, 401)
     if (path === '/api/me') return json(state.user)
+    if (path === '/api/notes' && method === 'POST') {
+      const { ref, body } = JSON.parse(init?.body as string) as { ref: string; body: string }
+      const note = { ...NOTE, id: 11 + written.length, ref, body }
+      written.unshift(note)
+      return json(note, 201)
+    }
     return json([])
   })
   vi.stubGlobal('fetch', fetch)
@@ -663,6 +673,7 @@ describe('a failure in words', () => {
     await signIn(dialog)
     await waitFor(() => expect(saves()).toHaveLength(2))
     expect(document.getElementById('Berakhot 37b:1')).toBe(line)
+    expect(await within(line).findByText('לא לשכוח')).toBeInTheDocument()
     await settled()
     expect(saves()).toHaveLength(2)
     expect(window.location.pathname + window.location.search).toBe('/daf/Berakhot_37b?step=3')
@@ -1025,6 +1036,33 @@ describe('the password', () => {
     await waitFor(() => expect(screen.queryByText(NOTE.body)).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'ברכות ל״ז ע״ב' })).toBeInTheDocument()
     expect(header().getByRole('button', { name: 'כניסה' })).toBeInTheDocument()
+  })
+
+  it('keeps a note whose answer comes after its writer left off the screen of whoever is next', async () => {
+    const rivka: User = { ...sara, id: 6, username: 'rivka', display_name: 'Rivka' }
+    let arrive: () => void = () => undefined
+    const late = new Promise<void>((done) => (arrive = done))
+    const theirs = { ...NOTE, id: 12, body: 'לא לשכוח' }
+    window.history.replaceState(null, '', '/daf/Berakhot_37b')
+    server({ 'POST /api/notes': () => late.then(() => json(theirs, 201)) }, sara, rivka)
+    app()
+    await screen.findByText(NOTE.body)
+    const line = document.getElementById('Berakhot 37b:1')!
+    const add = () => within(line).getByRole('button', { name: 'הוספת הערה' })
+    await userEvent.click(add())
+    await userEvent.type(within(line).getByRole('textbox', { name: 'הוספת הערה' }), theirs.body)
+    await userEvent.click(within(line).getByRole('button', { name: 'שמירה' }))
+    await userEvent.click(screen.getByRole('button', { name: 'החשבון שלי' }))
+    await userEvent.click(screen.getByRole('button', { name: 'יציאה' }))
+    await userEvent.click(await header().findByRole('button', { name: 'כניסה' }))
+    await signIn(await screen.findByRole('dialog', { name: 'כניסה' }))
+    await within(line).findByText(NOTE.body)
+    await userEvent.click(add())
+    await userEvent.type(within(line).getByRole('textbox', { name: 'הוספת הערה' }), 'של רבקה')
+    arrive()
+    await settled()
+    expect(within(line).queryByText(theirs.body)).toBeNull()
+    expect(within(line).getByRole('textbox', { name: 'הוספת הערה' })).toHaveValue('של רבקה')
   })
 
   it('is chosen anew from a one-time link, whose token leaves the address at once', async () => {
