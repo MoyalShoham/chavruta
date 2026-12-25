@@ -37,7 +37,7 @@ def config(url: str) -> Config:
 def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
     cfg = config(empty_db)
     script = ScriptDirectory.from_config(cfg)
-    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(7, 0, -1)]
+    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(8, 0, -1)]
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models have something the migrations do not
 
@@ -149,6 +149,43 @@ def test_cards_keep_their_text_and_progress_when_steps_are_added_and_taken_back(
     engine.dispose()
 
 
+def test_notes_from_before_requests_had_names_are_kept_and_a_name_is_used_once(empty_db: str) -> None:
+    cfg = config(empty_db)
+    command.upgrade(cfg, "0007")
+    engine = create_engine(empty_db)
+    insert = (
+        "INSERT INTO notes (user_id, ref, body, created_at, updated_at{more})"
+        " SELECT id, 'Shabbat 2a:1', :body, now(), now(){value} FROM users"
+    )
+
+    def bodies() -> list[str]:
+        with engine.begin() as c:
+            return list(c.execute(text("SELECT body FROM notes ORDER BY id")).scalars())
+
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (username, display_name, role, password_hash, created_at, plan)"
+                " VALUES ('rivka', 'Rivka', 'LEARNER', 'hash', now(), 'free'),"
+                " ('dina', 'Dina', 'LEARNER', 'hash', now(), 'free')"
+            )
+        )
+        for body in ("one", "two"):
+            c.execute(text(insert.format(more="", value="")), {"body": body})
+    command.upgrade(cfg, "0008")
+    assert bodies() == ["one", "one", "two", "two"]
+    named = text(insert.format(more=", request_id", value=", 'a-request'"))
+    with engine.begin() as c:
+        c.execute(named, {"body": "named"})  # by each of the two: a name belongs to its account
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(named, {"body": "again"})
+    command.downgrade(cfg, "0007")
+    assert bodies() == ["one", "one", "two", "two", "named", "named"]
+    command.upgrade(cfg, "head")
+    command.check(cfg)
+    engine.dispose()
+
+
 def test_everything_survives_the_way_from_the_first_pilot_to_today_and_back_and_again(empty_db: str) -> None:
     """0004 is what a server that ran before the open door has. Whoever has to go back to that image goes
     back through all of the later migrations at once, with what was written since."""
@@ -197,6 +234,7 @@ def test_everything_survives_the_way_from_the_first_pilot_to_today_and_back_and_
         "INSERT INTO anatomy_reports (anatomy_id, user_id, step, body, resolved, created_at)"
         " SELECT a.id, u.id, 0, 'x', false, now() FROM anatomies a, users u",
         "UPDATE cards SET step = 3 WHERE id = (SELECT max(id) FROM cards)",
+        "UPDATE notes SET request_id = 'the-name-of-a-request'",
     )
     for _ in range(2):  # there and back, and there again
         run(*since)

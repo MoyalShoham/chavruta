@@ -557,18 +557,26 @@ def notes(s: Session, user: User, ref_prefix: str | None) -> list[dict[str, Any]
     return [_note(n) for n in s.scalars(q.limit(2000))]
 
 
-def save_note(s: Session, user: User, ref: str, body: str, note_id: int | None = None) -> dict[str, Any]:
+def add_note(s: Session, user: User, ref: str, body: str, request_id: str | None = None) -> dict[str, Any]:
+    """Writes a note. The app names each request (`request_id`) and sends it again under the same name when
+    its answer was lost: the note it wrote the first time is then the answer, and there is no second one."""
     if not body.strip():
         raise InvalidError("the note is empty")
-    if note_id is None:
-        n = Note(user_id=user.id, ref=ref, body=body)
-        s.add(n)
-    else:
-        found = s.get(Note, note_id)
-        if found is None or found.user_id != user.id:
-            raise NotFoundError("no such note")
-        n = found
-        n.body, n.updated_at = body, now()
+    stmt = pg_insert(Note).values(user_id=user.id, ref=ref, body=body, request_id=request_id)
+    n = s.scalar(stmt.on_conflict_do_nothing(index_elements=["user_id", "request_id"]).returning(Note))
+    if n is None:
+        n = s.scalars(select(Note).where(Note.user_id == user.id, Note.request_id == request_id)).one()
+    s.commit()
+    return _note(n)
+
+
+def edit_note(s: Session, user: User, note_id: int, body: str) -> dict[str, Any]:
+    if not body.strip():
+        raise InvalidError("the note is empty")
+    n = s.get(Note, note_id)
+    if n is None or n.user_id != user.id:
+        raise NotFoundError("no such note")
+    n.body, n.updated_at = body, now()
     s.commit()
     return _note(n)
 

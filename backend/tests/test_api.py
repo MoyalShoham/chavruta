@@ -787,6 +787,48 @@ def test_notes_crud_and_privacy(make: Callable[..., TestClient]) -> None:
     assert client.delete("/api/notes/99999999999", headers=H).status_code == 404
 
 
+def test_a_note_sent_again_because_its_answer_was_lost_is_written_once(
+    make: Callable[..., TestClient],
+) -> None:
+    client = make()
+    sign_in(client)
+
+    def mine(c: TestClient) -> list[int]:
+        return [n["id"] for n in c.get("/api/notes", params={"ref": "Berakhot 2b:3"}).json()]
+
+    note = {"ref": "Berakhot 2b:3", "body": "לברר", "request_id": uuid.uuid4().hex}
+    first = client.post("/api/notes", json=note, headers=H)
+    again = client.post("/api/notes", json=note, headers=H)
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert again.json() == first.json()
+    assert mine(client) == [first.json()["id"]]
+    # what was changed since is not put back by the late repetition
+    path = f"/api/notes/{first.json()['id']}"
+    assert client.put(path, json={**note, "body": "לברר היום"}, headers=H).json()["body"] == "לברר היום"
+    assert client.post("/api/notes", json=note, headers=H).json()["body"] == "לברר היום"
+    # another request is another note, and so is each one with no name, even with the same words
+    other = client.post("/api/notes", json={**note, "request_id": uuid.uuid4().hex}, headers=H).json()
+    unnamed = [
+        client.post("/api/notes", json={"ref": note["ref"], "body": note["body"]}, headers=H).json()
+        for _ in range(2)
+    ]
+    assert sorted(mine(client)) == sorted([first.json()["id"], other["id"], *(n["id"] for n in unnamed)])
+    # the name belongs to its account: the same one from someone else is their own note
+    admin = make()
+    sign_in(admin, "admin", ADMIN_PW)
+    theirs = admin.post("/api/notes", json={**note, "body": "of the admin"}, headers=H).json()
+    assert theirs["body"] == "of the admin" and theirs["id"] not in mine(client)
+    # a note that was deleted is written again when it is asked for again
+    assert client.delete(path, headers=H).status_code == 204
+    back = client.post("/api/notes", json=note, headers=H).json()
+    assert back["body"] == "לברר" and back["id"] != first.json()["id"]
+    # and the name has to look like one
+    assert client.post("/api/notes", json={**note, "request_id": "x"}, headers=H).status_code == 422
+    for c, ids in ((client, mine(client)), (admin, [theirs["id"]])):
+        for i in ids:
+            assert c.delete(f"/api/notes/{i}", headers=H).status_code == 204
+
+
 def test_a_nul_in_a_text_is_dropped_wherever_it_is_stored(make: Callable[..., TestClient]) -> None:
     """PostgreSQL cannot store one, and a paste may bring one along: it was a 500."""
     client = make()

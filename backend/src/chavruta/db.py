@@ -166,10 +166,14 @@ class ChunkRow(Base):
 
 class Note(Base):
     __tablename__ = "notes"
+    # the same request sent again writes nothing again; notes with no request are not equal to each other
+    __table_args__ = (UniqueConstraint("user_id", "request_id", name="uq_notes_user_id_request_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     ref: Mapped[str] = mapped_column(String(200), index=True)
     body: Mapped[str] = mapped_column(Text)
+    # the app's own name for the request that wrote it (services.add_note)
+    request_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

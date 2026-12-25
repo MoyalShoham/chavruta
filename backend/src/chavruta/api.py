@@ -53,6 +53,8 @@ COOKIE = "chavruta_session"
 CLIENT_HEADER = "X-Chavruta-Client"
 VIEWER_HEADER = "X-Chavruta-Viewer"
 REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
+#: the app's own name for a request, sent again with it when the answer was lost
+REQUEST_ID = r"^[A-Za-z0-9\-]{16,64}$"
 WEBHOOK_PATH = "/api/billing/paddle"
 OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
 PASSWORDS = ("password", "current", "new_password")
@@ -105,12 +107,17 @@ class AskIn(Body):
     mode: str = Field(default="ask", pattern="^(ask|chavruta|explain)$")
     anchor_ref: str | None = Field(default=None, pattern=REF_PATTERN)
     #: made up by the client for each question, and the same when it sends that question again
-    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9\-]{16,64}$")
+    request_id: str | None = Field(default=None, pattern=REQUEST_ID)
 
 
 class NoteIn(Body):
     ref: str = Field(pattern=REF_PATTERN)
     body: str = Field(min_length=1, max_length=10_000)
+
+
+class NewNoteIn(NoteIn):
+    #: made up by the client for each note, and the same when it sends that note again
+    request_id: str | None = Field(default=None, pattern=REQUEST_ID)
 
 
 class CardIn(Body):
@@ -820,15 +827,15 @@ def create_app(state: AppState) -> FastAPI:
         return services.notes(s, user, ref)
 
     @app.post("/api/notes", status_code=201)
-    def add_note(body: NoteIn, user: Me, s: Db) -> dict[str, Any]:
-        result: dict[str, Any] = guarded(lambda: services.save_note(s, user, body.ref, body.body))
+    def add_note(body: NewNoteIn, user: Me, s: Db) -> dict[str, Any]:
+        result: dict[str, Any] = guarded(
+            lambda: services.add_note(s, user, body.ref, body.body, body.request_id)
+        )
         return result
 
     @app.put("/api/notes/{note_id}")
     def edit_note(note_id: int, body: NoteIn, user: Me, s: Db) -> dict[str, Any]:
-        result: dict[str, Any] = guarded(
-            lambda: services.save_note(s, user, body.ref, body.body, _id(note_id))
-        )
+        result: dict[str, Any] = guarded(lambda: services.edit_note(s, user, _id(note_id), body.body))
         return result
 
     @app.delete("/api/notes/{note_id}", status_code=204)
