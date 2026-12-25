@@ -442,7 +442,8 @@ question, but not the question itself.
 - **Quiet words can be read:** the token for them (`--ink-3`) keeps the 4.5:1 of WCAG AA on every
   surface that words stand on, in both themes. A test reads the stylesheets and holds them to it.
 - **Phone layout:** the tabs move to a bottom bar within reach of the thumb, the question box sits
-  above it, and the conversation list folds behind a button.
+  above it, and the conversation list folds behind a button. Every field has letters of 16px, because an
+  iPhone zooms into a smaller one.
 - **Dark mode** follows the system until the learner picks one; the choice is kept in this browser.
 
 **How it was checked:** a script signs in to a local stack and photographs every screen in light,

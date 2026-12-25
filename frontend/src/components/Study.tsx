@@ -104,6 +104,7 @@ function Review({ onOpen }: { onOpen: Open }) {
           ) : (
             <button
               type="button"
+              className="btn"
               onClick={() => {
                 pressed.current = true
                 setRevealed(true)

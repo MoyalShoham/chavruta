@@ -295,8 +295,7 @@ button:disabled {
 
 .btn,
 form button[type='submit'],
-.grades button,
-.flashcard > button {
+.grades button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2295,6 +2294,13 @@ tr.disabled {
   .topbar {
     padding: 0 var(--s-4);
     gap: var(--s-3);
+  }
+
+  /* a font under 16px makes a phone zoom into the field */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 
   .topbar .mainnav {

@@ -455,14 +455,7 @@
     --bar-h: 108px;
   }
 
-  /* a font under 16px makes a phone zoom into the field */
-  .jump input,
-  .notes-find input,
-  .note-editing textarea,
-  .note-editor textarea {
-    font-size: 16px;
-  }
-
+  /* the words of a card grow by the learner's choice, and never go under the 16px of every field */
   .step-card-form textarea {
     font-size: max(16px, calc(var(--fs-md) * var(--read)));
   }
