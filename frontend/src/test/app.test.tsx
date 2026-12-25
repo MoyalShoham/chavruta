@@ -454,9 +454,12 @@ describe('any daf of the Shas', () => {
   it('says where a daf from Sefaria comes from in plain words, in both languages', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) =>
-        json(url === '/api/shas' ? shas : url.startsWith('/api/sugya') ? daf : []),
-      ),
+      vi.fn((url: string) => {
+        if (url === '/api/shas') return json(shas)
+        if (url.startsWith('/api/sugya')) return json(daf)
+        if (url.startsWith('/api/links')) return json({ ref: daf.ref, groups: {} })
+        return json([])
+      }),
     )
     for (const [lang, says] of [
       ['he', 'אינו חלק מהספרייה של האתר'],
