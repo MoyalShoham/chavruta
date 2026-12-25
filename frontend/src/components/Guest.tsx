@@ -1,5 +1,5 @@
 import { LockKeyhole, LogIn, NotebookPen } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useAccount } from '../account'
 import { useI18n, type Key } from '../i18n'
 import { BrandMark, EmptyState } from '../ui'
@@ -36,7 +36,7 @@ export function NeedsAccount({
   const { signIn, canSignUp, needsCode, billing } = useAccount()
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focus) button.current?.focus()
   }, [focus, need])
   return (
@@ -86,7 +86,7 @@ export function useNeedsAccount() {
     setNeed(null)
     pressed.current?.focus({ preventScroll: true })
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!guest && need) close()
   }, [guest])
   const stops: Stops = (kind, button) => {

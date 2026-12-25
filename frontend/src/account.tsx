@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { User } from './types'
 
 interface Account {
@@ -27,11 +27,11 @@ export const AccountContext = createContext<Account>({ user: null, refresh: () =
 export const useAccount = () => useContext(AccountContext)
 
 /** Calls `forget` when the person who was signed in is not any more (they left, or someone else signed
- * in over the same screen), so that nothing of theirs stays on it. */
+ * in over the same screen), so that nothing of theirs stays on it, not for one frame. */
 export function useForget(forget: () => void) {
   const id = useContext(AccountContext).user?.id
   const was = useRef(id)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (was.current !== undefined && was.current !== id) forget()
     was.current = id
   }, [id])

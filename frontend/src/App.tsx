@@ -13,7 +13,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AccountContext, Personal } from './account'
 import { api, ApiError, onClosed, onTakenForGuest } from './api'
 import { AccountPanel } from './components/Account'
@@ -173,11 +173,18 @@ export function App() {
     }
   }, [isOpen])
 
+  // Who is signed in is known from the moment their screen is up, and not a little after: what is
+  // refused in between is then the end of their session, and not a guest's.
+  useLayoutEffect(() => {
+    lastUser.current = user
+  }, [user])
+
   // Signing in or out can take away the button that had the focus: it goes back to the screen.
   const main = useRef<HTMLElement>(null)
+  const focusedFor = useRef(user)
   useEffect(() => {
-    const before = lastUser.current
-    lastUser.current = user
+    const before = focusedFor.current
+    focusedFor.current = user
     if (before === undefined || before?.id === user?.id) return // the first load moves nothing
     if (document.activeElement === document.body) main.current?.focus({ preventScroll: true })
   }, [user])
