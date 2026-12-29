@@ -1118,3 +1118,38 @@ and today's date. The list holds up to 2,000 notes.
 **Weak points:** a card holds the number of the step. If an anatomy is written again with other steps, the
 card opens the same amud at that number, which may be another step; it does say that something changed.
 Taking a step out of the review forgets its schedule.
+
+## 34. A privacy policy and terms, and code that does what they say
+
+**Chosen:**
+- **The approved words, as they are,** in one file (`frontend/src/legal.ts`), in Hebrew only. A
+  translation would be a second text to approve, so the English app shows the Hebrew one and says so.
+- **What the texts leave open is on the server, not here.** The date, the business number, the postal
+  address and the server's company are settings (`CHAVRUTA_LEGAL_*`), read from `GET /api/legal`. The
+  repository is public. The pilot does not start without them, so a page with a hole cannot go up.
+- **Off by default.** Someone who runs the app at home has no policy to show, and nothing of theirs is
+  deleted for being unused.
+- **Pages of their own,** open without an account and on Shabbat. Links open them in a new tab, so a form
+  that is half filled in stays.
+- **Consent is a box that starts empty, and the server refuses to open an account without it.** It is not
+  stored: with the policy on there is no other way to have an account, so the day the account was opened
+  is the day of the consent.
+- **12 months without a sign-in deletes an account,** with everything in it (`deletion.py`, once a day).
+  What counts is giving the password, or choosing a new one from a link. A session lasts 12 hours, so
+  whoever uses the app signs in again and again. Accounts from before the change count from the day of
+  the change (migration 0009): nobody knows when they last signed in, and the mistake is on the side of
+  keeping. The built-in accounts, admins and active subscribers are never deleted this way.
+- **The same statement looks and deletes,** so an account whose owner signs in at that moment is either
+  kept or was gone before, never half deleted.
+- **Two buttons:** a conversation, after a question, and the account, with its password. Unlike a note
+  (§32) neither can be brought back.
+- **Logs go to the system's journal,** which deletes by age. Docker's own files are limited by size only.
+  Files hold a day each and go after 29, so no line is older than 30.
+- **Backups are deleted a little before 14 days,** since the check runs once a day.
+
+**Weak points:**
+- Nobody is told before an inactive account is deleted: the app has no address of theirs.
+- There is no way yet to announce a change inside the app, which the policy promises for an important one.
+- The journal's setting is for the whole server. That is right for a server of its own, which the pilot
+  asks for.
+- If the daily backup keeps failing, the last good one is kept past its time, so that there is one.

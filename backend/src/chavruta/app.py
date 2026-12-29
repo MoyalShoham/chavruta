@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
+from chavruta import deletion
 from chavruta.answer import Chavruta, ReplayIndex
 from chavruta.answer import Settings as AnswerSettings
 from chavruta.api import AppState, create_app
@@ -91,4 +92,6 @@ def make() -> FastAPI:
         lock=threading.Lock(),
         paddle=paddle,
     )
+    if settings.legal:
+        deletion.start(sessions)
     return create_app(state)

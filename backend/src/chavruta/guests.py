@@ -29,6 +29,7 @@ OPEN: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/api/health"),
         ("GET", "/api/status"),
+        ("GET", "/api/legal"),  # the policy and the terms are read before signing up
         ("POST", "/api/session"),
         ("DELETE", "/api/session"),
         ("POST", "/api/signup"),

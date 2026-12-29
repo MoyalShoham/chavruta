@@ -4,6 +4,7 @@ tokens, so there is no signing secret to configure."""
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -73,6 +74,17 @@ class Settings(BaseSettings):
     #: With signup on: only someone who has this code may open an account. Unset, anyone may.
     signup_code: str | None = None
     signup_code_file: str | None = None
+    #: The pilot's privacy policy and terms of use (frontend/src/legal.ts), and what they promise: links
+    #: to them on every page, consent when signing up, and an account that nobody signed in to for 12
+    #: months is deleted (deletion.py). Off by default: they are written in the name of whoever runs the
+    #: pilot, and nothing is deleted from a server that did not say it would be.
+    legal: bool = False
+    #: What the two texts leave to be filled in on the server. They are shown on a public page, but do
+    #: not belong in a public repository.
+    legal_updated: date | None = None
+    legal_business_number: str | None = None
+    legal_postal_address: str | None = None
+    legal_hosting: str | None = None
     #: Reading without an account (guests.py): a daf with Rashi and Tosafot, its words in the dictionary,
     #: its connections, the Daf Yomi and every anatomy already written. Anything that calls the model,
     #: writes or is personal still needs one. Off, nothing opens before signing in.

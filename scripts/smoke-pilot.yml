@@ -1,6 +1,12 @@
-# For smoke-pilot.sh alone: ports that are free on a shared machine, in place of 80 and 443.
+# For smoke-pilot.sh alone: ports that are free on a shared machine, in place of 80 and 443, and no need
+# to install anything on it.
 services:
   caddy:
     ports: !override
       - "127.0.0.1:3280:80"
       - "127.0.0.1:3243:443"
+    volumes:
+      - type: bind
+        source: ./deploy/journald-chavruta.conf
+        target: /etc/chavruta-journald.conf
+        read_only: true

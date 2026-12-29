@@ -55,7 +55,7 @@ const SURFACES = ['bg', 'bg-tint', 'surface', 'surface-2', 'surface-sunk']
   .concat(['accent-soft', 'gold-soft', 'warn-soft', 'danger-soft', 'success-soft'])
   .map((name) => `--${name}`)
 const NO_WORDS = ['--border', '--border-strong', '--move', '--scrim']
-const OWN_WORDS = ['--accent', '--accent-hover', '--gold', '--an-a', '--an-b']
+const OWN_WORDS = ['--accent', '--accent-hover', '--gold', '--an-a', '--an-b', '--danger']
 
 it('knows every background of the stylesheets', () => {
   const used = [...plain.matchAll(/background(?:-color)?:\s*var\((--[\w-]+)\)/g)].map((m) => m[1]!)
@@ -80,6 +80,11 @@ describe.each(Object.entries(themes))('in the %s theme', (_, tokens) => {
     // its background is tinted with the color of the move, where quiet words would be too faint
     expect(rule(".an-move[aria-pressed='true'] .an-move-n").color).toBe('inherit')
     expect(rule(".an-move[aria-pressed='true']").color).toBe('var(--ink)')
+  })
+
+  it('the button that deletes for good can be read', () => {
+    const { color, background } = rule('.btn.danger')
+    expect(contrast(tokens, color!, background!)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('the line that says an explanation is not a source can be read', () => {

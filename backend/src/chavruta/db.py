@@ -22,6 +22,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
@@ -61,6 +62,10 @@ class User(Base):
     #: changed in the app is replaced only when the configured one changes (services.ensure_users).
     configured_hash: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    #: The last time a session was opened: by password, by signing up or by a reset link (retention.py).
+    last_sign_in_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, server_default=func.now()
+    )
     #: free | pro. A pro plan with plan_until in the past is free again (billing.py).
     plan: Mapped[str] = mapped_column(String(10), default=Tier.FREE.value, server_default=Tier.FREE.value)
     plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

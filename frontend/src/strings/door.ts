@@ -82,6 +82,40 @@ export const door = {
     he: 'שכחתם את הסיסמה? בקשו ממי שהזמין אתכם קישור לבחירת סיסמה חדשה.',
     en: 'Forgot your password? Ask whoever invited you for a link to choose a new one.',
   },
+  // ---- the privacy policy, the terms, and deleting (the texts themselves are in legal.ts) -------
+  legalTexts: { he: 'פרטיות ותנאים', en: 'Privacy and terms' },
+  privacyPolicy: { he: 'מדיניות פרטיות', en: 'Privacy policy' },
+  termsOfUse: { he: 'תנאי שימוש', en: 'Terms of use' },
+  inHebrew: { he: 'הנוסח בעברית.', en: 'This text is in Hebrew only.' },
+  errConsent: {
+    he: 'כדי לפתוח חשבון צריך לסמן את תיבת ההסכמה.',
+    en: 'To open an account, tick the consent box.',
+  },
+  aiCanErr: {
+    he: 'התשובה נכתבת בבינה מלאכותית ויכולה לטעות. בדקו במקור.',
+    en: 'The answer is written by AI and can be wrong. Check the source.',
+  },
+  deleteConversation: { he: 'מחיקת השיחה', en: 'Delete the conversation' },
+  deleteConversationSure: {
+    he: 'למחוק את השיחה? אי אפשר להחזיר אותה.',
+    en: 'Delete this conversation? It cannot be brought back.',
+  },
+  deleteAccount: { he: 'מחיקת החשבון', en: 'Delete the account' },
+  deleteAccountText: {
+    he: 'החשבון נמחק עם כל מה שבתוכו: השאלות והתשובות, ההערות, הכרטיסיות ותוכניות הלימוד. אי אפשר להחזיר אותו.',
+    en: 'The account is deleted with everything in it: questions and answers, notes, cards and study plans. It cannot be brought back.',
+  },
+  deleteAccountNow: { he: 'למחוק את החשבון שלי', en: 'Delete my account' },
+  accountDeleted: { he: 'החשבון נמחק.', en: 'The account was deleted.' },
+  errAccountKept: {
+    he: 'את החשבון הזה אי אפשר למחוק מכאן.',
+    en: 'This account cannot be deleted from here.',
+  },
+  errSubscriptionOpen: {
+    he: 'יש לחשבון מנוי פעיל. בטלו אותו קודם, ואז אפשר למחוק את החשבון.',
+    en: 'The account has an active subscription. Cancel it first, and then delete the account.',
+  },
+
   myAccount: { he: 'החשבון שלי', en: 'My account' },
   signedInAs: { he: 'שם המשתמש שלכם:', en: 'Your username:' },
   changePassword: { he: 'החלפת סיסמה', en: 'Change password' },

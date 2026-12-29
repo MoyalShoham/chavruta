@@ -10,8 +10,59 @@ import { PasswordField } from './PasswordField'
 /** The built-in learner account, which everyone who has its password uses. */
 const SHARED = 'learner'
 
-/** The signed-in person's account: sign out, and change the password. */
-export function AccountPanel({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
+/** Deletes the account and all that is in it. It takes the password, and a press of its own. */
+function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { failed, attempt } = useAttempt()
+  if (!open)
+    return (
+      <button type="button" className="link-btn" onClick={() => setOpen(true)}>
+        {t('deleteAccount')}
+      </button>
+    )
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    attempt(() =>
+      post('/api/account/delete', { password })
+        .finally(() => setBusy(false))
+        .then(onDeleted),
+    )
+  }
+  return (
+    <form className="account-form" onSubmit={submit} noValidate>
+      <h3>{t('deleteAccount')}</h3>
+      <p className="small">{t('deleteAccountText')}</p>
+      <PasswordField
+        label={t('currentPassword')}
+        value={password}
+        onChange={setPassword}
+        kind="current"
+      />
+      {failed && <ErrorNotice error={failed.error} />}
+      <button type="submit" className="btn danger" disabled={busy || !password}>
+        {t('deleteAccountNow')}
+      </button>
+      <button type="button" className="btn secondary" onClick={() => setOpen(false)}>
+        {t('cancel')}
+      </button>
+    </form>
+  )
+}
+
+/** The signed-in person's account: sign out, change the password, and delete it. */
+export function AccountPanel({
+  user,
+  onSignedOut,
+  onDeleted,
+}: {
+  user: User
+  onSignedOut: () => void
+  onDeleted: () => void
+}) {
   const { t } = useI18n()
   const [current, setCurrent] = useState('')
   const [chosen, setChosen] = useState('')
@@ -75,6 +126,7 @@ export function AccountPanel({ user, onSignedOut }: { user: User; onSignedOut: (
           {t('changePassword')}
         </button>
       </form>
+      {user.role !== 'ADMIN' && user.username !== SHARED && <DeleteAccount onDeleted={onDeleted} />}
     </div>
   )
 }

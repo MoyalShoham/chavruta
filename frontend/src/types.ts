@@ -36,6 +36,8 @@ export interface ClosedStatus {
   billing?: boolean
   /** dapim and ready anatomies can be read without an account */
   guest_reading?: boolean
+  /** it has a privacy policy and terms, which opening an account takes consent to */
+  legal?: boolean
 }
 
 /** An account as the admin's list shows it. */

@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
+import { useAccount } from '../account'
 import { ApiError, post } from '../api'
 import { useAttempt } from '../errors'
 import { useI18n } from '../i18n'
 import type { ClosedStatus, User } from '../types'
 import { BrandMark } from '../ui'
 import { ErrorNotice } from './ErrorNotice'
+import { LegalLinks, SignUpConsent } from './Legal'
 import { PasswordField } from './PasswordField'
 
 export function Closed({ status }: { status: ClosedStatus }) {
@@ -39,6 +41,7 @@ export function Closed({ status }: { status: ClosedStatus }) {
         </p>
       )}
       {status.source === 'fallback' && <p className="muted">{t('timesFallback')}</p>}
+      {status.legal && <LegalLinks />}
     </main>
   )
 }
@@ -70,17 +73,23 @@ export function Login({
   returning?: boolean
 }) {
   const { t } = useI18n()
+  const { legal = false } = useAccount()
   const [creating, setCreating] = useState(false)
   // on a server where anyone signs up, the built-in learner account is not the one to suggest
   const [username, setUsername] = useState(canSignUp ? '' : 'learner')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const { failed, attempt, reset } = useAttempt()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
+    if (creating && legal && !consent) {
+      attempt(() => Promise.reject(new ApiError(422, 'consent is needed', null, 'consent')))
+      return
+    }
     setBusy(true)
     const name = username.trim().toLowerCase()
     attempt(() =>
@@ -90,6 +99,7 @@ export function Login({
             password,
             display_name: displayName,
             ...(needsCode && { code }),
+            ...(legal && { consent }),
           }).catch((err: unknown) => {
             // the one thing this route refuses with 403, whether or not it says why
             if (err instanceof ApiError && err.status === 403)
@@ -153,6 +163,7 @@ export function Login({
         </label>
       )}
       {creating && <p className="muted small">{t('signUpHint')}</p>}
+      {creating && legal && <SignUpConsent given={consent} onChange={setConsent} />}
       {failed && <ErrorNotice error={failed.error} />}
       <button type="submit" disabled={busy}>
         {title}

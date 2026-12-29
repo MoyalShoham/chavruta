@@ -840,11 +840,18 @@ footer {
   overflow-y: auto;
 }
 
-.history li button {
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.history .entry {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  width: 100%;
   padding: var(--s-2) var(--s-2);
   border: none;
   border-radius: var(--r-sm);
@@ -854,23 +861,23 @@ footer {
   text-align: start;
 }
 
-.history li button span {
+.history .entry span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.history li button svg {
+.history .entry svg {
   flex: none;
   color: var(--ink-3);
 }
 
-.history li button:hover {
+.history .entry:hover {
   background: var(--surface-sunk);
   color: var(--ink);
 }
 
-.history li button.current {
+.history .entry.current {
   background: var(--accent-soft);
   color: var(--accent-text);
   font-weight: 550;

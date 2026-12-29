@@ -44,6 +44,7 @@ READS = {
 OPEN = {
     ("GET", "/api/health"),
     ("GET", "/api/status"),
+    ("GET", "/api/legal"),
     ("POST", "/api/session"),
     ("DELETE", "/api/session"),
     ("POST", "/api/signup"),

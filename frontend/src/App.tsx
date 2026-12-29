@@ -24,6 +24,7 @@ import { Corpus } from './components/Corpus'
 import { Dialog } from './components/Dialog'
 import { ErrorNotice } from './components/ErrorNotice'
 import { GuestHome, GuestNotes, NeedsAccount, SignedOut } from './components/Guest'
+import { LegalLinks, LegalText } from './components/Legal'
 import { Notes } from './components/Notes'
 import { PlanButton } from './components/Plan'
 import { ResetPassword } from './components/ResetPassword'
@@ -33,6 +34,7 @@ import { SugyaView } from './components/SugyaView'
 import { isReason } from './errors'
 import { useDisplay } from './display'
 import { useI18n } from './i18n'
+import { legalPage } from './legal'
 import { useOverlay } from './overlay'
 import { sectionOf } from './places'
 import { isReset } from './reset'
@@ -64,6 +66,11 @@ const ICONS: Record<Tab, LucideIcon> = {
 }
 
 export function App() {
+  const [page] = useState(legalPage)
+  return page ? <LegalText page={page} /> : <Screens />
+}
+
+function Screens() {
   const { t, lang, setLang } = useI18n()
   const { shown: theme, setTheme } = useDisplay()
   const [status, setStatus] = useState<ClosedStatus | null>(null)
@@ -122,7 +129,8 @@ export function App() {
     void check()
     // Every minute normally; every few seconds while the API is still starting up.
     const timer = window.setInterval(check, starting === 'no' ? 60_000 : 5_000)
-    const off = onClosed(setStatus)
+    // a refusal says when the app opens again, and nothing about this server
+    const off = onClosed((s) => setStatus((was) => ({ ...s, legal: !!(s.legal ?? was?.legal) })))
     return () => {
       window.clearInterval(timer)
       off()
@@ -141,11 +149,13 @@ export function App() {
   wasExpired.current = expired
   const away = expired === 'found'
   const [session, setSession] = useState(0)
+  const [deleted, setDeleted] = useState(false)
   const lastUser = useRef(user)
   /** Someone is signed in: here, or in another tab of this browser, where it can be someone else. */
   const signedIn = (u: User) => {
     if (lastUser.current?.id !== u.id) setAnchor(null)
     setUser(u)
+    setDeleted(false)
     setExpired(false)
     setSession((n) => n + 1)
     overlay.close()
@@ -219,6 +229,13 @@ export function App() {
   const canSignUp = !!status?.signup
   const needsCode = !!status?.signup_code
   const signIn = () => overlay.open('signIn')
+  const signedOut = () => {
+    overlay.close()
+    setAnchor(null)
+    setUser(null)
+    setExpired(false)
+    setSession((n) => n + 1)
+  }
 
   /** Opens a daf from another screen: at its beginning, at the line its ref names, or at a step. */
   const open = (ref: string, at?: number, andPlay = false) => {
@@ -272,6 +289,7 @@ export function App() {
         canSignUp,
         needsCode,
         billing: !!status?.billing,
+        legal: !!status?.legal,
       }}
     >
       <div className="app">
@@ -334,6 +352,11 @@ export function App() {
           <p className="notice offline" role="status">
             <WifiOff size={16} aria-hidden="true" />
             {t('offlineNow')}
+          </p>
+        )}
+        {deleted && (
+          <p className="notice" role="status">
+            {t('accountDeleted')}
           </p>
         )}
         {expired && !hidden && (
@@ -421,6 +444,7 @@ export function App() {
           {lang === 'he'
             ? 'חברותא היא שותפה ללימוד ואינה פוסקת הלכה. לשאלות למעשה יש לפנות לרב. הטקסטים מספריא, ברישיון פתוח.'
             : 'Chavruta is a study partner, not a posek. For practical questions, ask a rabbi. Texts from Sefaria, openly licensed.'}
+          {status?.legal && <LegalLinks />}
         </footer>
         {showNav && (
           <nav className="bottomnav" aria-label="main (mobile)">
@@ -436,12 +460,10 @@ export function App() {
           <Dialog label={t('myAccount')} onClose={overlay.close}>
             <AccountPanel
               user={user}
-              onSignedOut={() => {
-                overlay.close()
-                setAnchor(null)
-                setUser(null)
-                setExpired(false)
-                setSession((n) => n + 1)
+              onSignedOut={signedOut}
+              onDeleted={() => {
+                signedOut()
+                setDeleted(true)
               }}
             />
           </Dialog>
