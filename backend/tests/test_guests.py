@@ -92,8 +92,8 @@ def routes(client: TestClient) -> set[tuple[str, str]]:
 
 def visit(client: TestClient, method: str, path: str) -> httpx2.Response:
     url = path
-    for name in ("conversation_id", "note_id", "card_id", "plan_id", "work_id", "report_id"):
-        url = url.replace("{" + name + "}", "1")
+    for name in ("conversation", "note", "card", "plan", "work", "report", "announcement"):
+        url = url.replace("{" + name + "_id}", "1")
     url = url.replace("{username}", "learner")
     assert "{" not in url, f"give the test a value for {path}"
     params = READS.get((method, path), {})
