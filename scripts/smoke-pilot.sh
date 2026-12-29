@@ -9,7 +9,7 @@ export CHAVRUTA_CORPUS=demo CHAVRUTA_WEB_PORT=3298 CHAVRUTA_LLM_MODE=replay
 export CHAVRUTA_HOST=localhost CHAVRUTA_SIGNUP_CODE=smoke-code CHAVRUTA_MODEL_BUDGET_PER_MONTH=1
 export CHAVRUTA_LEGAL_UPDATED=2027-01-01 CHAVRUTA_LEGAL_BUSINESS_NUMBER='עוסק 000'
 export CHAVRUTA_LEGAL_POSTAL_ADDRESS='1 Test St, Testville' CHAVRUTA_LEGAL_HOSTING='Test Host'
-export CHAVRUTA_SECRETS_DIR=./secrets-smoke
+export CHAVRUTA_SECRETS_DIR=./secrets-smoke CHAVRUTA_BACKUP_COPY=/a-second-disk # smoke-pilot.yml puts a tmpfs there
 cleanup() {
   docker compose logs --tail 40 api caddy web backup || true
   docker compose down -v >/dev/null 2>&1 || true
@@ -81,4 +81,29 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 docker compose exec -T backup sh -c 'test ! -e /backups/chavruta-old.sql.gz && test -e /backups/chavruta-kept.sql.gz'
+# With a second disk (a tmpfs here), the backup is there too.
+docker compose exec -T backup sh -c 'gzip -dc /copy/chavruta-*.sql.gz | grep -q "PostgreSQL database dump complete"'
+
+# On a computer at home: the same pilot, with Cloudflare's tunnel in place of the open ports. There is no
+# account here, so a request is sent as the tunnel would send it, from inside its network.
+export COMPOSE_FILE=$COMPOSE_FILE:docker-compose.tunnel.yml CHAVRUTA_TUNNEL_TOKEN=not-a-token
+docker compose up -d --scale cloudflared=0
+[ -z "$(docker port "$(docker compose ps -q caddy)")" ] # nothing is open
+visit() { # visit SCHEME PATH: prints the HTTP status, and where it leads
+  docker compose exec -T web curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: localhost' \
+    -H "X-Forwarded-Proto: $1" -H 'CF-Connecting-IP: 203.0.113.7' -H 'X-Forwarded-For: 198.51.100.9' "http://caddy$2"
+}
+for _ in $(seq 1 30); do
+  if [ "$(visit https '/api/status?through=tunnel')" = '200 ' ]; then break; fi
+  sleep 1
+done
+[ "$(visit https '/api/status?through=tunnel')" = '200 ' ]
+[ "$(visit http /daf/Berakhot_2a)" = '308 https://localhost/daf/Berakhot_2a' ]
+# The visitor is who Cloudflare says, not who the visitor says.
+docker compose logs web | grep 'through=tunnel' >/tmp/smoke-tunnel.log
+grep -q '| 203\.0\.113\.7 - ' /tmp/smoke-tunnel.log
+if grep -qF 198.51.100.9 /tmp/smoke-tunnel.log; then echo "a visitor chose their own address"; exit 1; fi
+# cloudflared reads the token it is given (and refuses this one).
+refused=$(timeout 60 docker compose run --rm --no-deps -T cloudflared 2>&1 || true)
+if ! grep -qi 'token is not valid' <<<"$refused"; then echo "$refused"; exit 1; fi
 echo "pilot smoke test passed"

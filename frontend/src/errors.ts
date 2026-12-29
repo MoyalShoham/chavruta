@@ -74,7 +74,11 @@ function byStatus(status: number): string | null {
   if (status === 402) return 'quota'
   if (status === 404) return 'not_found'
   if (status === 400 || status === 413 || status === 422) return 'invalid'
+  // Cloudflare's own, in front of a server at home: 524 is an answer that takes more than it waits for,
+  // which is still being written; the rest of the 52x, and 530, are a server it cannot reach.
+  if (status === 524) return 'still_answering'
   if (status === 502 || status === 503 || status === 504) return 'server_down'
+  if (status >= 520 && status <= 530) return 'server_down'
   return null
 }
 

@@ -79,9 +79,13 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
     entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      CHAVRUTA_BACKUP_COPY: ${CHAVRUTA_BACKUP_COPY:-}
     volumes:
       - ./deploy/backup.sh:/backup.sh:ro
       - ./backups:/backups
+      # A folder on another disk, for a second copy of each. Left out, there is none.
+      - ${CHAVRUTA_BACKUP_COPY:-./backups}:/copy
       - ${CHAVRUTA_SECRETS_DIR:-./secrets}:/secrets:ro
 
 networks:

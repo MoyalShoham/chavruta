@@ -303,9 +303,12 @@ down there, and closing the app on that day is up to you.
 
 Someone who forgot their password asks you for a [one-time link](#passwords).
 
-The backups are on the same disk as the database, so copy them elsewhere now and then (`scp`), or turn
-on your provider's backups. The policy says that what was deleted leaves the backups within 14 days, so
-those copies must not be kept for longer either. A restored backup also brings back what was deleted
+The backups are on the same disk as the database, so one broken disk takes both. Give them a second one:
+set `CHAVRUTA_BACKUP_COPY` to a folder on another disk, and each backup is copied there and deleted there
+at the same age. `docker compose logs backup` says `NO SECOND COPY` when that disk is not mounted; mount
+it and run `docker compose restart backup`. Or copy them elsewhere now and then (`scp`), or turn on your
+provider's backups. The policy says that what was deleted leaves the backups within 14 days, so copies
+you make yourself must not be kept for longer either. A restored backup also brings back what was deleted
 since it was made: delete again the accounts whose owners had asked for it. (Inactive ones go by
 themselves.) To restore one, stop the API, load it, and start again; it replaces what
 is in the database:
@@ -315,6 +318,65 @@ docker compose stop api
 gzip -dc backups/chavruta-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -q -U chavruta chavruta
 docker compose up -d
 ```
+
+### On a computer at home
+
+An old laptop can be the server. [`docker-compose.tunnel.yml`](../docker-compose.tunnel.yml) goes on top
+of the pilot and replaces the open ports with a
+[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/): the laptop calls out to Cloudflare, and
+visitors come in through that connection. Nothing is opened in the router, and it works when the home's
+address changes.
+
+**1. The computer.** 8 GB of memory, 40 GB of disk, [Ubuntu Server](https://ubuntu.com/download/server)
+and [Docker](https://docs.docker.com/engine/install/ubuntu/). A laptop sleeps when its lid is closed,
+unless told otherwise:
+
+```bash
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitch=ignore\n' | sudo tee /etc/systemd/logind.conf.d/lid.conf
+sudo systemctl restart systemd-logind
+```
+
+**2. Is it fast enough?** Find out before you buy a domain or open an account: this needs no domain, no
+key and no `.env`. It runs the search on ten questions from the evaluation and prints how long each waited
+for its sources, before Claude starts to write.
+
+```bash
+git clone https://github.com/MoyalShoham/chavruta && cd chavruta
+sudo docker compose build api   # downloads a few GB
+sudo docker compose run --rm --no-deps api python -m chavruta.evaluation latency --depths 20
+```
+
+Look at the median. A question that also looks things up on Sefaria is ranked twice, so it waits about
+twice that. Cloudflare gives up on an answer that has not come within
+[125 seconds](https://developers.cloudflare.com/fundamentals/reference/connection-limits/), and Claude's
+writing is inside them too. The app then says that the question is still being answered, and asking again
+brings the answer that was kept.
+
+**3. The domain and the tunnel.** In Cloudflare's dashboard:
+
+1. [Add the domain](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) on the Free plan,
+   and give the company you bought it from the two nameservers that Cloudflare shows.
+2. Under Networking > Tunnels, [create a tunnel](https://developers.cloudflare.com/tunnel/get-started/).
+   Of the command it shows you need only the token, the long string at its end. Whoever has the token can
+   receive your visitors, so it goes in `.env` and nowhere else.
+3. Add a route to it, of the type Published application: your domain, and the service `http://caddy:80`.
+4. The policy says that there is one cookie and that visits are not counted. Cloudflare can add both, so
+   leave Bot Fight Mode off (it sets a cookie) and disable Web Analytics for the domain.
+
+**4. The pilot,** as above, with these two lines in `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.pilot.yml:docker-compose.tunnel.yml
+CHAVRUTA_TUNNEL_TOKEN=...
+```
+
+The policy's line about the server's company says that the app, the data and the backups are with it. At
+home they are with you, and Cloudflare passes the traffic, so change that line in
+`frontend/src/legal.ts` before anyone is let in.
+
+While the laptop is off or offline, visitors get an error page of Cloudflare's. `docker compose pull`
+followed by `docker compose up -d` brings a newer `cloudflared`, now and then.
 
 ### Updating
 
@@ -414,7 +476,8 @@ backend, as [`frontend/nginx.conf`](../frontend/nginx.conf) does.
 
 The slow step is the cross-encoder reranker (`BAAI/bge-reranker-v2-m3`), which scores 20 passages
 per question. Measured times, from question to reranked sources: 0.14 s on a desktop GPU, about
-3 s on a 20-core desktop CPU, and more on a small VPS. The Docker image installs CPU PyTorch. For
+3 s on a 20-core desktop CPU, and more on a small VPS. To time it on yours, see
+[On a computer at home](#on-a-computer-at-home). The Docker image installs CPU PyTorch. For
 a GPU, run the backend [without Docker](#without-docker), where uv installs the CUDA wheels on
 Windows and MPS works on macOS, or adapt `backend/Dockerfile` to a CUDA base image.
 

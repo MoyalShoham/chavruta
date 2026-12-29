@@ -44,4 +44,7 @@ curl -fsS -b "$jar" "$base/api/shas" | grep -q Niddah  # the list of tractates s
 code=$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -H 'Content-Type: application/json' \
   -d '{"ref":"Berakhot 2a:1","body":"x"}' "$base/api/notes")
 [ "$code" = 403 ]
+# The search can be timed with what the image holds: no database, no key and no network.
+timed=$(docker compose run --rm --no-deps -T api python -m chavruta.evaluation latency --n 1 --depths 2)
+grep -q 'cpu depth 2: median' <<<"$timed"
 echo "smoke test passed"

@@ -990,6 +990,14 @@ describe('a failure in words', () => {
     expect(explain(new Error('x'))).toMatchObject({ key: 'errUnknown', retry: true })
   })
 
+  it('knows an answer that outlasted the proxy from a server it cannot reach', () => {
+    const page = (code: number) => explain(new ApiError(code, '<html>', null, null))
+    expect(page(524)).toMatchObject({ key: 'errStillAnswering', retry: true })
+    for (const code of [502, 521, 523, 530]) {
+      expect(page(code)).toMatchObject({ key: 'errServerDown', retry: true })
+    }
+  })
+
   it('has every sentence in Hebrew and in English', () => {
     for (const [key, text] of Object.entries(door)) {
       expect(text.he, key).toMatch(/[א-ת]/)
