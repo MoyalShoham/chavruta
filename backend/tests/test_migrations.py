@@ -40,7 +40,7 @@ def config(url: str) -> Config:
 def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
     cfg = config(empty_db)
     script = ScriptDirectory.from_config(cfg)
-    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(9, 0, -1)]
+    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(10, 0, -1)]
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models have something the migrations do not
 

@@ -324,3 +324,44 @@ a.brand {
 .history .sure p {
   flex-basis: 100%;
 }
+
+/* ---- what the admin announces ------------------------------------------------------------------- */
+
+.notice.announcement {
+  margin: var(--s-3) var(--s-4) 0;
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.notice.announcement.closing {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+.announced {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.announce {
+  display: grid;
+  gap: var(--s-3);
+  margin-block-start: var(--s-3);
+}
+
+.announce label {
+  display: grid;
+  gap: 6px;
+}
+
+.announce label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.announce [type='date'],
+.announce [type='submit'] {
+  justify-self: start;
+}

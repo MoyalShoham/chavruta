@@ -19,6 +19,7 @@ import { api, ApiError, onClosed, onTakenForGuest } from './api'
 import type { Arrival } from './arrive'
 import { AccountPanel } from './components/Account'
 import { Accounts } from './components/Accounts'
+import { Announce, Announcements } from './components/Announcements'
 import { Ask } from './components/Ask'
 import { Corpus } from './components/Corpus'
 import { Dialog } from './components/Dialog'
@@ -117,6 +118,8 @@ function Screens() {
 
   // no answer from the API: it is still starting, or there is no connection
   const [starting, setStarting] = useState<'no' | 'loading' | 'offline'>('no')
+  // asks at once, when the admin has just announced something
+  const [asks, setAsks] = useState(0)
 
   useEffect(() => {
     const check = () =>
@@ -135,7 +138,7 @@ function Screens() {
       window.clearInterval(timer)
       off()
     }
-  }, [starting])
+  }, [starting, asks])
 
   const isOpen = status !== null && !status.closed
   const [userError, setUserError] = useState<unknown>(null)
@@ -227,6 +230,7 @@ function Screens() {
   // a screen that is all theirs gives way to a word on it; the daf only loses what is theirs
   const hidden = away && tab !== 'learn' && !resetting
   const canSignUp = !!status?.signup
+  const announced = status?.announcements ?? []
   const needsCode = !!status?.signup_code
   const signIn = () => overlay.open('signIn')
   const signedOut = () => {
@@ -354,6 +358,8 @@ function Screens() {
             {t('offlineNow')}
           </p>
         )}
+        {/* once it is known who is here, and so what they have read */}
+        {(user !== undefined || userError !== null) && <Announcements all={announced} />}
         {deleted && (
           <p className="notice" role="status">
             {t('accountDeleted')}
@@ -433,7 +439,12 @@ function Screens() {
                 )}
                 {tab === 'study' && <Study onOpen={open} />}
                 {tab === 'notes' && <Notes onOpen={open} />}
-                {tab === 'corpus' && user.role === 'ADMIN' && <Accounts />}
+                {tab === 'corpus' && user.role === 'ADMIN' && (
+                  <>
+                    <Announce all={announced} onChanged={() => setAsks((n) => n + 1)} />
+                    <Accounts />
+                  </>
+                )}
                 {tab === 'corpus' && <Corpus onOpen={open} />}
               </Personal>
             )}

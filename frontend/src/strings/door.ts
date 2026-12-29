@@ -183,6 +183,32 @@ export const door = {
   copyLink: { he: 'העתקת הקישור', en: 'Copy the link' },
   copied: { he: 'הועתק', en: 'Copied' },
 
+  // ---- what the admin announces to everyone ---------------------------------------------------
+  announcement: { he: 'הודעה', en: 'Announcement' },
+  closesOn: { he: 'חברותא תיסגר ב-{day}.', en: 'Chavruta closes on {day}.' },
+  closesCopy: {
+    he: 'עד אז אפשר להעתיק מכאן את ההערות שלכם.',
+    en: 'Until then you can copy your notes from here.',
+  },
+  gotIt: { he: 'קראתי', en: 'Got it' },
+  announceTitle: { he: 'הודעה לכולם', en: 'An announcement to everyone' },
+  announceHint: {
+    he: 'ההודעה מופיעה בראש כל מסך, גם למי שקורא בלי חשבון, עד שתסירו אותה. הודעה על שינוי נעלמת אצל מי שלחץ ״קראתי״. הודעה על סגירה נשארת לכולם. האפליקציה לא נסגרת לבד ביום הזה.',
+    en: 'It is shown at the top of every screen, also to readers without an account, until you take it down. A change goes away for whoever pressed “Got it”. A closing stays for everyone. The app does not close by itself on that day.',
+  },
+  announceWords: { he: 'מה לכתוב בהודעה', en: 'What it says' },
+  announceClosing: { he: 'האפליקציה נסגרת', en: 'The app is closing' },
+  announceDay: {
+    he: 'יום הסגירה, לפחות 14 יום מהיום',
+    en: 'The day it closes, at least 14 days from now',
+  },
+  announceNow: { he: 'לפרסם לכולם', en: 'Show it to everyone' },
+  takeDown: { he: 'הסרת ההודעה', en: 'Take it down' },
+  errClosingTooSoon: {
+    he: 'על סגירה מודיעים לפחות 14 יום מראש, כמו שכתוב בתנאי השימוש. בחרו יום מאוחר יותר.',
+    en: 'A closing is announced at least 14 days ahead, as the terms say. Choose a later day.',
+  },
+
   // ---- what went wrong, and what to do ----------------------------------------------------------
   tryAgain: { he: 'לנסות שוב', en: 'Try again' },
   notCounted: {

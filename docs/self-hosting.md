@@ -297,6 +297,10 @@ Learners can report a mistake in an anatomy that Claude wrote. Sign in as `admin
 page (ספרייה) to see the reports; each opens the step it is about, where you can correct its words and
 mark the anatomy as checked.
 
+On the same page you can announce a change, or the day the app closes, to everyone who opens it. The terms
+promise 14 days before a closing, so an earlier day is refused. An announcement stays until you take it
+down there, and closing the app on that day is up to you.
+
 Someone who forgot their password asks you for a [one-time link](#passwords).
 
 The backups are on the same disk as the database, so copy them elsewhere now and then (`scp`), or turn

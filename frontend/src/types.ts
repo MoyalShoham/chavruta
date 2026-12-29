@@ -38,6 +38,15 @@ export interface ClosedStatus {
   guest_reading?: boolean
   /** it has a privacy policy and terms, which opening an account takes consent to */
   legal?: boolean
+  /** what the admin tells everyone: a closing first, then the newest */
+  announcements?: Announcement[]
+}
+
+export interface Announcement {
+  id: number
+  body: string
+  /** the day the app closes, when that is what it announces */
+  closes_on: string | null
 }
 
 /** An account as the admin's list shows it. */
