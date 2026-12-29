@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,14 @@ import pytest
 
 from chavruta.corpus import Chunk
 from chavruta.embeddings import CHOSEN_MODEL, EMBEDDING_DIM, Vectors, load_vectors, save_vectors
-from chavruta.evaluation import Question, Ranking, load_questions, score_rankings, verify_questions
+from chavruta.evaluation import (
+    Question,
+    Ranking,
+    load_questions,
+    score_rankings,
+    shipped_library,
+    verify_questions,
+)
 from chavruta.retrieval import Retriever, matches
 from chavruta.text import tokens
 
@@ -163,6 +171,22 @@ def test_verify_catches_missing_references_and_wrong_keywords() -> None:
         "c: gold 'Exodus 1:1' is not in the corpus",
         "a: duplicate id",
     ]
+
+
+def test_the_shipped_library_pairs_each_passage_with_its_own_vector() -> None:
+    """What `evaluation latency` times, with nothing but what the image holds."""
+    chunks, vectors = shipped_library()
+    assert vectors.shape == (len(chunks), EMBEDDING_DIM)
+    assert np.allclose(np.linalg.norm(vectors[::500], axis=1), 1, atol=1e-2)
+    # each to its own: neighbours in a section are closer than passages far apart
+    near = [
+        i
+        for i, (a, b) in enumerate(pairwise(chunks))
+        if (a.section_ref, a.language) == (b.section_ref, b.language)
+    ]
+    one, following = vectors[near], vectors[[i + 1 for i in near]]
+    far = vectors[[(i + 9000) % len(chunks) for i in near]]
+    assert (one * following).sum(axis=1).mean() > (one * far).sum(axis=1).mean() + 0.03
 
 
 def test_question_set_shape() -> None:

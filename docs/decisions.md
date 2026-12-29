@@ -1175,3 +1175,31 @@ Taking a step out of the review forgets its schedule.
 - `/api/status` now reads the database. While the database is down the app says that it is starting,
   where before it opened and every request failed.
 - The words are shown as they were written, in one language.
+
+## 36. The pilot on a computer at home, behind a Cloudflare Tunnel
+
+**Chosen:**
+- **A third compose file, on top of the pilot's.** What a pilot promises (the invite code, the budget, the
+  policy, the deletion) stays in one place, and only the way in changes.
+- **A tunnel and not an open port.** It needs nothing from the router or the internet provider, and the
+  home's address is not in the DNS. The price is that Cloudflare opens the traffic, so it has to be named
+  in the privacy policy.
+- **Caddy stays, inside.** nginx still believes one address about who the visitor is, and the check of the
+  log setting and the HSTS header stay where they were. Caddy takes the visitor's address from
+  `CF-Connecting-IP`: Cloudflare writes that one itself, and passes on `X-Forwarded-For` with whatever the
+  visitor put in it. No port is published, so nobody else can send the header.
+- **The search is timed before anything is bought.** `evaluation latency` now uses the snapshot and the
+  vectors that ship in the image, so it runs with no database, key, domain or network.
+- **A second disk for the backups,** in the same script that makes them, so the 14 days hold there too. A
+  disk that is not mounted looks like an empty folder on the first disk. The script compares the two, and
+  says that there is no second copy.
+
+**Weak points:**
+- One laptop and one home connection: when either is down, so is the app.
+- Cloudflare waits 125 seconds for an answer, and our own proxy waits 300. A longer answer is kept, and
+  comes when the question is sent again.
+- The second disk is in the same home. It holds people's conversations, and it is not encrypted.
+- Two of Cloudflare's features would make the policy untrue (a cookie, and counting visits). They are
+  switched off by hand, in its dashboard; the page's own content policy blocks the counting script anyway.
+- CI has no Cloudflare account. It sends the requests a tunnel would send, and checks that `cloudflared`
+  reads the token, but the first real connection is on the laptop.

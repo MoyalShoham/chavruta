@@ -1,0 +1,27 @@
+# The pilot on a computer at home, on top of docker-compose.pilot.yml: a Cloudflare Tunnel in place of
+# open ports. cloudflared, below, calls out to Cloudflare and visitors come in through that connection, so
+# the router and the home's address stay as they are. Cloudflare has the certificate and answers for the
+# domain. In .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.pilot.yml:docker-compose.tunnel.yml
+#   CHAVRUTA_TUNNEL_TOKEN=...
+#
+# See "On a computer at home" in docs/self-hosting.md.
+
+services:
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./deploy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+
+  # Its public hostname, set in Cloudflare's dashboard, points to http://caddy:80.
+  cloudflared:
+    logging:
+      driver: journald
+      options: { tag: "{{.Name}}" }
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CHAVRUTA_TUNNEL_TOKEN:?set the token of your Cloudflare Tunnel in .env}
+    networks: [edge]

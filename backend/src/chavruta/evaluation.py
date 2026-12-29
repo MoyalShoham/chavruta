@@ -12,6 +12,7 @@ holdout is run once with the chosen configuration.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 import time
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from chavruta.corpus import Chunk
+from chavruta.embeddings import Vectors
 from chavruta.retrieval import matches
 from chavruta.text import normalize
 
@@ -68,6 +70,21 @@ def load_questions(path: Path = QUESTIONS, split: str | None = None) -> list[Que
 def load_chunks(path: Path = DATA / "corpus" / "chunks.jsonl") -> list[Chunk]:
     with path.open(encoding="utf-8") as f:
         return [Chunk(**json.loads(line)) for line in f]
+
+
+def shipped_library() -> tuple[list[Chunk], Vectors]:
+    """The snapshot that comes with the code, with its vectors: all that is needed to time a search on
+    a machine where nothing was fetched or embedded, such as inside the Docker image."""
+    import numpy as np
+
+    from chavruta.embeddings import CHOSEN_MODEL
+
+    with gzip.open(BACKEND / "corpus" / "chunks.jsonl.gz", "rt", encoding="utf-8") as f:
+        chunks = [Chunk(**json.loads(line)) for line in f]
+    shipped = np.load(BACKEND / "corpus" / f"vectors-{CHOSEN_MODEL}.npz")
+    row = {str(key): i for i, key in enumerate(shipped["ids"])}
+    vectors: Vectors = shipped["vectors"][[row[_chunk_id(c)] for c in chunks]].astype(np.float32)
+    return chunks, vectors
 
 
 # ---- verifying the question set -------------------------------------------------------------------
@@ -212,11 +229,10 @@ def cmd_latency(args: argparse.Namespace) -> int:
     on the device given: what a person waits for before the model starts answering."""
     import statistics
 
-    from chavruta.embeddings import CHOSEN_MODEL, MODELS, CrossEncoderReranker, SentenceEmbedder, load_vectors
+    from chavruta.embeddings import CHOSEN_MODEL, MODELS, CrossEncoderReranker, SentenceEmbedder
     from chavruta.retrieval import Retriever
 
-    chunks = load_chunks()
-    _, vectors = load_vectors(DATA / "vectors" / CHOSEN_MODEL)
+    chunks, vectors = shipped_library()
     embedder = SentenceEmbedder(MODELS[CHOSEN_MODEL], device=args.device)
     retriever = Retriever(chunks, embedder, vectors, CrossEncoderReranker(device=args.device))
     questions = [q for q in load_questions(split="dev") if q.gold][: args.n]

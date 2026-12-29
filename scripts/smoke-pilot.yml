@@ -10,3 +10,7 @@ services:
         source: ./deploy/journald-chavruta.conf
         target: /etc/chavruta-journald.conf
         read_only: true
+  backup:
+    volumes:
+      - type: tmpfs # another disk, as far as the script can tell
+        target: /copy

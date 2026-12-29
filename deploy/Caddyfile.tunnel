@@ -1,0 +1,13 @@
+# Behind Cloudflare's tunnel (docker-compose.tunnel.yml). HTTPS ends at Cloudflare; only the tunnel
+# reaches this port, which is published nowhere.
+http://{$CHAVRUTA_HOST} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# Cloudflare says how the visitor came, and overwrites what a visitor writes there.
+	@plain header X-Forwarded-Proto http
+	redir @plain https://{host}{uri} 308
+	reverse_proxy web:80 {
+		# Who the visitor is. X-Forwarded-For arrives with whatever the visitor wrote in it.
+		header_up X-Forwarded-For {header.CF-Connecting-IP}
+	}
+}
