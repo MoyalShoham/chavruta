@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from chavruta import deletion, services
@@ -146,6 +146,7 @@ THROUGH = {
 def held(s: Session, user_id: int) -> dict[str, int]:
     tables = Base.metadata.tables
     out = {}
+    where: ColumnElement[bool]
     for name, table in tables.items():
         if name in THROUGH:
             parent, key = THROUGH[name]

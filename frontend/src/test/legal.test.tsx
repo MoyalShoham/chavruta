@@ -166,7 +166,11 @@ describe('opening an account', () => {
   }
 
   it('says what is kept, and takes a consent that nobody ticked for them', async () => {
-    const signUp = vi.fn((_?: RequestInit) => json(sara))
+    const sent: unknown[] = []
+    const signUp = (init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)))
+      return json(sara)
+    }
     const { box } = await fill({ ...legal, 'POST /api/signup': signUp })
     const notice = box.getByText(/^בהרשמה נשמרים שם משתמש/)
     expect(notice.textContent).toBe(SIGN_UP_NOTICE.replace(/\[(.+?)\]\(\w+\)/g, '$1'))
@@ -179,26 +183,25 @@ describe('opening an account', () => {
 
     await userEvent.click(box.getByRole('button', { name: 'פתיחת חשבון' }))
     expect(await box.findByRole('alert')).toHaveTextContent('צריך לסמן את תיבת ההסכמה')
-    expect(signUp).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
 
     await userEvent.click(consent)
     await userEvent.click(box.getByRole('button', { name: 'פתיחת חשבון' }))
-    await waitFor(() => expect(signUp).toHaveBeenCalledTimes(1))
-    expect(JSON.parse(String(signUp.mock.calls[0]![0]?.body))).toEqual({
-      username: 'sara',
-      password: 'a-good-password',
-      display_name: '',
-      consent: true,
-    })
+    const account = { username: 'sara', password: 'a-good-password', display_name: '' }
+    await waitFor(() => expect(sent).toEqual([{ ...account, consent: true }]))
   })
 
   it('takes none where the server has no texts, and none to sign in', async () => {
-    const signUp = vi.fn((_?: RequestInit) => json(sara))
+    const sent: unknown[] = []
+    const signUp = (init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)))
+      return json(sara)
+    }
     const { box } = await fill({ 'POST /api/signup': signUp })
     expect(box.queryByRole('checkbox')).not.toBeInTheDocument()
     await userEvent.click(box.getByRole('button', { name: 'פתיחת חשבון' }))
-    await waitFor(() => expect(signUp).toHaveBeenCalledTimes(1))
-    expect(String(signUp.mock.calls[0]![0]?.body)).not.toContain('consent')
+    const account = { username: 'sara', password: 'a-good-password', display_name: '' }
+    await waitFor(() => expect(sent).toEqual([account]))
   })
 })
 
