@@ -33,6 +33,7 @@ const REASONS: Record<string, Explanation> = {
   wrong_password: { key: 'errWrongPassword' },
   account_kept: { key: 'errAccountKept' },
   subscription_open: { key: 'errSubscriptionOpen' },
+  closing_too_soon: { key: 'errClosingTooSoon', edit: true },
   reset_link: { key: 'errResetLink' },
   own_reset_link: { key: 'ownPassword' },
   admin_only: { key: 'needLibrary' },

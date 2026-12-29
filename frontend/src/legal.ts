@@ -110,7 +110,7 @@ export const TEXTS: Record<LegalPage, { title: string; text: string }> = {
   },
 }
 
-const day = (iso: string) => iso.split('-').map(Number).reverse().join('.')
+export const day = (iso: string) => iso.split('-').map(Number).reverse().join('.')
 
 /** The text with what the server knows in its place. What it does not know stays in its brackets, where
  * it is seen to be missing. */

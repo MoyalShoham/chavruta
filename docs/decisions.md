@@ -1149,7 +1149,29 @@ Taking a step out of the review forgets its schedule.
 
 **Weak points:**
 - Nobody is told before an inactive account is deleted: the app has no address of theirs.
-- There is no way yet to announce a change inside the app, which the policy promises for an important one.
+- An announcement (§35) reaches whoever opens the app, and nobody else, for the same reason.
 - The journal's setting is for the whole server. That is right for a server of its own, which the pilot
   asks for.
 - If the daily backup keeps failing, the last good one is kept past its time, so that there is one.
+
+## 35. Announcements inside the app
+
+**Chosen:**
+- **The admin writes them on the library page,** and they show at the top of every screen, to guests too.
+  The policy and the terms promise an announcement of an important change, and one 14 days before the app
+  closes. A setting on the server would need whoever runs it to sign in there and start it again.
+- **A closing is announced by its day, and the server refuses a day that is less than 14 days away.** The
+  promise is kept by the code and not by counting.
+- **A change goes away once it is read, a closing does not.** What was read is remembered in the browser,
+  for each account, so the next person at a shared computer still sees it.
+- **They come with `/api/status`,** which every open app asks each minute. No second request, and a tab
+  that was left open shows a new one within a minute.
+- **One that was taken down is kept in the database,** with when it was up: that is how to know what was
+  announced, and when.
+
+**Weak points:**
+- It reaches only whoever opens the app. There are no addresses to write to, by choice (§34).
+- Nothing closes the app on the day of the closing. The admin does.
+- `/api/status` now reads the database. While the database is down the app says that it is starting,
+  where before it opened and every request failed.
+- The words are shown as they were written, in one language.

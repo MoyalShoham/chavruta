@@ -36,7 +36,17 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, deletion, dictionary, guests, passwords, problems, services
+from chavruta import (
+    anatomy,
+    announcements,
+    billing,
+    deletion,
+    dictionary,
+    guests,
+    passwords,
+    problems,
+    services,
+)
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
@@ -174,6 +184,13 @@ class CorrectionIn(Body):
 
 class EnabledIn(Body):
     enabled: bool
+
+
+class AnnouncementIn(Body):
+    """A change, in the admin's words; or a closing, by its day, with words of theirs or none."""
+
+    body: str = Field(default="", max_length=1000)
+    closes_on: date | None = None
 
 
 class StrictnessIn(Body):
@@ -347,14 +364,17 @@ def create_app(state: AppState) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/api/status")
-    def status(st: State) -> dict[str, Any]:
+    def status(s: Db, st: State) -> dict[str, Any]:
+        now = status_of(st)
         return {
-            **_status_json(status_of(st)),
+            **_status_json(now),
             "signup": st.settings.signup,
             "signup_code": st.settings.signup and st.settings.secret("signup_code") is not None,
             "billing": st.settings.billing,
             "guest_reading": st.settings.guest_reading,
             "legal": st.settings.legal,
+            # with what the app asks every minute anyway, so that one reaches whoever has it open
+            "announcements": [] if now.closed else announcements.showing(s),
         }
 
     @app.get("/api/legal")
@@ -483,6 +503,23 @@ def create_app(state: AppState) -> FastAPI:
         except passwords.OwnLinkError as e:
             raise Problem(409, "own_reset_link", str(e)) from e
         return {"path": f"{passwords.RESET_PATH}#{token}", "expires_at": expires.isoformat()}
+
+    # ---- announcements (admin) --------------------------------------------------------------------
+
+    @app.post("/api/announcements", status_code=201)
+    def announce(body: AnnouncementIn, user: Me, s: Db, st: State) -> dict[str, Any]:
+        """The admin tells everyone in the app of a change, or of its closing. /api/status shows it."""
+        guarded(lambda: services.require_admin(user))
+        result: dict[str, Any] = guarded(
+            lambda: announcements.announce(s, body.body, body.closes_on, today_of(st), st.now())
+        )
+        return result
+
+    @app.delete("/api/announcements/{announcement_id}", status_code=204)
+    def take_down(announcement_id: int, user: Me, s: Db, st: State) -> Response:
+        guarded(lambda: services.require_admin(user))
+        guarded(lambda: announcements.take_down(s, _id(announcement_id), st.now()))
+        return Response(status_code=204)
 
     # ---- subscriptions --------------------------------------------------------------------------
 
