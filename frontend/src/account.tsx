@@ -20,6 +20,8 @@ interface Account {
   needsCode?: boolean
   /** a new anatomy is part of a subscription */
   billing?: boolean
+  /** opening an account takes consent (ClosedStatus.legal) */
+  legal?: boolean
 }
 
 export const AccountContext = createContext<Account>({ user: null, refresh: () => undefined })

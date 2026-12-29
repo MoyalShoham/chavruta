@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from chavruta import anatomy, billing, dictionary, guests, passwords, problems, services
+from chavruta import anatomy, billing, deletion, dictionary, guests, passwords, problems, services
 from chavruta.answer import Chavruta
 from chavruta.config import Settings
 from chavruta.corpus import Chunk
@@ -56,7 +56,7 @@ REF_PATTERN = r"^[A-Za-z0-9 ,.:'\-]{1,200}$"
 #: the app's own name for a request, sent again with it when the answer was lost
 REQUEST_ID = r"^[A-Za-z0-9\-]{16,64}$"
 WEBHOOK_PATH = "/api/billing/paddle"
-OPEN_PATHS = ("/api/status", "/api/health", WEBHOOK_PATH)
+OPEN_PATHS = ("/api/status", "/api/health", "/api/legal", WEBHOOK_PATH)
 PASSWORDS = ("password", "current", "new_password")
 log = logging.getLogger(__name__)
 
@@ -84,11 +84,17 @@ class SignupIn(Body):
     password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
     display_name: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=200)
+    #: The box under the notice, which nothing ticks but the person (required with `legal`).
+    consent: bool = False
 
 
 class PasswordIn(Body):
     current: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     new_password: str = Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
+
+
+class DeleteAccountIn(Body):
+    password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
 
 
 class PasswordResetIn(Body):
@@ -348,6 +354,19 @@ def create_app(state: AppState) -> FastAPI:
             "signup_code": st.settings.signup and st.settings.secret("signup_code") is not None,
             "billing": st.settings.billing,
             "guest_reading": st.settings.guest_reading,
+            "legal": st.settings.legal,
+        }
+
+    @app.get("/api/legal")
+    def legal(st: State) -> dict[str, Any]:
+        """What the policy and the terms leave to be filled in on the server; null is not filled in."""
+        if not st.settings.legal:
+            raise Problem(404, "not_found", "there is no policy on this server")
+        return {
+            "updated": st.settings.legal_updated and st.settings.legal_updated.isoformat(),
+            "business_number": st.settings.legal_business_number or None,
+            "postal_address": st.settings.legal_postal_address or None,
+            "hosting": st.settings.legal_hosting or None,
         }
 
     @app.post("/api/session")
@@ -369,6 +388,8 @@ def create_app(state: AppState) -> FastAPI:
     def signup(body: SignupIn, request: Request, response: Response, s: Db, st: State) -> dict[str, Any]:
         if not st.settings.signup:
             raise Problem(404, "signup_closed", "accounts are opened by the admin here")
+        if st.settings.legal and not body.consent:
+            raise Problem(422, "consent", "an account is opened only with consent")
         key = (client_address(request, st.settings.trust_proxy), "signup")
         if st.throttle.blocked(key):
             raise Problem(429, "too_many_attempts", "too many new accounts from here; wait a minute")
@@ -412,6 +433,22 @@ def create_app(state: AppState) -> FastAPI:
             raise Problem(403, "wrong_password", str(e)) from e
         st.throttle.clear(key)
         return Response(status_code=204)
+
+    @app.post("/api/account/delete", status_code=204)
+    def delete_account(body: DeleteAccountIn, request: Request, user: Me, s: Db, st: State) -> Response:
+        """Deletes the signed-in account with everything in it. There is no way back."""
+        key = (client_address(request, st.settings.trust_proxy), f"password of {user.id}")
+        if st.throttle.blocked(key):
+            raise Problem(429, "too_many_attempts", "too many failed attempts; wait a minute")
+        try:
+            guarded(lambda: deletion.delete_account(s, user, body.password, st.now()))
+        except passwords.WrongPasswordError as e:
+            st.throttle.fail(key)
+            raise Problem(403, "wrong_password", str(e)) from e
+        st.throttle.clear(key)
+        response = Response(status_code=204)
+        response.delete_cookie(COOKIE)
+        return response
 
     @app.post("/api/password/reset")
     def reset_password(
@@ -608,6 +645,13 @@ def create_app(state: AppState) -> FastAPI:
     ) -> dict[str, Any]:
         result: dict[str, Any] = guarded(lambda: services.conversation(s, user, conversation_id))
         return result
+
+    @app.delete("/api/conversations/{conversation_id}", status_code=204)
+    def delete_conversation(
+        conversation_id: Annotated[int, Path(ge=1, le=2**31 - 1)], user: Me, s: Db
+    ) -> Response:
+        guarded(lambda: services.delete_conversation(s, user, conversation_id))
+        return Response(status_code=204)
 
     # ---- texts ----------------------------------------------------------------------------------
 

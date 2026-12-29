@@ -1,14 +1,30 @@
 # A closed pilot on a public server, on top of docker-compose.yml: HTTPS for your domain (Caddy gets
 # the certificate by itself), accounts by invite code only, the free quota for each, a monthly model
-# budget for all of them together, and a database backup every day. No payments.
+# budget for all of them together, and a database backup every day. No payments. And the privacy policy
+# and the terms of use, with what they promise: an account not signed in to for 12 months is deleted,
+# logs are deleted within 30 days and backups within 14.
 #
-#   cp deploy/pilot.env.example .env     # fill in the four values
+#   sudo install -D -m 644 deploy/journald-chavruta.conf /etc/systemd/journald.conf.d/chavruta.conf
+#   sudo systemctl restart systemd-journald
+#   cp deploy/pilot.env.example .env     # fill in the values
 #   docker compose up -d --build
 #
 # See "A closed pilot" in docs/self-hosting.md.
 
+# Every service logs to the server's journal, the one place where logs have an age (Docker's own files
+# have only a size).
+x-logging: &logging
+  driver: journald
+  options: { tag: "{{.Name}}" }
+
 services:
+  secrets: { logging: *logging }
+  db: { logging: *logging }
+  migrate: { logging: *logging }
+  ingest: { logging: *logging }
+
   api:
+    logging: *logging
     environment:
       CHAVRUTA_LLM_MODE: ${CHAVRUTA_LLM_MODE:-live}
       CHAVRUTA_SECURE_COOKIES: "true"
@@ -19,14 +35,23 @@ services:
       CHAVRUTA_SIGNUP: "true"
       CHAVRUTA_SIGNUP_CODE: ${CHAVRUTA_SIGNUP_CODE:?set an invite code in .env}
       CHAVRUTA_MODEL_BUDGET_PER_MONTH: ${CHAVRUTA_MODEL_BUDGET_PER_MONTH:?set a monthly budget in US dollars in .env}
+      # The policy and the terms, and the deletion they promise. What they leave open is filled in on
+      # the server alone, and the pilot does not start without it.
+      CHAVRUTA_LEGAL: "true"
+      CHAVRUTA_LEGAL_UPDATED: ${CHAVRUTA_LEGAL_UPDATED:?set the date of the policy in .env}
+      CHAVRUTA_LEGAL_BUSINESS_NUMBER: ${CHAVRUTA_LEGAL_BUSINESS_NUMBER:?set the business number in .env}
+      CHAVRUTA_LEGAL_POSTAL_ADDRESS: ${CHAVRUTA_LEGAL_POSTAL_ADDRESS:?set the address for letters in .env}
+      CHAVRUTA_LEGAL_HOSTING: ${CHAVRUTA_LEGAL_HOSTING:?set the name of the hosting company in .env}
 
   web:
+    logging: *logging
     environment:
       CHAVRUTA_HOST: ${CHAVRUTA_HOST:?set your domain in .env}
       CHAVRUTA_PROXY: 172.30.99.2 # caddy, below: the one address whose X-Forwarded-For is believed
     networks: [default, edge]
 
   caddy:
+    logging: *logging
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
@@ -37,11 +62,18 @@ services:
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data # the certificates
+      # Not used in here: it is what stops a start on a server that would keep its logs for longer.
+      - type: bind
+        source: /etc/systemd/journald.conf.d/chavruta.conf
+        target: /etc/chavruta-journald.conf
+        read_only: true
+        bind: { create_host_path: false }
     networks:
       edge:
         ipv4_address: 172.30.99.2
 
   backup:
+    logging: *logging
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     depends_on:

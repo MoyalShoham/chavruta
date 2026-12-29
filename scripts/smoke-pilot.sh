@@ -7,6 +7,8 @@ export COMPOSE_PROJECT_NAME=chavruta-smoke-pilot
 export COMPOSE_FILE=docker-compose.yml:docker-compose.pilot.yml:scripts/smoke-pilot.yml
 export CHAVRUTA_CORPUS=demo CHAVRUTA_WEB_PORT=3298 CHAVRUTA_LLM_MODE=replay
 export CHAVRUTA_HOST=localhost CHAVRUTA_SIGNUP_CODE=smoke-code CHAVRUTA_MODEL_BUDGET_PER_MONTH=1
+export CHAVRUTA_LEGAL_UPDATED=2027-01-01 CHAVRUTA_LEGAL_BUSINESS_NUMBER='עוסק 000'
+export CHAVRUTA_LEGAL_POSTAL_ADDRESS='1 Test St, Testville' CHAVRUTA_LEGAL_HOSTING='Test Host'
 export CHAVRUTA_SECRETS_DIR=./secrets-smoke
 cleanup() {
   docker compose logs --tail 40 api caddy web backup || true
@@ -25,16 +27,21 @@ status=$(curl -fsSk "$base/api/status")
 grep -q '"signup_code":true' <<<"$status"
 grep -q '"billing":true' <<<"$status"
 grep -q '"guest_reading":true' <<<"$status"
+# The policy is on, and what it leaves open comes from the environment, Hebrew and commas included.
+grep -q '"legal":true' <<<"$status"
+legal=$(curl -fsSk "$base/api/legal")
+for value in 2027-01-01 'עוסק 000' '1 Test St, Testville' 'Test Host'; do grep -qF "\"$value\"" <<<"$legal"; done
 
-signup() { # signup CODE [curl options]: prints the HTTP status
-  local code=$1; shift
+signup() { # signup CODE CONSENT [curl options]: prints the HTTP status
+  local code=$1 consent=$2; shift 2
   curl -sk -o /tmp/smoke-signup.json -w '%{http_code}' "$@" -H 'X-Chavruta-Client: smoke' \
     -H 'Content-Type: application/json' \
-    -d "{\"username\":\"smoke\",\"password\":\"smoke-password\",\"code\":\"$code\"}" "$base/api/signup"
+    -d "{\"username\":\"smoke\",\"password\":\"smoke-password\",\"code\":\"$code\",\"consent\":$consent}" "$base/api/signup"
 }
-[ "$(signup wrong)" = 403 ]
+[ "$(signup wrong true)" = 403 ]
+[ "$(signup smoke-code false)" = 422 ]
 jar=$(mktemp)
-[ "$(signup smoke-code -c "$jar")" = 200 ]
+[ "$(signup smoke-code true -c "$jar")" = 200 ]
 grep -q '"left":3' /tmp/smoke-signup.json
 grep -q TRUE "$jar" # the session cookie is Secure
 # Mapping a sugya and paying are closed.
@@ -61,4 +68,17 @@ if grep -q '172\.30\.99\.2 ' /tmp/smoke-web.log; then echo "nginx logs the proxy
 # Plain HTTP goes to HTTPS, and the first backup is there and whole.
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3280/)" = 308 ]
 docker compose exec -T backup sh -c 'gzip -dc /backups/chavruta-*.sql.gz | grep -q "PostgreSQL database dump complete"'
+# Every service logs to the journal, which deletes by age.
+# shellcheck disable=SC2046
+drivers=$(docker inspect --format '{{.HostConfig.LogConfig.Type}}' $(docker compose ps -aq) | sort -u)
+[ "$drivers" = journald ]
+# A backup is deleted before it is 14 days old, and not long before.
+docker compose exec -T backup sh -c '
+  touch -d "13 days ago" /backups/chavruta-old.sql.gz && touch -d "12 days ago" /backups/chavruta-kept.sql.gz'
+docker compose restart backup
+for _ in $(seq 1 30); do
+  if docker compose exec -T backup test ! -e /backups/chavruta-old.sql.gz; then break; fi
+  sleep 1
+done
+docker compose exec -T backup sh -c 'test ! -e /backups/chavruta-old.sql.gz && test -e /backups/chavruta-kept.sql.gz'
 echo "pilot smoke test passed"

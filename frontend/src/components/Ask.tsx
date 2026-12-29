@@ -8,10 +8,11 @@ import {
   Plus,
   Quote,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { api, newRequestId, post } from '../api'
+import { api, ApiError, del, newRequestId, post } from '../api'
 import { useAccount } from '../account'
 import { explain, useAttempt } from '../errors'
 import { useI18n } from '../i18n'
@@ -21,6 +22,57 @@ import { AnswerView } from './AnswerView'
 import { ErrorNotice } from './ErrorNotice'
 import { ModelNotice, QuotaLine } from './Plan'
 import { Ways } from './Ways'
+
+/** Deletes a conversation from the list, once they said they are sure: it cannot be brought back. */
+function RemoveConversation({
+  title,
+  disabled,
+  onRemove,
+}: {
+  title: string
+  disabled: boolean
+  onRemove: () => Promise<void>
+}) {
+  const { t } = useI18n()
+  const [asking, setAsking] = useState(false)
+  const bin = useRef<HTMLButtonElement>(null)
+  const { failed, attempt } = useAttempt()
+  return (
+    <>
+      <button
+        ref={bin}
+        type="button"
+        className="icon-btn"
+        aria-label={`${t('deleteConversation')}: ${title}`}
+        title={t('deleteConversation')}
+        aria-expanded={asking}
+        disabled={disabled}
+        onClick={() => setAsking(!asking)}
+      >
+        <Trash2 size={15} aria-hidden="true" />
+      </button>
+      {asking && (
+        <div className="sure" role="group" aria-label={t('deleteConversation')}>
+          <p role="status">{t('deleteConversationSure')}</p>
+          <button type="button" className="btn danger" onClick={() => attempt(onRemove)}>
+            {t('delete')}
+          </button>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => {
+              setAsking(false)
+              bin.current?.focus()
+            }}
+          >
+            {t('cancel')}
+          </button>
+          {failed && <ErrorNotice error={failed.error} onRetry={failed.again} />}
+        </div>
+      )}
+    </>
+  )
+}
 
 /** Questions from the dev split, which have recorded answers: they work without an API key. */
 export const SAMPLES = {
@@ -75,6 +127,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
   const [historyOpen, setHistoryOpen] = useState(false)
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const start = useRef<HTMLButtonElement>(null)
   const mode = anchorRef ? 'chavruta' : 'ask'
 
   const loadHistory = () =>
@@ -152,6 +205,22 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
     setHistoryOpen(false)
   }
 
+  async function remove(id: number) {
+    try {
+      await del(`/api/conversations/${id}`)
+    } catch (e) {
+      // there is no such conversation: it was deleted before, and that answer was lost on the way
+      if (!(e instanceof ApiError && e.status === 404)) throw e
+    }
+    setHistory((h) => h.filter((c) => c.id !== id))
+    start.current?.focus() // the button they pressed is gone
+    if (id === conversationId) {
+      setMessages([])
+      setConversationId(null)
+      setFailed(null)
+    }
+  }
+
   const fresh = () => {
     setMessages([])
     setConversationId(null)
@@ -179,7 +248,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
           <History size={16} aria-hidden="true" />
           {t('conversations')} ({history.length})
         </button>
-        <button type="button" className="btn soft block" onClick={fresh}>
+        <button ref={start} type="button" className="btn soft block" onClick={fresh}>
           <Plus size={16} aria-hidden="true" />
           {t('newConversation')}
         </button>
@@ -190,7 +259,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
             <li key={c.id}>
               <button
                 type="button"
-                className={c.id === conversationId ? 'current' : undefined}
+                className={c.id === conversationId ? 'entry current' : 'entry'}
                 onClick={() => opening.attempt(() => open(c.id))}
                 dir="auto"
               >
@@ -203,6 +272,11 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
                 )}
                 <span>{c.title}</span>
               </button>
+              <RemoveConversation
+                title={c.title}
+                disabled={busy && c.id === conversationId}
+                onRemove={() => remove(c.id)}
+              />
             </li>
           ))}
         </ul>
@@ -326,6 +400,7 @@ export function Ask({ anchorRef, anchorLabel, onLeaveChavruta, onOpen }: Props) 
               <ArrowUp size={20} aria-hidden="true" />
             </button>
           </form>
+          <p className="hint ai-line">{t('aiCanErr')}</p>
           <p className="hint">{t('enterHint')}</p>
           <QuotaLine />
         </div>

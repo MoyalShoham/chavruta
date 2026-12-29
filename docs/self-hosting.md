@@ -254,7 +254,13 @@ needs, on top of the usual stack:
   subscriptions open soon. (With billing off, every account could use the model freely.)
 - **A monthly budget for the model, over all accounts:** at `CHAVRUTA_MODEL_BUDGET_PER_MONTH` dollars,
   questions stop until the next month, and reading goes on.
-- **A backup of the database every day** in `./backups`, two weeks of them.
+- **A privacy policy and terms of use** at `/privacy` and `/terms`, linked from every screen, with the
+  consent that opening an account takes. (`CHAVRUTA_LEGAL` turns this on; without it a server has none of
+  the three.) They are written for the pilot of this repository's owner. To run one of your own, write
+  your own in `frontend/src/legal.ts`.
+- **What the policy says is deleted, is:** an account that nobody signed in to for 12 months, with
+  everything in it, and server logs after 30 days.
+- **A backup of the database every day** in `./backups`, each kept for less than 14 days.
 
 You need a server with Docker, at least 8 GB of memory and 40 GB of disk, ports 80 and 443 open, and a
 domain whose DNS A record points to it. The answers are written by Claude's API, but the search that
@@ -263,10 +269,18 @@ finds their sources runs on the server's CPU, so more cores mean shorter waits
 
 ```bash
 git clone https://github.com/MoyalShoham/chavruta && cd chavruta
+# the system's log, where the containers write too, keeps nothing for more than 30 days
+sudo install -D -m 644 deploy/journald-chavruta.conf /etc/systemd/journald.conf.d/chavruta.conf
+sudo systemctl restart systemd-journald
 cp deploy/pilot.env.example .env && chmod 600 .env
-nano .env                     # the API key, the domain, the invite code and the budget
+nano .env                     # each value is explained there
 docker compose up -d --build  # `.env` names both compose files
 ```
+
+Four of the values fill in the policy and the terms: the date, the business number, an address for
+letters and the server's company. They are shown on public pages, but they are written only in `.env` on
+the server, never in the repository. The pilot does not start without them, nor without the log setting
+above.
 
 Make a key for this server alone, in a workspace of its own in the
 [Claude Console](https://platform.claude.com/), with a spend limit there a little above the budget: the
@@ -286,7 +300,10 @@ mark the anatomy as checked.
 Someone who forgot their password asks you for a [one-time link](#passwords).
 
 The backups are on the same disk as the database, so copy them elsewhere now and then (`scp`), or turn
-on your provider's backups. To restore one, stop the API, load it, and start again; it replaces what
+on your provider's backups. The policy says that what was deleted leaves the backups within 14 days, so
+those copies must not be kept for longer either. A restored backup also brings back what was deleted
+since it was made: delete again the accounts whose owners had asked for it. (Inactive ones go by
+themselves.) To restore one, stop the API, load it, and start again; it replaces what
 is in the database:
 
 ```bash

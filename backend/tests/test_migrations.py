@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import timedelta
 
 import pytest
 from alembic import command
@@ -11,6 +12,8 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from chavruta import deletion
+from chavruta.db import make_sessions, now
 from tests.conftest import BACKEND
 
 pytestmark = pytest.mark.db
@@ -37,7 +40,7 @@ def config(url: str) -> Config:
 def test_the_migrations_are_one_line_and_match_the_models(empty_db: str) -> None:
     cfg = config(empty_db)
     script = ScriptDirectory.from_config(cfg)
-    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(8, 0, -1)]
+    assert [r.revision for r in script.walk_revisions()] == [f"{n:04}" for n in range(9, 0, -1)]
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models have something the migrations do not
 
@@ -243,4 +246,26 @@ def test_everything_survives_the_way_from_the_first_pilot_to_today_and_back_and_
         command.upgrade(cfg, "head")
         assert kept() == before
     command.check(cfg)
+    engine.dispose()
+
+
+def test_an_account_from_before_counts_its_year_from_the_migration(empty_db: str) -> None:
+    cfg = config(empty_db)
+    command.upgrade(cfg, "0008")
+    engine = create_engine(empty_db)
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (username, display_name, role, password_hash, created_at, plan)"
+                " VALUES ('rivka', 'Rivka', 'LEARNER', 'hash', now() - interval '3 years', 'free')"
+            )
+        )
+    command.upgrade(cfg, "0009")
+    sessions = make_sessions(engine)
+    with sessions() as s:
+        assert deletion.delete_inactive(s, now()) == 0
+        assert deletion.delete_inactive(s, now() + timedelta(days=364)) == 0
+        assert deletion.delete_inactive(s, now() + timedelta(days=367)) == 1
+    command.downgrade(cfg, "0008")
+    command.upgrade(cfg, "head")
     engine.dispose()

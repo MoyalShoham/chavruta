@@ -18,7 +18,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session
 
 from chavruta import anatomy
@@ -48,6 +48,8 @@ from chavruta.llm import ANSWER_MODEL, LLM, ModelAnswerError
 from chavruta.srs import CardState, review
 
 _hasher = PasswordHasher()
+#: The accounts of the configuration (ensure_users).
+BUILT_IN = ("learner", "admin")
 _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-password")
 
 
@@ -126,7 +128,7 @@ USERNAME_PATTERN = r"^[a-z0-9][a-z0-9_.\-]{2,39}$"
 def signup(s: Session, username: str, password: str, display_name: str, hours: int) -> tuple[User, str]:
     """Opens a learner account (on the free plan) and signs it in. The two built-in names stay theirs."""
     username = username.strip().lower()
-    if username in ("learner", "admin"):
+    if username in BUILT_IN:
         raise InvalidError("that username is taken")
     if len(password) < 10:
         raise InvalidError("the password needs at least 10 characters")
@@ -282,14 +284,20 @@ def login(s: Session, username: str, password: str, hours: int) -> tuple[User, s
         return None
     # A password changed while this one was being checked ends every session, this one included.
     checked = user.password_hash
-    s.refresh(user, with_for_update=True)
+    try:
+        s.refresh(user, with_for_update=True)
+    except InvalidRequestError:  # deleted meanwhile (deletion.py)
+        s.rollback()
+        return None
     if user.password_hash != checked:
         return None
     return user, open_session(s, user, hours)
 
 
 def open_session(s: Session, user: User, hours: int) -> str:
-    """Signs the account in and returns the token for its cookie; the table keeps only the hash."""
+    """Signs the account in and returns the token for its cookie; the table keeps only the hash. Every
+    way in passes here, so this is where the account counts as used (deletion.py)."""
+    user.last_sign_in_at = now()
     token = secrets.token_urlsafe(32)
     s.add(
         LoginSession(token_hash=token_hash(token), user_id=user.id, expires_at=now() + timedelta(hours=hours))
@@ -543,6 +551,15 @@ def conversation(s: Session, user: User, conversation_id: int) -> dict[str, Any]
 
 
 # ---- notes --------------------------------------------------------------------------------------------
+
+
+def delete_conversation(s: Session, user: User, conversation_id: int) -> None:
+    """With its questions and answers. An explained line of it is no longer marked as explained."""
+    c = s.get(Conversation, conversation_id)
+    if c is None or c.user_id != user.id:
+        raise NotFoundError("no such conversation")
+    s.delete(c)
+    s.commit()
 
 
 def _note(n: Any) -> dict[str, Any]:
